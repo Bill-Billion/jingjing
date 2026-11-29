@@ -556,7 +556,7 @@ class _TradeDetailState extends State<_TradeDetail> {
           ]);
 
   Future<void> cancel() async {
-    final input = TextEditingController();
+    var input = '';
     final reason = await showDialog<String>(
         context: context,
         builder: (c) => AlertDialog(
@@ -564,7 +564,7 @@ class _TradeDetailState extends State<_TradeDetail> {
                     ? '取消订单并释放制作权益'
                     : '取消未付款订单'),
                 content: TextField(
-                    controller: input,
+                    onChanged: (value) => input = value,
                     maxLength: 2000,
                     maxLines: 4,
                     decoration: const InputDecoration(labelText: '请填写取消理由')),
@@ -573,10 +573,9 @@ class _TradeDetailState extends State<_TradeDetail> {
                       onPressed: () => Navigator.pop(c),
                       child: const Text('返回')),
                   FilledButton(
-                      onPressed: () => Navigator.pop(c, input.text.trim()),
+                      onPressed: () => Navigator.pop(c, input.trim()),
                       child: const Text('核对取消'))
                 ]));
-    input.dispose();
     if (!mounted || reason == null || reason.isEmpty) return;
     final r = record!;
     await mutate('确认取消订单', '/api/v1/trade/orders/${r.id}/cancellation',

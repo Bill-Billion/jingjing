@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const {createHash} = require('node:crypto');
 const { root, load, read } = require('./test-fixtures/qa18-s4-delta-clone.cjs');
 
 const address = '127.0.0.1:54418';
@@ -48,12 +49,36 @@ async function main() {
       void log.appendFile(JSON.stringify(event) + '\n').catch(() => { process.exitCode = 1; });
     });
     const {origin: _origin, referer: _referer, ...headers} = req.headers;
-    const upstream = http.request({ hostname:base.hostname, port:base.port,
-      method:req.method, path:req.originalUrl, headers:{...headers, host:base.host} },
-    reply => {
+    async function forward(reply) {
+      if (surface==='android-or-host' && req.method==='POST' &&
+          req.path==='/api/v1/redemption/draws' && reply.statusCode===200) {
+        const marker=path.join(out,'drop-one-draw-reply');
+        const drop=await fs.rename(marker,marker+'.consumed').then(()=>true,error=>{
+          if(error.code!=='ENOENT')throw error;
+          return false;
+        });
+        if(drop) {
+          const digest=createHash('sha256');
+          for await(const chunk of reply)digest.update(chunk);
+          await fs.writeFile(marker+'.receipt.json',JSON.stringify({
+            time:new Date().toISOString(),path:req.path,upstream_status:reply.statusCode,
+            request_id:reply.headers['x-request-id'],response_sha256:digest.digest('hex'),
+            client_reply_delivered:false,synthetic_only:true,
+          },null,2),{flag:'wx'});
+          res.destroy();
+          return;
+        }
+      }
       res.writeHead(reply.statusCode, reply.headers);
       reply.pipe(res);
-    });
+    }
+    const upstream = http.request({ hostname:base.hostname, port:base.port,
+      method:req.method, path:req.originalUrl, headers:{...headers, host:base.host} },
+    reply => void forward(reply).catch(() => {
+      process.exitCode=1;
+      reply.destroy();
+      res.destroy();
+    }));
     upstream.setTimeout(30_000, () => upstream.destroy());
     upstream.on('error', () => { if (!res.headersSent) res.status(502); res.end(); });
     req.on('aborted', () => upstream.destroy());
