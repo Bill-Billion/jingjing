@@ -58,6 +58,13 @@ class RecoveryHarnessState extends CommunityPageState<RecoveryHarness> {
 }
 
 void main() {
+  test('奖池库存门禁说明此次未扣分', () {
+    expect(
+      communityError(const AccountError(409, 'LOTTERY_STOCK_NOT_READY')),
+      '奖品库存不足或暂不可用。本次未扣分，请刷新后再核对。',
+    );
+  });
+
   test('整数分及百分比输入精确，不接受指数或多余小数', () {
     expect(communityMinor('100.01', '金额'), 10001);
     expect(communityMinor('0', '金额', zero: true), 0);
