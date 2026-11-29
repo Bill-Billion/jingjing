@@ -455,7 +455,7 @@ class _PublicSearchState extends State<_PublicSearch> {
 
   @override
   Widget build(BuildContext context) => tradeScaffold(context, '查找公开内容', [
-        tradeHeading('找一张合适的脸', eyebrow: '从角色找到合适的人', fontSize: 28),
+        tradeHeading('查找艺人、作品与通告', fontSize: 28),
         const SizedBox(height: 16),
         TextField(
             controller: query,
@@ -465,11 +465,11 @@ class _PublicSearchState extends State<_PublicSearch> {
             decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.search),
                 labelText: '关键词或需求片段',
-                hintText: '如：悬疑女主、雨巷年轻记者',
-                helperText: '按公开名称、介绍等字段作字面查找，不自动理解剧情或拆解需求',
-                helperMaxLines: 3),
+                hintText: '如：悬疑女主、雨巷年轻记者'),
             onChanged: (_) => setState(clearResults),
             onSubmitted: (_) => load()),
+        const Text('按公开名称、介绍等字段作字面查找，不自动理解剧情或拆解需求',
+            style: TextStyle(color: AccountTheme.muted, height: 1.5)),
         const SizedBox(height: 8),
         TextField(
             controller: city,

@@ -644,7 +644,6 @@ class _NoticeScreenState extends State<_NoticeScreen> {
               appNotice(cursor == null
                   ? '当前筛选没有仍有效的已审公开通告。'
                   : '本页没有符合条件的通告，可继续读取下一页。'),
-            tradeButton('核对资格并发布通告', () => go('/notices/new')),
             tradeButton(
                 '我的投稿与接收箱', () => go('/notices/records?kind=SUBMISSION'),
                 outline: true),

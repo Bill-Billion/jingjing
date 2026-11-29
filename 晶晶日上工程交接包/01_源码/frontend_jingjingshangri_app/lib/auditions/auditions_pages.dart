@@ -454,8 +454,6 @@ class _AuditionsScreenState extends State<_AuditionsScreen> {
             ],
             for (final x in offers) _catalogOffer(x),
             if (!busy && error == null && offers.isEmpty) appNotice('当前筛选没有仍可约的有效方案。'),
-            tradeButton('我的试镜进度', () => go('/auditions/bookings'),
-                outline: true),
             tradeButton('本人发布与接单方案', () => go('/auditions/offers'),
                 outline: true),
           ],
