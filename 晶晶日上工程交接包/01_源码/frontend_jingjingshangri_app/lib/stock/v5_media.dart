@@ -23,6 +23,7 @@ class V5Media extends StatefulWidget {
       this.caption,
       this.outline = false,
       this.allowSave = false,
+      this.isPreview = true,
       this.account = false});
   final V5Api api;
   final String label, type, fileName;
@@ -30,7 +31,7 @@ class V5Media extends StatefulWidget {
   final Future<void> Function()? onOpened;
   final VoidCallback? onInvalid;
   final Widget? caption;
-  final bool allowSave, account, outline;
+  final bool allowSave, account, outline, isPreview;
   @override
   State<V5Media> createState() => _V5MediaState();
 }
@@ -126,7 +127,9 @@ class _V5MediaState extends State<V5Media> {
         }
         setState(() => notice = kIsWeb ? '本次私有文件已交给浏览器保存。' : '本次私有文件已保存。');
       } else {
-        setState(() => notice = '本次私有预览已打开，请核对完整内容。');
+        setState(() => notice = widget.isPreview
+            ? '本次私有预览已打开，请核对完整内容。'
+            : '本次已购影片已打开，请按原许可使用。');
       }
       if (failed) return;
       try {
@@ -178,18 +181,19 @@ class _V5MediaState extends State<V5Media> {
               aspectRatio: 16 / 9,
               child: ColoredBox(
                   color: AccountTheme.text,
-                  child: const Center(
+                  child: Center(
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.play_arrow_outlined,
+                    const Icon(Icons.play_arrow_outlined,
                         size: 36, color: AccountTheme.canvas),
-                    SizedBox(height: 8),
-                    Text('尚未读取预览',
-                        style: TextStyle(
+                    const SizedBox(height: 8),
+                    Text(widget.isPreview ? '尚未读取预览' : '尚未播放已购影片',
+                        style: const TextStyle(
                             color: AccountTheme.canvas, fontSize: 12)),
                   ])))),
         if (widget.caption != null) widget.caption!,
         if (video?.controller.value.isInitialized == true)
-          tradeButton('暂停预览', () => video!.controller.pause(), outline: true),
+          tradeButton(widget.isPreview ? '暂停预览' : '暂停播放',
+              () => video!.controller.pause(), outline: true),
         tradeButton(
             widget.label, busy ? null : () => open(save: widget.type == 'file'),
             outline: widget.outline &&

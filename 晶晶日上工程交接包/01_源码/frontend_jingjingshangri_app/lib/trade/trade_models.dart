@@ -14,6 +14,8 @@ const tradeKinds = {
   'SPEC': '服务规格'
 };
 
+const tradePaymentLineLabels = {'stock': '现货影片'};
+
 /// Labels apply only to transaction snapshots. Arbitrary business-defined
 /// fields still display verbatim, and values are never rewritten.
 const tradeContractLabels = {

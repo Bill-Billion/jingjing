@@ -907,7 +907,9 @@ class _StockScreenState extends State<_StockScreen> {
             StockPurchaseSummary(purchase: p),
             Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(p.usable ? '当前许可可读取作品' : '作品权限待核对',
+                child: Text(p.status == 'REVOKED'
+                    ? '作品许可已撤回'
+                    : p.usable ? '当前许可可读取作品' : '作品权限待核对',
                     style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
             const Text('原付款成功不等于永久可用。播放与保存以当前许可、有效期及售后结果为准；本页不是制作验收。',
                 style: TextStyle(fontSize: 12, color: AccountTheme.muted, height: 1.6)),
@@ -938,6 +940,7 @@ class _StockScreenState extends State<_StockScreen> {
                   },
                   fileName: '${p.orderId}.mp4',
                   allowSave: true,
+                  isPreview: false,
                   load: () => api.bytes('/purchases/${p.orderId}/content'),
                   onOpened: () async {
                     if (!mounted || mediaTicket != ticket ||

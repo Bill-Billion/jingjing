@@ -1370,7 +1370,9 @@ class _TradeDetailState extends State<_TradeDetail> {
                   color: AccountTheme.text)),
           const Divider(),
           tradeFact('原订单', r.orderId),
-          tradeFact('付款节点', r.data['installment_key']),
+          tradeFact('付款节点',
+              tradePaymentLineLabels[r.data['installment_key']] ??
+                  r.data['installment_key']),
           const Text('付款编号 · 保留原记录用于核对',
               style: TextStyle(fontSize: 12, color: AccountTheme.muted)),
           SelectableText(r.id, style: const TextStyle(fontSize: 12))
@@ -1478,7 +1480,8 @@ class _TradeDetailState extends State<_TradeDetail> {
           tradeFact('原付款', r.data['payment_id']),
           tradeFact('金额', tradeMoney(r.amount), accent: true),
           for (final a in tradeRows(r.data['allocations']))
-            tradeFact('明细 ${a['line_id']}', tradeMoney(a['amount_minor'])),
+            tradeFact('明细 ${tradePaymentLineLabels[a['line_id']] ?? a['line_id']}',
+                tradeMoney(a['amount_minor'])),
           tradeFact('原因', r.data['reason'])
         ]),
         ...refundChannelFacts(r),
