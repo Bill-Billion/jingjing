@@ -40,7 +40,7 @@ def hit(node, left_edge=False):
     left, top, right, bottom = map(int, re.findall(r"\d+", node["bounds"]))
     if left == right or top == bottom:
         raise ValueError("Empty Android control bounds")
-    x = left + min(48, (right - left) // 2) if left_edge else (left + right) // 2
+    x = left + min(64, (right - left) // 2) if left_edge else (left + right) // 2
     adb("shell", "input", "tap", str(x), str((top + bottom) // 2))
 
 
@@ -50,7 +50,7 @@ def find(text, mode="exact", timeout=14):
     while time.monotonic() < until:
         try:
             nodes = controls()
-        except RuntimeError:
+        except (RuntimeError, subprocess.CalledProcessError):
             continue
         visible = [label(node) for node in nodes if label(node)]
         node = match_control(nodes, text, mode)
@@ -96,6 +96,17 @@ def edit_fields(nodes):
     return [node for node in nodes if node["class"] == "android.widget.EditText"]
 
 
+def replace_digits(node, value):
+    assert re.fullmatch(r"\d{6}|\d{11}", value)
+    hit(node)
+    time.sleep(0.9)
+    adb("shell", "input", "keyevent", "123")
+    adb("shell", "input", "keyevent", *(["67"] * 12))
+    adb("shell", "input", "keyevent", *(str(int(digit) + 7) for digit in value))
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(0.7)
+
+
 def login(role):
     find("登录晶晶日上")
     nodes = controls()
@@ -105,17 +116,16 @@ def login(role):
     submit = match_control(nodes, "登录并继续")
     assert len(fields) == 2
     assert send and agreement and submit
-    hit(fields[0])
-    enter(phone_for(role))
-    adb("shell", "input", "keyevent", "4")
+    phone = phone_for(role)
+    replace_digits(fields[0], phone)
+    assert edit_fields(controls())[0]["text"] == phone, "Android did not enter all digits"
     begin = time.time()
     hit(send)
     otp = latest_otp(role, begin)
-    hit(fields[1])
-    enter(otp)
-    adb("shell", "input", "keyevent", "4")
+    replace_digits(fields[1], otp)
     if agreement.get("checked") != "true":
         hit(agreement,left_edge=True)
+        time.sleep(0.3)
     hit(submit)
     find("全部作品")
 
@@ -131,8 +141,12 @@ def fill_feedback():
 
 
 def swipe(direction="down"):
-    coordinates = ("1790", "540", "720", "400") if direction == "down" else ("720", "540", "1790", "400")
-    adb("shell", "input", "swipe", "540", *coordinates)
+    sizes = re.findall(rb"(\d+)x(\d+)", adb("shell", "wm", "size"))
+    width, height = map(int, sizes[-1])
+    x = str(width // 2)
+    top, bottom = str(int(height * 0.3)), str(int(height * 0.75))
+    y1, y2 = (bottom, top) if direction == "down" else (top, bottom)
+    adb("shell", "input", "swipe", x, y1, x, y2, "400")
     time.sleep(0.4)
 
 
@@ -193,6 +207,9 @@ if __name__ == "__main__":
                                           "fill-feedback","submit-feedback","verify-reply"])
     parser.add_argument("value",nargs="?")
     parser.add_argument("--contains",action="store_true")
+    parser.add_argument("--scroll",choices=["up","down"])
+    parser.add_argument("--swipes",type=int,choices=range(1,22),default=5)
+    parser.add_argument("--left-edge",action="store_true")
     args = parser.parse_args()
     ADB, SERIAL, BATCH, OUT = args.adb, args.serial, args.batch.resolve(), args.out.resolve()
     if SERIAL != "emulator-5554" or adb("emu","avd","name").splitlines()[0] != b"JX_API35":
@@ -206,7 +223,9 @@ if __name__ == "__main__":
                     safe = re.sub(r"(?<!\d)\d{6,11}(?!\d)", "[NUMBER]", label(node))
                     print(node.get("class"), node.get("bounds"), safe)
         case "tap":
-            hit(find(args.value,"contains" if args.contains else "exact"))
+            mode = "contains" if args.contains else "exact"
+            node = scroll_find(args.value,mode,attempts=args.swipes,direction=args.scroll) if args.scroll else find(args.value,mode)
+            hit(node,args.left_edge)
         case "open":
             adb("shell","am","start","-W","-n",f"{PACKAGE}/com.jingjingshangri.jingjingshangri_app.MainActivity")
         case "type":
