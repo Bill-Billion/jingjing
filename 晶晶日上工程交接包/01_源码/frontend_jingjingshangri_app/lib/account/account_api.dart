@@ -736,7 +736,7 @@ class AccountError implements Exception {
   String toString() => message;
 }
 
-/// Only fixed form identifiers and reasons are retained, never raw server text.
+/// Only fixed identifiers and reasons are retained, never raw server text.
 List<Map<String, String>> safeAccountErrorDetails(dynamic value) {
   if (value is! List) return const [];
   const reasons = {
@@ -754,8 +754,8 @@ List<Map<String, String>> safeAccountErrorDetails(dynamic value) {
     for (final item in value.take(40))
       if (item is Map &&
           item['field'] is String &&
-          field.hasMatch(item['field']) &&
-          reasons.contains(item['reason']))
+          (field.hasMatch(item['field']) && reasons.contains(item['reason']) ||
+              item['field'] == 'notice' && item['reason'] == 'WITHDRAWN'))
         Map<String, String>.unmodifiable({
           'field': item['field'] as String,
           'reason': item['reason'] as String,

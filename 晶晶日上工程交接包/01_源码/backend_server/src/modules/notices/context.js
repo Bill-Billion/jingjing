@@ -3,7 +3,7 @@ const {randomUUID}=require('node:crypto');
 const A=require('../artists/context'),P=require('./policy'),{digest}=require('../governance/content');
 const {id,ref,error}=require('../party/policy');
 const {authorizeOperator}=require('../governance/operator-access');
-function checked(r){if(!r)throw error('NOTICE_NOT_FOUND',404);const data=A.parse(r.data_json);if(digest(data)!==r.data_sha256)throw error('STORED_CONTENT_MISMATCH',503);return {id:r.id,kind:r.kind,owner_party_id:r.owner_party_id,counterparty_id:r.counterparty_id,parent_id:r.parent_id,created_by:r.created_by,current_status:r.current_status,object_version:r.object_version,content_sha256:r.data_sha256,data};}
+function checked(r){if(!r)throw error('NOTICE_NOT_FOUND',404);const data=A.parse(r.data_json);if(digest(data)!==r.data_sha256)throw error('STORED_CONTENT_MISMATCH',503);const submissionTime=r.kind==='SUBMISSION'&&r.created_at?{created_at:A.instant(r.created_at)}:{};return {id:r.id,kind:r.kind,owner_party_id:r.owner_party_id,counterparty_id:r.counterparty_id,parent_id:r.parent_id,created_by:r.created_by,current_status:r.current_status,object_version:r.object_version,content_sha256:r.data_sha256,data,...submissionTime};}
 async function load(tx,key,kind=null,lock='FOR UPDATE'){const r=checked(await A.one(tx,'SELECT * FROM notice_records WHERE id=? '+lock,[id(key)]));if(kind&&r.kind!==kind)throw error('NOTICE_NOT_FOUND',404);return r;}
 async function operator(tx,a,action,r=null,independent=false){if(!await authorizeOperator(tx,{account_id:a.id,action}))throw error('NOTICE_OPERATOR_FORBIDDEN',403);if(independent&&r&&(r.created_by===a.id||await A.one(tx,"SELECT id FROM party_memberships WHERE account_id=? AND current_status='ACTIVE' AND party_id IN (?,?)",[a.id,r.owner_party_id,r.counterparty_id])))throw error('SELF_REVIEW_FORBIDDEN',403);}
 async function audit(tx,a,r,event){const eventId=randomUUID();await tx.execute('INSERT INTO notice_audit(id,record_id,actor_account_id,event_code,object_version,data_sha256,request_ref) VALUES (?,?,?,?,?,?,?)',[eventId,r.id,a.id,event,r.object_version,r.content_sha256,a.request_id]);if(['SUBMISSION','CASE'].includes(r.kind))await require('../operations/events').publishEvent(tx,{domain:'NOTICES',record_id:r.id,event_id:eventId,event_code:event,object_version:r.object_version,actor_account_id:a.id});}
@@ -31,7 +31,16 @@ async function qualification(tx,party,rule){
  return {...q,types:q.active?P.TYPES.filter(t=>rule.data.rule.minimum_levels[t]!==null&&q.level>=rule.data.rule.minimum_levels[t]):[],source_ids:chosen.source_ids};
 }
 async function publisher(tx,r){const rule=await liveRule(tx,r.data.rule_id);if(r.data.notice.type==='OFFICIAL'){await operator(tx,{id:r.created_by},'NOTICE_OFFICIAL');return {official:true};}const q=await qualification(tx,r.owner_party_id,rule);if(!q.active||!q.types.includes(r.data.notice.type))throw error('NOTICE_PUBLISHER_NOT_ELIGIBLE',409);return q;}
-async function liveNotice(tx,key){await require('../privacy/restrictions').assertUnrestricted(tx,'NOTICE',key);const r=await load(tx,key,'NOTICE','FOR SHARE'),now=await A.now(tx);if(r.current_status!=='PUBLISHED'||r.data.notice.valid_from>now||r.data.notice.valid_until<=now)throw error('NOTICE_NOT_OPEN',409);await publisher(tx,r);return r;}
+async function liveNotice(tx,key){
+ await require('../privacy/restrictions').assertUnrestricted(tx,'NOTICE',key);
+ const r=await load(tx,key,'NOTICE','FOR SHARE'),now=await A.now(tx);
+ if(r.current_status!=='PUBLISHED'||r.data.notice.valid_from>now||r.data.notice.valid_until<=now){
+  const unavailable=error('NOTICE_NOT_OPEN',409);
+  if(r.current_status==='WITHDRAWN'&&r.data.review?.decision==='APPROVE')unavailable.noticeWithdrawn=true;
+  throw unavailable;
+ }
+ await publisher(tx,r);return r;
+}
 async function artist(tx,a,s,acting,action='SUBMIT_COOPERATION'){
  const p=await A.person(tx,s.person_id);require('../artists/policy').adult(p,await A.now(tx));await A.authorize(tx,a,p,acting,action);await A.avatar(tx,s.avatar_id,p);return p;
 }

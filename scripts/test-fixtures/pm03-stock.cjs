@@ -169,6 +169,9 @@ async function run() {
     const sim = state.mode==='BATCH'
       ? await load('src/testing/multi-merchant-payment-simulator').createMultiMerchantSimulator(db,simEnv,{merchant_party_ids:[state.merchant_party_id,state.customization_merchant_party_id,...Object.values(state.accounts).map(a=>a.party_id)],resolvePrincipal:principal})
       : await load('src/testing/payment-simulator').createPaymentSimulator(db,simEnv,{merchant_party_id:state.merchant_party_id,resolvePrincipal:principal});
+    const mockRecharge = state.mode==='BATCH' && process.env.JX_PM03_LOCAL_RECHARGE==='1'
+      ? await load('src/testing/payment-simulator').createPaymentSimulator(db,simEnv,{merchant_party_id:state.merchant_party_id,resolvePrincipal:principal})
+      : null;
     // One local batch contains 45 independent accounts. Keep bounded limits,
     // sufficient for their first login; this never changes production defaults.
     const authSettings={sessionMs:duration,...state.mode==='BATCH'?{ipSendsPerHour:100,totalSendsPerHour:200,ipLoginsPerMinute:100}:{}};
@@ -187,6 +190,24 @@ async function run() {
       if(Date.now() >= Date.parse(state.expires_at)) return error(410,'PM03_ENVIRONMENT_EXPIRED');
       res.setHeader('X-Simulated-Payments','true');
       const url = req.url.split('?')[0];
+      if(mockRecharge && url === '/api/v1/wallet/recharges' && req.method==='POST'){
+        try{
+          if(req.headers.origin && !origins.includes(req.headers.origin))return error(403,'ORIGIN_FORBIDDEN');
+          const actor=await auth.resolve((req.headers.authorization||'').replace(/^Bearer /,''));
+          let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>8192)return error(413,'BODY_TOO_LARGE');}
+          const input=JSON.parse(body),policy=load('src/modules/party/policy');
+          policy.shape(input,['amount_minor']);
+          const actingParty=policy.id(req.headers['x-acting-party']);
+          const result=await mockRecharge.topup(req,{
+            party_id:actingParty,amount_minor:input.amount_minor,
+            operation_key:policy.ref(req.headers['idempotency-key']),
+          });
+          const requestId=key();
+          res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store','X-Request-Id':requestId});
+          res.end(JSON.stringify({meta:{request_id:requestId,actor:{account_id:actor.id},acting_party:actingParty},data:result.record}));
+        }catch(e){return error(e.status||400,e.code||'INVALID_TEST_REQUEST');}
+        return;
+      }
       if(url === '/api/v1/testing/payments/outcome') {
         try {
           const origin = req.headers.origin;

@@ -604,6 +604,10 @@ String v5Error(AccountError e, {bool writing = false}) {
     return '现货分配规则尚未就绪或费率不符，请工作人员核对18%规则后恢复原请求。暂不能进入付款。';
   }
   if (e.status == 412) return '记录已有新版本。输入已保留，请读取最新状态并重新确认。';
+  if (e.code == 'NOTICE_NOT_OPEN' &&
+      e.details.any((detail) => detail['field'] == 'notice' && detail['reason'] == 'WITHDRAWN')) {
+    return '该通告已撤回，暂不可查看或投稿';
+  }
   if (const ['MCN_EMPLOYEE_SCOPE_REQUIRED', 'ARTIST_DELEGATION_REQUIRED']
       .contains(e.code)) {
     return '当前缺少本艺人试镜或材料管理授权，请机构负责人核对后重新读取。';
@@ -638,6 +642,7 @@ String v5Error(AccountError e, {bool writing = false}) {
     'STOCK_RECEIPT_NOT_READY': '请先成功取得本次文件、刷新通知并标记已读，再明确确认收件。',
     'STOCK_AFTERCARE_PENDING': '本单售后正在处理，暂不能继续交付或付款。',
     'NOTICE_PRIVATE_CONTACT_FORBIDDEN': '通告与投稿不填写站外联系方式或付款引导。',
+    'NOTICE_NOT_OPEN': '该通告当前暂不可查看或投稿',
     'NOTICE_SUBMISSION_CONSENT_REQUIRED': '本次投递需要本人对具体接收方的合作投稿授权。',
     'AUDITION_L2_REQUIRED': '试镜方案需要有效的主角光环人工审核，缴费不等于通过。',
     'AUDITION_OFFER_OWNER_CONTEXT_REQUIRED':
@@ -645,6 +650,7 @@ String v5Error(AccountError e, {bool writing = false}) {
     'ARTIST_PERSONAL_CONFIRMATION_REQUIRED': '这项私人归档授权须由艺人本人单独确认。',
     'UNSAFE_AUDITION_REQUEST': '请核对用途和正规场地；当前预约不能通过安全条件。',
     'AUDITION_TIME_NOT_AVAILABLE': '请在所选可约窗口内选择本次真实起止时间，单次不超过24小时。',
+    'AUDITION_APPOINTMENT_NOT_STARTED': '尚未到预约时间，请在约定时间后签到',
     'COMMERCIAL_ORDER_REQUIRED': '只有原商业订单及其有效参与方可以进入本单会话。',
     'COMMERCIAL_ACCEPTANCE_REQUIRED': '本单尚未完成买方确认，暂不能开放会话。',
     'COMMERCIAL_CONVERSATION_AWAITING_PAYMENT': '原商业订单尚无核实收款，会话未开放。',

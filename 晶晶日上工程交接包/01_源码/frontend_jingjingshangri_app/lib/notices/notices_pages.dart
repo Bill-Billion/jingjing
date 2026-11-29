@@ -910,12 +910,20 @@ class _NoticeScreenState extends State<_NoticeScreen> {
                     const SizedBox(width: 12),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                      Text(x.title, style: const TextStyle(
+                      Text(x.submissionNoticeTitle ?? x.title, style: const TextStyle(
                           fontSize: 16, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 6),
                       if (x.kind == 'NOTICE')
                         Text('${noticeTypes[x.data['notice']['type']]} · ${x.data['notice']['city']} · 截止 ${tradeDate(x.data['notice']['valid_until'])}',
                             style: const TextStyle(fontSize: 12, color: AccountTheme.muted, height: 1.5)),
+                      if (x.kind == 'SUBMISSION') ...[
+                        if (x.submissionNoticeTitle != null)
+                          Text(x.title, style: const TextStyle(
+                              fontSize: 12, color: AccountTheme.muted)),
+                        if (x.submissionCreatedAt != null)
+                          Text('投稿时间 · ${tradeDate(x.submissionCreatedAt)}',
+                              style: const TextStyle(fontSize: 12, color: AccountTheme.muted)),
+                      ],
                       if (x.kind != 'SUBMISSION')
                         Text(noticeStates[x.status] ?? x.status,
                             style: const TextStyle(fontSize: 12, color: AccountTheme.accent)),

@@ -224,7 +224,8 @@ function createAccountApi({db,secret,sms,authSettings={},allowedOrigins=[],gover
   // Never reflect a story answer, SQL, provider response or arbitrary thrown details.
   const formReasons=['REQUIRED','INVALID_CHOICE','TOO_LONG','INVALID_TYPE','ATTACHMENT_NOT_SUPPORTED','ATTACHMENT_SUBMISSION_NOT_READY','UNKNOWN_FIELD','TOO_LARGE'];
   const details=code==='CUSTOMIZATION_VALIDATION_FAILED'&&Array.isArray(e.details)
-   ?e.details.slice(0,40).filter(d=>d&&typeof d.field==='string'&&/^(answers|responses)(?:\.[a-z][a-z0-9_]{0,63})?$/.test(d.field)&&formReasons.includes(d.reason)).map(d=>({field:d.field,reason:d.reason})):[];
+   ?e.details.slice(0,40).filter(d=>d&&typeof d.field==='string'&&/^(answers|responses)(?:\.[a-z][a-z0-9_]{0,63})?$/.test(d.field)&&formReasons.includes(d.reason)).map(d=>({field:d.field,reason:d.reason}))
+   :code==='NOTICE_NOT_OPEN'&&e.noticeWithdrawn===true?[{field:'notice',reason:'WITHDRAWN'}]:[];
   res.status(status).json({meta:meta(req),error:{code,message,retryable,details}});
  });
  return app;
