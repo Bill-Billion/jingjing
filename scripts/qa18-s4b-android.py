@@ -27,8 +27,10 @@ def label(node):
     return " / ".join(filter(None, (node.get("text"), node.get("content-desc"))))
 
 
-def match_control(nodes, text, mode="exact"):
+def match_control(nodes, text, mode="exact", widget_class=None):
     for node in nodes:
+        if widget_class and node.get("class") != widget_class:
+            continue
         names = (node.get("text", ""), node.get("content-desc", ""))
         matches = text in names if mode == "exact" else any(text in name for name in names)
         if matches:
@@ -44,7 +46,7 @@ def hit(node, left_edge=False):
     adb("shell", "input", "tap", str(x), str((top + bottom) // 2))
 
 
-def find(text, mode="exact", timeout=14):
+def find(text, mode="exact", timeout=14, widget_class=None):
     until = time.monotonic() + timeout
     visible = []
     while time.monotonic() < until:
@@ -53,7 +55,7 @@ def find(text, mode="exact", timeout=14):
         except (RuntimeError, subprocess.CalledProcessError):
             continue
         visible = [label(node) for node in nodes if label(node)]
-        node = match_control(nodes, text, mode)
+        node = match_control(nodes, text, mode, widget_class)
         if node:
             return node
         time.sleep(0.4)
@@ -107,7 +109,7 @@ def replace_digits(node, value):
     time.sleep(0.7)
 
 
-def login(role):
+def login(role, expected="全部作品"):
     find("登录晶晶日上")
     nodes = controls()
     fields = edit_fields(nodes)
@@ -127,7 +129,7 @@ def login(role):
         hit(agreement,left_edge=True)
         time.sleep(0.3)
     hit(submit)
-    find("全部作品")
+    find(expected)
 
 
 def fill_feedback():
@@ -150,9 +152,9 @@ def swipe(direction="down"):
     time.sleep(0.4)
 
 
-def scroll_find(text, mode="exact", attempts=5, direction="down"):
+def scroll_find(text, mode="exact", attempts=5, direction="down", widget_class=None):
     for _ in range(attempts):
-        target = match_control(controls(), text, mode)
+        target = match_control(controls(), text, mode, widget_class)
         if target:
             return target
         swipe(direction)
@@ -210,6 +212,8 @@ if __name__ == "__main__":
     parser.add_argument("--scroll",choices=["up","down"])
     parser.add_argument("--swipes",type=int,choices=range(1,22),default=5)
     parser.add_argument("--left-edge",action="store_true")
+    parser.add_argument("--widget-class",help="Match a native widget class when labels repeat")
+    parser.add_argument("--expect",default="全部作品",help="Visible destination after normal login")
     args = parser.parse_args()
     ADB, SERIAL, BATCH, OUT = args.adb, args.serial, args.batch.resolve(), args.out.resolve()
     if SERIAL != "emulator-5554" or adb("emu","avd","name").splitlines()[0] != b"JX_API35":
@@ -224,7 +228,9 @@ if __name__ == "__main__":
                     print(node.get("class"), node.get("bounds"), safe)
         case "tap":
             mode = "contains" if args.contains else "exact"
-            node = scroll_find(args.value,mode,attempts=args.swipes,direction=args.scroll) if args.scroll else find(args.value,mode)
+            node = (scroll_find(args.value,mode,attempts=args.swipes,direction=args.scroll,
+                                widget_class=args.widget_class) if args.scroll else
+                    find(args.value,mode,widget_class=args.widget_class))
             hit(node,args.left_edge)
         case "open":
             adb("shell","am","start","-W","-n",f"{PACKAGE}/com.jingjingshangri.jingjingshangri_app.MainActivity")
@@ -241,7 +247,7 @@ if __name__ == "__main__":
         case "sample":
             sample()
         case "login":
-            login(args.value)
+            login(args.value,args.expect)
         case "fill-feedback":
             fill_feedback()
         case "submit-feedback":
