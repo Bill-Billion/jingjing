@@ -692,6 +692,7 @@ class _WalletScreenState extends State<_WalletScreen> {
     final next = levels.where((n) => n > growth).firstOrNull;
     final renewal = s.membership['renewal_credit_minor'] as int;
     final threshold = rule.rule['topup_threshold_minor'] as int;
+    final active = s.membership['active'] == true;
     return [
       tradeSection('下一成长等级', [
         if (next == null)
@@ -707,7 +708,9 @@ class _WalletScreenState extends State<_WalletScreen> {
               style: const TextStyle(fontSize: 13, color: AccountTheme.muted)),
         ],
       ]),
-      tradeSection('本会员年充值进度', [
+      tradeSection(active ? '下次续年充值进度' : '本会员年充值进度', [
+        if (active)
+          const Text('本期会员已生效。下方只显示尚未用于开通或续年的充值金额。'),
         Text('${v5Money(renewal)} / ${v5Money(threshold)}',
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
         const SizedBox(height: 12),
@@ -715,9 +718,14 @@ class _WalletScreenState extends State<_WalletScreen> {
             value: (renewal / threshold).clamp(0, 1).toDouble()),
         const SizedBox(height: 10),
         tradeFact('本规则会员年充值门槛', v5Money(threshold)),
-        tradeFact('距本规则充值门槛', v5Money(renewal >= threshold ? 0 : threshold - renewal)),
+        tradeFact(active ? '距下次续年门槛' : '距本规则充值门槛',
+            v5Money(renewal >= threshold ? 0 : threshold - renewal)),
         Text(
-            renewal >= threshold ? '已达本版门槛' : '尚未达到本版门槛',
+            renewal >= threshold
+                ? '已达本版门槛'
+                : active
+                    ? '尚未达到下次续年门槛'
+                    : '尚未达到本版门槛',
             style: const TextStyle(fontSize: 13, color: AccountTheme.muted)),
         const SizedBox(height: 10),
         const Text('会员资格以服务器核实为准。充值本身不发晶钻，也不增加消费成长。',
