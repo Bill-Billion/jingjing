@@ -6,6 +6,7 @@ import '../account/account_api.dart';
 import '../account/account_session.dart';
 import '../account/account_theme.dart';
 import '../artists/artists_api.dart';
+import '../artists/artists_models.dart' show publicArtistReadError;
 import '../artists/artists_pages.dart' show openArtistPublicDetails;
 import '../auditions/auditions_models.dart';
 import '../engagement/community_support.dart';
@@ -144,7 +145,10 @@ class _ArtistEntryState extends State<_ArtistEntry> {
           session: widget.session, listing: r);
       if (mounted) Navigator.pop(context);
     } catch (e) {
-      if (mounted) setState(() => error = communityError(e));
+      if (mounted) {
+        setState(() =>
+            error = e is AccountError ? publicArtistReadError(e) : communityError(e));
+      }
     }
   }
 

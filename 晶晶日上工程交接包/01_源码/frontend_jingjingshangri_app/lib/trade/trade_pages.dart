@@ -548,8 +548,10 @@ class _TradeDetailState extends State<_TradeDetail> {
       mutate('建立指定节点付款记录', '/api/v1/trade/payments',
           () => api.payment(order, installment['key']),
           facts: [
-            tradeFact('节点', installmentLabel(order, installment)),
+            tradeFact('订单', order.title),
+            tradeFact('付款阶段', installmentLabel(order, installment)),
             tradeFact('本次金额', tradeMoney(installmentAmount(installment))),
+            tradeFact('付款渠道', tradeChannel(order.quote['channel'])),
             const Text(bool.fromEnvironment('CLIENT_TEST_ONLY')
                 ? '接下来选择模拟付款结果，不会真实扣款。'
                 : '此操作不会在客户端发起实际支付。')
@@ -1115,7 +1117,9 @@ class _TradeDetailState extends State<_TradeDetail> {
         final milestone = step['milestone'];
         if (step['key'] == installment['key'] &&
             milestone is String &&
-            milestone.isNotEmpty) return milestone;
+            milestone.isNotEmpty) {
+          return milestone;
+        }
       }
     }
     return tradeTriggers[installment['trigger']]!;
@@ -1163,7 +1167,7 @@ class _TradeDetailState extends State<_TradeDetail> {
       _tradeReadPanel('对应原订单', [
         Text(order.title,
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-        tradeFact('订单编号', shortSupplyId(order.id)),
+        tradeReference('订单编号', order.id),
         tradeFact('合同现金总额', tradeMoney(order.amount)),
         tradeFact('当前订单记账收款', tradeMoney(financial['received_minor'])),
         tradeFact('当前订单记账退款', tradeMoney(financial['refunded_minor'])),

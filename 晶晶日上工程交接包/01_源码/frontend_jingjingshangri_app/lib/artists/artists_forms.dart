@@ -8,6 +8,7 @@ import '../account/app_visual.dart';
 import '../contracts/contract_text.dart';
 import '../gigs/gig_api.dart';
 import '../gigs/gig_models.dart';
+import '../licensing/license_models.dart' show licenseCountries;
 import '../supply/supply_widgets.dart' show shortSupplyId, supplyNote;
 import '../stock/v5_support.dart' show v5DateField;
 import '../trade/trade_widgets.dart';
@@ -650,7 +651,80 @@ class _ArtistFormState extends State<_ArtistForm> {
     }
   }
 
+  Future<String?> consentGranteeName(String id) async {
+    final session = widget.session;
+    if (id == detail?.person.owner) return '本人';
+    for (final entry in session.parties) {
+      final party = entry['party'];
+      if (party is Map && party['id'] == id && party['display_name'] is String) {
+        return party['display_name'];
+      }
+    }
+    try {
+      final party = await session.read('/api/v1/directory/organizations/$id');
+      if (party['party_id'] == id && party['display_name'] is String) {
+        return party['display_name'];
+      }
+    } on AccountError {
+      // A known partner can have a private relationship without a public profile.
+    }
+    try {
+      final gigApi = GigApi(session);
+      final relations = await gigApi.all('RELATION');
+      for (final relation in relations) {
+        if (relation.owner == id && relation.counterparty == detail?.person.owner) {
+          return (await gigApi.relationNames(relation))[id];
+        }
+      }
+    } on AccountError {
+      // Keep the exact reference in details when neither name source is readable.
+    }
+    return null;
+  }
+
+  List<Widget> consentFacts(
+      Map<String, dynamic> data, String? granteeName, {required bool retry}) {
+    final consent = artistMap(data['consent']);
+    final grantee = consent['grantee_party_id'] as String;
+    final features = artistStrings(consent['features']);
+    final purposes = artistStrings(consent['purposes']);
+    final uses = artistStrings(consent['stock_commercial_uses'] ?? []);
+    final territories = artistStrings(consent['territories']);
+    final selected = detail?.avatars.where((item) => item.id == data['avatar_id'])
+        .firstOrNull;
+    final excluded = [
+      if (!features.contains('VOICE')) '声音使用',
+      if (!purposes.contains('PUBLIC_DISPLAY')) '公开展示',
+    ];
+    return [
+      Text(retry ? '继续提交同一份授权，保留之前选定的范围。' : '提交后进入审核。请先确认下面的授权范围。'),
+      tradeFact('授权人', detail == null ? '本人' : '本人 · ${detail!.person.name}'),
+      tradeFact('授权形象', selected?.name ?? '原选定的数字人（名称暂不可读）'),
+      tradeFact('使用方', granteeName ?? '名称暂不可读 · 尾号 ${grantee.substring(grantee.length - 4)}'),
+      if (granteeName == null)
+        const Text('可返回检查使用方，或展开详情核对完整编号。'),
+      tradeFact('授权内容', features.map((v) => artistFeatures[v] ?? v).join('、')),
+      tradeFact('使用用途', purposes.map((v) => artistPurposes[v] ?? v).join('、')),
+      if (uses.isNotEmpty)
+        tradeFact('商用范围', uses.map((v) => commercialUses[v] ?? v).join('、')),
+      tradeFact('使用地区', territories
+          .map((v) => v == 'WORLDWIDE' ? '全球' : licenseCountries[v] ?? v)
+          .join('、')),
+      tradeFact('开始时间', zonedTradeDate(consent['valid_from'])),
+      tradeFact('截止时间', zonedTradeDate(consent['valid_until'])),
+      if (excluded.isNotEmpty)
+        Text('本次授权不包含${excluded.join('或')}。'),
+      const Text('提交后可在授权记录中查看进度及撤回。'),
+      ExpansionTile(
+        title: const Text('查看完整授权内容'),
+        children: [ContractText(value: data)],
+      ),
+    ];
+  }
+
   Future<void> submit({bool retry = false}) async {
+    if (busy || fileBusy) return;
+    final epoch = widget.session.epoch, party = widget.session.partyId;
     Map<String, dynamic> data;
     try {
       data = retry ? Map<String, dynamic>.from(pending!['body']) : body();
@@ -658,8 +732,29 @@ class _ArtistFormState extends State<_ArtistForm> {
       setState(() => error = e.message);
       return;
     }
-    final accepted =
-        await tradeConfirm(context, retry ? '恢复上次艺人操作' : '确认这次办理内容', [
+    String? granteeName;
+    if (mode == 'CONSENT') {
+      setState(() => busy = true);
+      try {
+        granteeName = await consentGranteeName(
+            artistMap(data['consent'])['grantee_party_id']);
+      } finally {
+        if (mounted) setState(() => busy = false);
+      }
+      if (!mounted || epoch != widget.session.epoch ||
+          party != widget.session.partyId) {
+        return;
+      }
+    }
+    final accepted = mode == 'CONSENT'
+        ? await tradeConfirm(
+            context,
+            retry ? '继续提交本次授权' : '确认本次授权',
+            consentFacts(data, granteeName, retry: retry),
+            backLabel: '返回修改',
+            confirmLabel: retry ? '继续提交' : '确认并提交',
+          )
+        : await tradeConfirm(context, retry ? '恢复上次艺人操作' : '确认这次办理内容', [
       if (detail != null) tradeFact('真人本人', detail!.person.name),
       tradeFact('办事身份', widget.session.party?['display_name']),
       if (mode == 'SERVICE' && freeOffer != null)
@@ -675,7 +770,10 @@ class _ArtistFormState extends State<_ArtistForm> {
           title: const Text('核对本次完整提交内容'),
           children: [ContractText(value: data)]),
     ]);
-    if (!accepted || !mounted) return;
+    if (!accepted || !mounted || busy ||
+        epoch != widget.session.epoch || party != widget.session.partyId) {
+      return;
+    }
     setState(() {
       busy = true;
       error = null;
@@ -749,6 +847,7 @@ class _ArtistFormState extends State<_ArtistForm> {
               maxLength: max,
               minLines: lines,
               maxLines: lines + 3,
+              onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
               decoration: InputDecoration(
                   labelText: '$label${required ? ' · 必填' : ''}',
                   hintText: hint),

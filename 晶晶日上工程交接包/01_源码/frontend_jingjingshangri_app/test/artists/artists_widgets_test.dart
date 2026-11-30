@@ -391,7 +391,9 @@ void main() {
                       'review': null
                     }
                   })
-                : null),
+                : r.path == '/api/v1/directory/organizations/$orgId'
+                    ? envelope({'party_id': orgId, 'display_name': '经审合成机构'})
+                    : null),
         s = (await t.runAsync(() => artistSession(a)))!;
     await host(
         t,
@@ -405,6 +407,7 @@ void main() {
         isNull);
     await press(t, find.widgetWithText(CheckboxListTile, '形象 / 脸部'));
     await press(t, find.widgetWithText(CheckboxListTile, '仅私人档案'));
+    await input(t, 'grantee', orgId);
     await input(t, 'territories', 'CN');
     await dateInput(t, 'from', DateTime(2026, 1, 1, 9));
     await dateInput(t, 'until', DateTime(2030, 1, 1, 9));
@@ -412,13 +415,21 @@ void main() {
     await press(
         t, find.byKey(const ValueKey('artist-upload-CONSENT_EVIDENCE')));
     await press(t, find.byKey(const ValueKey('artist-submit')));
-    await press(t, find.text('确认办理'));
+    final dialog = find.byType(AlertDialog);
+    expect(find.text('确认本次授权'), findsOneWidget);
+    for (final label in ['授权人', '授权形象', '使用方', '授权内容',
+        '使用用途', '使用地区', '开始时间', '截止时间', '中国', '经审合成机构']) {
+      expect(find.descendant(of: dialog, matching: find.text(label)), findsOneWidget);
+    }
+    expect(find.descendant(of: dialog, matching: find.text('PRIVATE_ARCHIVE')), findsNothing);
+    expect(a.requests.where((r) => r.method == 'POST' && r.path.endsWith('/consents')), isEmpty);
+    await press(t, find.text('确认并提交'));
     final r = a.requests.singleWhere((r) => r.path.endsWith('/consents'));
     expect(r.data['avatar_id'], avatarKey);
     expect(r.data['consent']['features'], ['FACE']);
     expect(r.data['consent']['purposes'], ['PRIVATE_ARCHIVE']);
     expect(r.data['consent']['evidence_asset_ids'], [assetKey]);
-    expect(r.data['consent']['grantee_party_id'], personId);
+    expect(r.data['consent']['grantee_party_id'], orgId);
     expect(r.data['consent']['valid_from'],
         DateTime(2026, 1, 1, 9).toUtc().toIso8601String());
     expect(r.data['consent']['valid_until'],

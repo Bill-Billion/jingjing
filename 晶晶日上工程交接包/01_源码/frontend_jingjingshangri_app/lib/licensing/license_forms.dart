@@ -544,7 +544,8 @@ class _BindingFormState extends State<_BindingForm> {
     final epoch = widget.session.epoch, party = _api.owner();
     if (!await licenseConfirm(
         context, _needsReconfirm ? '记录已更新，请重新确认绑定' : '确认将许可用于项目', [
-      supplyFact('许可', grant.id),
+      supplyFact('许可', grant.title),
+      tradeReference('许可编号', grant.id),
       supplyFact('项目', project.title),
       supplyFact('用途', licensePurposes[project.data['purpose']]),
       supplyFact('地域 / 语言',

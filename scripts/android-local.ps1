@@ -3,6 +3,7 @@
   [string]$AccessFile,
   [string]$OutputDirectory,
   [string]$FlutterBuildLog,
+  [switch]$Universal,
   [switch]$Visible
 )
 $ErrorActionPreference='Stop'
@@ -51,6 +52,7 @@ if($Action -eq 'build-s4b') {
   if(!$destination.StartsWith($localRoot+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'Use the repository .local directory.'}
   $apk=Join-Path $destination 'jingjing-s4b-local.apk'
   if(Test-Path -LiteralPath $apk){throw 'This run already has an APK.'}
+  $platforms=if($Universal){'android-arm,android-arm64,android-x64'}else{'android-x64'}
   if($FlutterBuildLog){$FlutterBuildLog=(Resolve-Path -LiteralPath $FlutterBuildLog).Path}
   $env:ORG_GRADLE_PROJECT_pm03Isolated='true'
   $ErrorActionPreference='Continue'
@@ -63,14 +65,14 @@ if($Action -eq 'build-s4b') {
       $propertyPattern='^-P(target-platform|target|base-application-name|dart-defines|dart-obfuscation|track-widget-creation|tree-shake-icons|flutter\.androidSdkRoot|flutter\.installedNdkVersions|flutter\.sdkManagerPath)=[a-zA-Z0-9+=/,._:\\-]+$'
       $properties=$arguments | Where-Object {$_ -like '-P*'} | ForEach-Object {($_ -split '=',2)[0]}
       $invalid=$arguments | Where-Object {$_ -notin '-q','assembleDebug' -and $_ -notmatch $propertyPattern}
-      if($invalid -or $properties.Count -ne ($properties | Sort-Object -Unique).Count -or $arguments.Count -lt 10 -or $arguments -notcontains '-Ptarget-platform=android-x64' -or $arguments -notcontains '-Ptarget=lib/main.dart' -or !$line.Contains("-Pdart-defines=$encoded")){
+      if($invalid -or $properties.Count -ne ($properties | Sort-Object -Unique).Count -or $arguments.Count -lt 10 -or $arguments -notcontains "-Ptarget-platform=$platforms" -or $arguments -notcontains '-Ptarget=lib/main.dart' -or !$line.Contains("-Pdart-defines=$encoded")){
         throw 'The log does not contain Flutter arguments for this local debug build.'
       }
       Push-Location 'android'
       try { & .\gradlew.bat --offline @arguments } finally {Pop-Location}
       $relativeApk='build/app/outputs/apk/debug/app-debug.apk'
     } else {
-      & $flutter build apk --debug --no-pub --target-platform android-x64 --target lib/main.dart --dart-define=JX_ACCOUNT_API_URL=http://127.0.0.1:54418 --dart-define=CLIENT_TEST_ONLY=true
+      & $flutter build apk --debug --no-pub --target-platform $platforms --target lib/main.dart --dart-define=JX_ACCOUNT_API_URL=http://127.0.0.1:54418 --dart-define=CLIENT_TEST_ONLY=true
       $relativeApk='build/app/outputs/flutter-apk/app-debug.apk'
     }
     if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
