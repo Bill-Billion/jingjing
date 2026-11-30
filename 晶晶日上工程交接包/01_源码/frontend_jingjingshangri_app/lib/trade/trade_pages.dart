@@ -1112,7 +1112,10 @@ class _TradeDetailState extends State<_TradeDetail> {
     if (participation is Map) {
       final terms = tradeMap(participation['terms']);
       for (final step in tradeRows(terms['installments'])) {
-        if (step['key'] == installment['key']) return step['milestone'] as String;
+        final milestone = step['milestone'];
+        if (step['key'] == installment['key'] &&
+            milestone is String &&
+            milestone.isNotEmpty) return milestone;
       }
     }
     return tradeTriggers[installment['trigger']]!;

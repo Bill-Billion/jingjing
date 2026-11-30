@@ -156,7 +156,7 @@ class _AuditionActionPageState extends State<AuditionActionPage> {
           videos.addAll(choices[1]);
           for (final c in choices[2]) {
             consents[c['id']] =
-                '本次取样授权 · 截止 ${tradeDate(c['valid_until'])} · ${c['id'].toString().substring(28)}';
+                '本次取样授权 · 截止 ${zonedTradeDate(c['valid_until'])} · ${c['id'].toString().substring(28)}';
           }
         });
         final form = deliveryFormKey.currentState;
@@ -501,7 +501,7 @@ class _AuditionActionPageState extends State<AuditionActionPage> {
           tradeFact('当前真实状态', auditionStates[r.status]),
           tradeFact('原约定一口价', v5Money(r.data['offer']['unit_minor'])),
           tradeFact('本次时间',
-              '${tradeDate(r.data['appointment']['starts_at'])} 至 ${tradeDate(r.data['appointment']['ends_at'])}')
+              '${zonedTradeDate(r.data['appointment']['starts_at'])} 至 ${zonedTradeDate(r.data['appointment']['ends_at'])}')
         ]),
         if (a == 'delivery') ...[
           tradeButton('重新读取本预约材料与授权', busy ? null : _refreshDelivery,
