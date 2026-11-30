@@ -28,6 +28,7 @@ const _readAndFormRoutes = <String>{
   '/artists/catalog',
   '/artists/form',
   '/artists/person',
+  '/artists/public',
   '/artists/record',
   '/artists/records',
   '/artists/service',
