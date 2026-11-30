@@ -22,6 +22,50 @@ test('isolated simulator keeps real order state through unknown, duplicate and c
    records.checks.push({name:'environment-denials',cases:5,table_created:false});
   });
   const sim=await createPaymentSimulator(db,simEnv,opts),service=createTradeService(S.trade,sim),listing=await S.listing();
+  await t.test('isolated recharge and a different registered seller share custody funding, while the default provider stays off',async()=>{
+   const {createMultiMerchantSimulator}=require('../src/testing/multi-merchant-payment-simulator');
+   const {createTradeProviders}=require('../src/modules/trade/providers');
+   const {createWalletRepository}=require('../src/modules/wallet/repository');
+   assert.throws(()=>createTradeProviders(db,{NODE_ENV:'production',JX_PAYMENT_SIMULATOR_ENABLED:'true'}).get('CUSTODY'),
+    {code:'CUSTODY_PROVIDER_NOT_CONNECTED'});
+   const buyer=S.buyer2,party_id=buyer.personal_party_id,merchant_party_id=S.seller.personal_party_id;
+   const custody_merchant_party_id=S.reviewer.personal_party_id;
+   const custodyOpts={merchant_party_id:custody_merchant_party_id,resolvePrincipal:S.resolvePrincipal};
+   const recharger=await createPaymentSimulator(db,simEnv,custodyOpts);
+   const wallets=createWalletRepository(db,{resolvePrincipal:S.resolvePrincipal});
+   const {maintainOperatorGrant}=require('../src/modules/governance/operator-access');
+   for(const account of [S.seller,S.reviewer])await maintainOperatorGrant(db,{account_id:account.account_id,
+    action:'WALLET_RULE_REVIEW',enabled:true,expected_version:0,expires_at:null,
+    authority_ref:'synthetic:custody-test',reason:'Isolated rule test only'});
+   const rule=await wallets.createRule(S.seller.ctx,{rule:require('./helpers/wallet-rule.cjs'),operation_key:key()});
+   const approved=await wallets.reviewRule(S.reviewer.ctx,{record_id:rule.id,expected_version:rule.object_version,
+    decision:'APPROVE',reason:'Independent synthetic custody rule',operation_key:key()});
+   await wallets.open(buyer.ctx,{party_id,rule_id:approved.id,rule_sha256:approved.content_sha256,operation_key:key()});
+   const {record:lot}=await recharger.topup(buyer.ctx,{party_id,amount_minor:30000,operation_key:key()});
+   const joint=await createMultiMerchantSimulator(db,simEnv,{merchant_party_ids:[merchant_party_id,custody_merchant_party_id],
+    custody_merchant_party_id,resolvePrincipal:S.resolvePrincipal});
+   const custodyListing=await S.listing();
+   const custodyOrder=await S.trade.stockCheckout(buyer.ctx,{party_id,listing_id:custodyListing.id,
+    offer_sha256:custodyListing.content_sha256,channel:'CUSTODY',operation_key:key()});
+   const paymentService=createTradeService(S.trade,joint);
+   const input={party_id,order_id:custodyOrder.id,installment_key:'stock',operation_key:key()};
+   const p=await paymentService.startPayment(buyer.ctx,input);
+   assert.equal(p.current_status,'PENDING');
+   assert.equal(p.merchant_party_id,merchant_party_id);
+   assert.equal(p.data.config_revision,lot.data.binding.revision);
+   assert.equal((await paymentService.startPayment(buyer.ctx,input)).id,p.id);
+   const summary=()=>wallets.summary(buyer.ctx,{party_id});
+   assert.deepEqual([(await summary()).available_balance_minor,(await summary()).reserved_balance_minor],[29900,100]);
+   await joint.choose(buyer.ctx,{record_id:p.id,party_id,state:'UNKNOWN'});
+   const settle=()=>paymentService.reconcilePayment(buyer.ctx,{record_id:p.id,party_id,transaction_id:null});
+   await assert.rejects(settle(),{code:'SIMULATED_OUTCOME_UNKNOWN'});
+   await joint.choose(buyer.ctx,{record_id:p.id,party_id,state:'SUCCEEDED'});
+   await settle();await settle();
+   assert.deepEqual([(await summary()).available_balance_minor,(await summary()).reserved_balance_minor],[29900,0]);
+   const [[n]]=await db.execute("SELECT COUNT(*) n FROM trade_journal WHERE direction='RECEIPT' AND order_id=?",[custodyOrder.id]);
+   assert.equal(Number(n.n),1);
+  });
+
   const order=await S.checkout(listing),input={party_id:S.buyer.personal_party_id,order_id:order.id,installment_key:'stock',operation_key:key()};let payment;
   const read=()=>S.trade.read(S.buyer.ctx,{record_id:order.id,party_id:S.buyer.personal_party_id});
   const choose=state=>sim.choose(S.buyer.ctx,{record_id:payment.id,party_id:S.buyer.personal_party_id,state});
