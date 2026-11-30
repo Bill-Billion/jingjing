@@ -349,6 +349,60 @@ async function main() {
       const response = watch('/engagement/mcn/staff/'+record+'/revoke','POST');
       await page.getByTestId('business-revoke').click();
       assert.equal((await response).status(),200);
+    } else if (['privacy-start', 'privacy-answer', 'privacy-review'].includes(action)) {
+      assert.match(record, /^[a-f0-9-]{36}$/);
+      const suffix = '/privacy/operations/requests/' + record;
+      const agree = () => page.getByLabel('已阅读当前记录与本次约定，明确提交上述办理事项。',{exact:true}).check();
+      if (action === 'privacy-start') {
+        assert.equal(actor,'producer');
+        const row = await post(suffix + '/start', async () => {
+          await agree(); await page.getByTestId('business-start').click();
+        });
+        assert.equal(row.current_status,'PROCESSING');
+      } else if (action === 'privacy-answer') {
+        assert.equal(actor,'producer');
+        const receipt = Buffer.from(JSON.stringify({
+          synthetic_only:true, request_id:record, scope:'PROFILE',
+          status:'DELETION_REQUESTED', execution:'PENDING',
+          note:'The original application was received. No retention judgement or supplier receipt was issued.',
+        },null,2));
+        const upload = page.locator('.business-upload');
+        if (await upload.getAttribute('open') === null) await upload.locator('summary').click();
+        await page.locator('#business-purpose').selectOption('REVIEW_EVIDENCE');
+        await page.locator('#business-upload-file').setInputFiles({
+          name:'s4c4-synthetic-privacy-receipt.txt',mimeType:'text/plain',buffer:receipt,
+        });
+        const asset = await post('/supply/assets', () => upload.getByRole('button',{name:'上传私有材料',exact:true}).click());
+        await exact('读取可选已脱敏实际答复文件').click();
+        await page.locator('#response-result-evidence_asset_ids-field').getByRole('checkbox',{name:new RegExp(asset.id+'$')}).check();
+        await page.locator('#response-result-response').fill('已受理本次合成删除申请，核对本人的资料类别。具体范围仍待独审和执行，附件记录本次申请及当前状态。');
+        await page.locator('#response-result-outcome').selectOption('DELETION_REQUESTED');
+        await page.locator('#response-result-remaining_actions').fill('原资料范围须进一步核对。\n实际删除、正式留存及供应商执行尚待分别处理。');
+        await agree();
+        const row = await post(suffix + '/response', () => page.getByTestId('business-response').click());
+        assert.equal(row.current_status,'AWAITING_REVIEW');
+        proof.privacy_attachment = {id:asset.id,sha256:hash(receipt),bytes:receipt.length};
+        await fs.writeFile(path.join(out,'privacy-attachment-'+record+'.json'),JSON.stringify(proof.privacy_attachment,null,2));
+      } else {
+        assert.equal(actor,'reviewer');
+        const asset=await read(path.join(out,'privacy-attachment-'+record+'.json'));
+        await page.locator('#response-review-decision').selectOption('APPROVED');
+        await page.locator('#response-review-reason').fill('已从同案实际读取附件。独立核对合成资料处理进度、脱敏和未办事项，保留执行及留存待核。');
+        for (const key of ['evidence_verified','third_party_data_redacted','remaining_actions_checked']) {
+          await page.locator('#response-review-'+key).check();
+        }
+        await agree();
+        assert(await page.getByTestId('business-response-review').isDisabled());
+        const reading=watch(suffix+'/evidence/'+asset.id+'/content','GET');
+        await page.getByTestId('privacy-evidence-review').getByRole('button',{name:'读取本版实际文件',exact:true}).click();
+        const attachment=await reading;
+        assert.equal(attachment.status(),200);
+        assert.equal(hash(await attachment.body()),asset.sha256);
+        await agree();
+        const row = await post(suffix+'/review', () => page.getByTestId('business-response-review').click());
+        assert.equal(row.current_status,'FOLLOW_UP');
+        proof.privacy_attachment=asset;
+      }
     } else assert(!action,'Unknown action');
     if (expectation && expectation !== '-') await page.getByText(expectation,{exact:false}).first().waitFor();
     await page.waitForLoadState('networkidle');
