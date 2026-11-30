@@ -147,6 +147,22 @@ const sixStates = <String, String>{
 };
 String sixState(Object? value) => sixStates[value] ?? communityState(value);
 
+String infringementHistoryAction(Object? action) => switch (action) {
+      'SUBMITTED' => '提交侵权通知',
+      'SUPPLEMENT' => '补充材料',
+      'REQUEST_INFO' => '要求补充材料',
+      'FREEZE' => '限制内容使用',
+      'REJECT' => '退回侵权通知',
+      'DELIVER_NOTICE' => '通知已送达',
+      'DELIVER_COUNTER' => '反通知已送达',
+      'ACK_DELIVERY' => '确认收悉',
+      'COUNTER' => '提交反通知',
+      'WITHDRAW' => '申请撤回通知',
+      'PROPOSE' => '提出处理建议',
+      'REVIEW' => '独立复核',
+      _ => '案件进度更新',
+    };
+
 const sixBusinessErrors = <String, String>{
   'GUARDIAN_DISABLED': '监护人已关闭使用，请返回核对关系。',
   'MINOR_NIGHT_RESTRICTED': '北京时间22点至次日8点不可使用；不会自动申请新时段。',

@@ -889,7 +889,17 @@ class _SixState extends CommunityPageState<_Six> {
       ...sixFacts(r['information_request'], '补件要求'),
       ...sixFacts(r['pending_review'], '待独立复核'),
       ...sixFacts(r['resolution'], '本案处理结论'),
-      ...sixFacts(r['history'], '获准办理记录'),
+      if (r['history'] is List && (r['history'] as List).isNotEmpty)
+        sixSection('处理进度', [
+          for (final entry in communityRows(r['history'])) ...[
+            communityFact(infringementHistoryAction(entry['action']),
+                entry['at'] is String && DateTime.tryParse(entry['at']) != null
+                    ? zonedTradeDate(entry['at'])
+                    : '时间待确认'),
+            if (widget.operations && entry['message'] is String)
+              Text(entry['message']),
+          ]
+        ]),
     ];
   }
 

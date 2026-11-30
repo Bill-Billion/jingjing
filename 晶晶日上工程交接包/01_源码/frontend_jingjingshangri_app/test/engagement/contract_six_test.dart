@@ -51,6 +51,42 @@ Future<void> choose(WidgetTester t, String label) async {
 }
 
 void main() {
+  testWidgets('侵权时间线显示中文动作和本地时间，并隐藏未知动作编码',
+      (t) async {
+    const time = '2026-11-30T07:00:01.123Z';
+    final a = FakeAccountAdapter(handler: (r) {
+      if (r.path == '/api/v1/infringement/cases/$invitationId') {
+        return envelope({
+          'id': invitationId,
+          'current_status': 'NOTICE_DELIVERED',
+          'object_version': 3,
+          'notice': <String, Object?>{},
+          'deliveries': <String, Object?>{},
+          'restriction_active': true,
+          'history': [
+            for (final action in [
+              'FREEZE', 'DELIVER_NOTICE', 'ACK_DELIVERY', 'COUNTER',
+              'NEW_INTERNAL_CODE',
+            ])
+              {'action': action, 'at': time, 'message': '技术字段'},
+          ],
+        });
+      }
+      return FakeAccountAdapter().defaultReply(r);
+    });
+    final s = (await t.runAsync(() => communitySession(a)))!;
+    await host(
+        t, s, const ContractSixPage(kind: 'infringement', id: invitationId));
+    await reveal(t, find.text('限制内容使用'));
+    for (final label in ['限制内容使用', '通知已送达', '确认收悉', '提交反通知', '案件进度更新']) {
+      expect(find.text(label), findsWidgets);
+    }
+    expect(find.textContaining('(UTC'), findsWidgets);
+    expect(find.text(time), findsNothing);
+    expect(find.text('NEW_INTERNAL_CODE'), findsNothing);
+    expect(find.text('技术字段'), findsNothing);
+  });
+
   test(
       'guardian DTO does not require unrelated digest but rejects missing family identity',
       () {

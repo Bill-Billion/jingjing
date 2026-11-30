@@ -205,6 +205,7 @@ class _OverviewState extends State<_Overview> {
     final mine = (balance?['items'] as List? ?? [])
         .where((r) => r['party_id'] == api.owner())
         .firstOrNull;
+    final isRetained = mine?['meaning'] == 'MERCHANT_RETAINED_NOT_TRANSFER';
     return tradeScaffold(
         context,
         '我的收入',
@@ -217,9 +218,16 @@ class _OverviewState extends State<_Overview> {
               tradeSection('本人金额', [
                 supplyNote('仅展示当前约定下本人的结算金额。'),
                 for (final item in [
-                  ('尚未付款', 'balance_minor'),
-                  ('当前可申请', 'available_minor'),
-                  ('本约定累计已核实付款', 'paid_minor'),
+                  (
+                    isRetained
+                        ? (g!.data['source_type'] == 'RELEASE'
+                            ? '出品方保留收入'
+                            : '本方保留收入')
+                        : (mine['balance_minor'] < 0 ? '结算余额' : '尚待支付给本人'),
+                    'balance_minor'
+                  ),
+                  if (!isRetained) ('当前可申请', 'available_minor'),
+                  if (!isRetained) ('本约定累计已核实付款', 'paid_minor'),
                 ])
                   Container(
                       margin: const EdgeInsets.only(bottom: 12),
@@ -240,8 +248,8 @@ class _OverviewState extends State<_Overview> {
                 if (mine['recovery_due_minor'] > 0)
                   tradeFact('待追回', financeMoneyText(mine['recovery_due_minor']),
                       accent: true),
-                if (mine['meaning'] == 'MERCHANT_RETAINED_NOT_TRANSFER')
-                  appNotice('商户自身留存，不形成给自己转账或提现。')
+                if (isRetained)
+                  appNotice('这是本方保留的份额，无需向本方另行付款。')
               ])
             else
               tradeSection('本人金额', [supplyNote('服务器本次没有返回本人余额，不能推算或合并其他主体的金额。')]),
@@ -638,6 +646,7 @@ class _RecordState extends State<_Record> {
             .firstOrNull
         : null;
     final settlement = x.kind == 'SETTLEMENT';
+    final isRetained = g!.owner == p;
     final section = tradeSection;
     return [
       if (settlement) ...[
@@ -663,15 +672,20 @@ class _RecordState extends State<_Record> {
                 const Text('本版本人结算',
                     style: TextStyle(fontSize: 14, color: AccountTheme.muted)),
                 const SizedBox(height: 16),
-                const Text('尚未付款',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                Text(isRetained ? '本方保留收入' : '尚待支付给本人',
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
                 SelectableText(financeMoneyText(snapshot['balance_minor']),
                     style: const TextStyle(fontSize: 32,
                         fontWeight: FontWeight.w700, color: AccountTheme.accent)),
                 const SizedBox(height: 12),
-                const Text('本版原始结算快照中的本人份额；尚未付款不等于当前可申请收款，也不代表已经到账。',
-                    style: TextStyle(fontSize: 12, height: 1.6, color: AccountTheme.muted)),
+                Text(
+                    isRetained
+                        ? '这是本版结算中本方保留的份额，无需向本方另行付款。'
+                        : '当前可申请收款的金额，以最新收入页面为准。',
+                    style: const TextStyle(
+                        fontSize: 12, height: 1.6, color: AccountTheme.muted)),
                 const SizedBox(height: 16),
                 const Divider(color: AccountTheme.border),
                 tradeFact('本期本人应得', financeMoneyText(snapshot['accrued_minor'])),

@@ -578,6 +578,16 @@ class ArtistPage<T> {
   final String? cursor;
 }
 
+String publicArtistReadError(AccountError error) => switch (error.code) {
+      'ARTIST_CONSENT_REQUIRED' => '公开授权已失效，这份资料暂不可查看。',
+      _ => switch (error.status) {
+          404 || 410 => '这份资料当前未公开，可能已下架。',
+          0 => '网络连接失败，请检查网络后重试。',
+          >= 500 => '暂时无法加载公开资料，请稍后重试。',
+          _ => artistError(error),
+        },
+    };
+
 String artistError(AccountError e, {bool writing = false}) => switch (e.code) {
       'CONTEXT_CHANGED' => '办事身份已变化，请重新打开本页。',
       'MINOR_OPERATION_RESTRICTED' => '儿童实际处理暂未开放，请勿上传儿童素材。',

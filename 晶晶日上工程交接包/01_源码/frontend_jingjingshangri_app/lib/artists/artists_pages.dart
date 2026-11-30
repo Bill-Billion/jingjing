@@ -1310,9 +1310,8 @@ class _PublicArtistDetailsState extends State<_PublicArtistDetails> {
     } on AccountError catch (e) {
       if (mounted && ticket == read) {
         setState(() {
-          error = artistError(e);
-          // Auth/access/not-found/gone remain unavailable, not transient retry UI.
-          readFailed = ![401, 403, 404, 410].contains(e.status);
+          error = publicArtistReadError(e);
+          readFailed = e.status == 0 || e.status >= 500;
         });
       }
     } finally {

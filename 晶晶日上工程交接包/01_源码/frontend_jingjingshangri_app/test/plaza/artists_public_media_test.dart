@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jingjingshangri_app/account/account_api.dart';
+import 'package:jingjingshangri_app/artists/artists_models.dart';
 import 'package:jingjingshangri_app/artists/artists_public_media.dart';
 import '../account/fake_account_api.dart';
 import '../artists/artists_fixtures.dart';
@@ -14,6 +16,15 @@ final portraitPng = base64Decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGOo6pr1HwAFvgKesG1tBwAAAABJRU5ErkJggg==');
 
 void main() {
+  test('公开资料分别说明已知授权失效、未公开和网络读取失败', () {
+    expect(publicArtistReadError(const AccountError(409, 'ARTIST_CONSENT_REQUIRED')),
+        contains('授权已失效'));
+    expect(publicArtistReadError(const AccountError(404, 'ARTIST_NOT_FOUND')),
+        contains('当前未公开'));
+    expect(publicArtistReadError(const AccountError(0, 'NETWORK_ERROR')),
+        contains('检查网络'));
+  });
+
   for (final mode in [
     'image',
     'unselected',

@@ -63,6 +63,34 @@ Future<void> startConfirm(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('出品方保留收入不会显示为待支付或可申请收款', (tester) async {
+    final result = financeBalances(paid: 0, available: 0);
+    final row = (result['items'] as List).single as Map<String, dynamic>;
+    row.addAll({
+      'accrued_minor': 64000,
+      'balance_minor': 64000,
+      'meaning': 'MERCHANT_RETAINED_NOT_TRANSFER',
+    });
+    final a = financeAdapter(
+        records: (kind) => kind == 'AGREEMENT'
+            ? {...financeData(kind, source: 'RELEASE'), 'owner_party_id': personId}
+            : financeData(kind),
+        override: (r) => r.path.endsWith('/balances') ? envelope(result) : null);
+    final s = (await tester.runAsync(() => buyerSession(a)))!;
+    await nav.openApp(tester, s,
+        route: '/finance/agreement?agreementId=$agreementKey');
+    await reveal(tester, find.text('出品方保留收入'));
+    expect(find.text('¥640.00'), findsWidgets);
+    expect(find.text('尚待支付给本人'), findsNothing);
+    expect(find.text('当前可申请'), findsNothing);
+    await reveal(tester, find.text('申请收益收款'));
+    expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, '申请收益收款'))
+            .onPressed,
+        isNull);
+  });
+
   testWidgets('本人结算无全局钱包，320宽负余额/追回应收与真实到账分开', (tester) async {
     final a = financeAdapter(
             override: (r) => r.path.endsWith('/balances')
