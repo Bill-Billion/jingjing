@@ -728,7 +728,7 @@ class _TradeDetailState extends State<_TradeDetail> {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: AccountTheme.border)),
                 child: Material(type: MaterialType.transparency, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text(tradeTriggers[i['trigger']]!,
+                  Text(installmentLabel(r, i),
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
                   SelectableText(tradeMoney(tradeRows(i['allocations'])
@@ -755,11 +755,11 @@ class _TradeDetailState extends State<_TradeDetail> {
                 ])))
           else ...[
           tradeFact(
-              tradeTriggers[i['trigger']]!,
+              installmentLabel(r, i),
               tradeMoney(tradeRows(i['allocations'])
                   .fold(0, (a, v) => a + (v['amount_minor'] as int)))),
           ExpansionTile(
-              title: Text('${tradeTriggers[i['trigger']]} · 分项金额'),
+              title: Text('${installmentLabel(r, i)} · 分项金额'),
               children: [
                 for (final a in tradeRows(i['allocations']))
                   tradeFact(
