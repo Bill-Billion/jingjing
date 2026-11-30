@@ -70,7 +70,7 @@ if($Action -eq 'build-s4b') {
       try { & .\gradlew.bat --offline @arguments } finally {Pop-Location}
       $relativeApk='build/app/outputs/apk/debug/app-debug.apk'
     } else {
-      & $flutter build apk --debug --no-pub --target-platform android-x64 --target lib/main.dart --dart-define=JX_ACCOUNT_API_URL=http://127.0.0.1:54418
+      & $flutter build apk --debug --no-pub --target-platform android-x64 --target lib/main.dart --dart-define=JX_ACCOUNT_API_URL=http://127.0.0.1:54418 --dart-define=CLIENT_TEST_ONLY=true
       $relativeApk='build/app/outputs/flutter-apk/app-debug.apk'
     }
     if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}

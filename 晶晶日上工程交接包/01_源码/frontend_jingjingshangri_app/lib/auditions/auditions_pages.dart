@@ -86,8 +86,8 @@ List<Widget> auditionAppointmentFacts(Map<String, dynamic> d) => [
       tradeFact('城市', d['city']),
       tradeFact('场地', d['venue']),
       tradeFact('地址', d['address']),
-      tradeFact('开始', tradeDate(d['starts_at'])),
-      tradeFact('结束', tradeDate(d['ends_at'])),
+      tradeFact('开始', zonedTradeDate(d['starts_at'])),
+      tradeFact('结束', zonedTradeDate(d['ends_at'])),
       tradeFact('实际用途', d['purpose'])
     ];
 
@@ -640,7 +640,7 @@ class _AuditionsScreenState extends State<_AuditionsScreen> {
               V5Field('slot', '选择真实可约时段', choices: {
                 for (var i = 0; i < o.slots.length; i++)
                   'slot_$i':
-                      '${tradeDate(o.slots[i]['starts_at'])} 至 ${tradeDate(o.slots[i]['ends_at'])}'
+                      '${zonedTradeDate(o.slots[i]['starts_at'])} 至 ${zonedTradeDate(o.slots[i]['ends_at'])}'
               }),
               const V5Field('starts_at', '本次开始时间', type: 'datetime'),
               const V5Field('ends_at', '本次结束时间', type: 'datetime'),

@@ -966,7 +966,7 @@ class _RedemptionState extends CommunityPageState<_Redemption> {
           description: r['effective_status'] == 'AVAILABLE'
               ? '请先核对适用范围、期限与原报价，再选择下方办理入口。'
               : '请核对占用、使用或交付记录。状态不满足时不能另造订单重复使用。'),
-      communityFact('可用截止', communityDate(d['expires_at'])),
+      communityFact('可用截止', zonedTradeDate(d['expires_at'])),
       ...templateFacts(t),
       if (['PRODUCTION_CREDIT', 'PRODUCTION_FREE', 'SERVICE_CREDIT']
           .contains(t['kind']))
@@ -1089,8 +1089,8 @@ class _RedemptionState extends CommunityPageState<_Redemption> {
       if (delivery.isNotEmpty)
         tradeSection('已独立审核的排期', [
           communityFact('安排说明', delivery['reference']),
-          communityFact('开始', communityDate(delivery['starts_at'])),
-          communityFact('结束', communityDate(delivery['ends_at'])),
+          communityFact('开始', zonedTradeDate(delivery['starts_at'])),
+          communityFact('结束', zonedTradeDate(delivery['ends_at'])),
           if (r['current_status'] == 'SCHEDULED') ...[
             communityCheck('我已核对该排期和资源安排', agreed,
                 enabled ? (v) => setState(() => agreed = v == true) : null),

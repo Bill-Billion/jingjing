@@ -225,8 +225,22 @@ Future<bool> tradeConfirm(
                       onPressed: () => Navigator.pop(c, true),
                       child: const Text('确认办理'))
                 ])).then((v) => v == true);
+// The native joint package uses the explicit loopback gateway. Ordinary builds
+// keep the unconnected custody channel unavailable.
+const isolatedCustodyCheckout = bool.fromEnvironment('CLIENT_TEST_ONLY') &&
+    String.fromEnvironment('JX_ACCOUNT_API_URL') == 'http://127.0.0.1:54418';
+
 String tradeDate(dynamic v) =>
     DateTime.tryParse('$v')?.toLocal().toString().split('.').first ?? '$v';
+
+String zonedTradeDate(dynamic value) {
+  final local = DateTime.tryParse('$value')?.toLocal();
+  if (local == null) return '$value';
+  final offset = local.timeZoneOffset.inMinutes;
+  final hours = (offset.abs() ~/ 60).toString().padLeft(2, '0');
+  final minutes = (offset.abs() % 60).toString().padLeft(2, '0');
+  return "${tradeDate(local)} (UTC${offset < 0 ? '-' : '+'}$hours:$minutes)";
+}
 
 List<Widget> tradeSpecificationFacts(Map<String, dynamic> spec) {
   if (spec['stock_license'] is Map) {

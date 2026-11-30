@@ -282,7 +282,9 @@ class _WalletScreenState extends State<_WalletScreen> {
               const Text('充值余额不可提现、不可转让；与艺人经营收入分开。',
                   style: TextStyle(color: AccountTheme.muted, height: 1.6)),
               tradeFact('账面余额', v5Money(s.raw['recorded_balance_minor'])),
-              appNotice('充值托管与余额付款服务尚未接通。这里按服务器展示真实账本。')
+              appNotice(isolatedCustodyCheckout
+                  ? '这里显示隔离测试余额。可用于本机测试订单，退款退回原模拟充值来源。'
+                  : '充值托管与余额付款服务尚未接通。这里按服务器展示真实账本。')
             ]),
             tradeSection('充值记录预览', [
               const Text('按需读取，最多 5 页（100 条），按真实申请时间排序；旧记录无申请时间时采用实际入账时间。待核实不代表到账。'),
@@ -402,7 +404,7 @@ class _WalletScreenState extends State<_WalletScreen> {
                   const SizedBox(height: 8),
                   Text(s.membership['valid_until'] == null
                       ? _reason(s.membership['reason'], '请核对当前会员年资格')
-                      : '会员有效至 ${tradeDate(s.membership['valid_until'])}',
+                      : '会员有效至 ${zonedTradeDate(s.membership['valid_until'])}',
                       style: const TextStyle(color: Color(0xFFDDDFDA), fontSize: 12)),
                   const SizedBox(height: 8),
                   Text('本人 · ${widget.session.party?['display_name'] ?? '当前个人身份'}',
@@ -427,7 +429,7 @@ class _WalletScreenState extends State<_WalletScreen> {
                   '会员年有效至',
                   s.membership['valid_until'] == null
                       ? '尚无有效会员年'
-                      : tradeDate(s.membership['valid_until'])),
+                      : zonedTradeDate(s.membership['valid_until'])),
               _membershipFact(
                   '续年累计充值进度', v5Money(s.membership['renewal_credit_minor'])),
               _membershipFact('资格原因', _reason(s.membership['reason'], '实际资格有效')),

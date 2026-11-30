@@ -166,11 +166,12 @@ async function run() {
       return {subject_ref:a.subject_ref};
     };
     const simEnv={...env,MYSQL_DATABASE:name,JX_PAYMENT_SIMULATOR_ENABLED:'true'};
+    const custodyMerchant = state.mode==='BATCH' && process.env.JX_PM03_LOCAL_RECHARGE==='1' ? state.merchant_party_id : undefined;
     const sim = state.mode==='BATCH'
-      ? await load('src/testing/multi-merchant-payment-simulator').createMultiMerchantSimulator(db,simEnv,{merchant_party_ids:[state.merchant_party_id,state.customization_merchant_party_id,...Object.values(state.accounts).map(a=>a.party_id)],resolvePrincipal:principal})
+      ? await load('src/testing/multi-merchant-payment-simulator').createMultiMerchantSimulator(db,simEnv,{merchant_party_ids:[state.merchant_party_id,state.customization_merchant_party_id,...Object.values(state.accounts).map(a=>a.party_id)],custody_merchant_party_id:custodyMerchant,resolvePrincipal:principal})
       : await load('src/testing/payment-simulator').createPaymentSimulator(db,simEnv,{merchant_party_id:state.merchant_party_id,resolvePrincipal:principal});
-    const mockRecharge = state.mode==='BATCH' && process.env.JX_PM03_LOCAL_RECHARGE==='1'
-      ? await load('src/testing/payment-simulator').createPaymentSimulator(db,simEnv,{merchant_party_id:state.merchant_party_id,resolvePrincipal:principal})
+    const mockRecharge = custodyMerchant
+      ? await load('src/testing/payment-simulator').createPaymentSimulator(db,simEnv,{merchant_party_id:custodyMerchant,resolvePrincipal:principal})
       : null;
     // One local batch contains 45 independent accounts. Keep bounded limits,
     // sufficient for their first login; this never changes production defaults.

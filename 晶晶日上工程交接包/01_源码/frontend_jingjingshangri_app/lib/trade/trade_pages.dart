@@ -1174,7 +1174,10 @@ class _TradeDetailState extends State<_TradeDetail> {
                         fontWeight: FontWeight.w700))),
           ])),
       const SizedBox(height: 8),
-      appNotice('托管消费余额尚未接通，当前不能用于支付。账面余额不代表可支付金额；本页不会切换原订单渠道。'),
+      if (channel == 'CUSTODY' && isolatedCustodyCheckout)
+        appNotice('使用隔离测试余额，结果记入本机测试账本。付款失败会释放预留金额。')
+      else
+        appNotice('托管消费余额尚未接通，当前不能用于支付。账面余额不代表可支付金额；本页不会切换原订单渠道。'),
       if (original != null)
         tradeSection('本节点原付款', [
           tradeFact('付款编号', shortSupplyId(original.id)),
@@ -1201,7 +1204,7 @@ class _TradeDetailState extends State<_TradeDetail> {
             controlAffinity: ListTileControlAffinity.leading,
             title: const Text('我已核对本次金额、合同服务方与对应付款节点'),
             value: cashierConfirmed,
-            onChanged: locked || !ready || channel == 'CUSTODY'
+            onChanged: locked || !ready || (channel == 'CUSTODY' && !isolatedCustodyCheckout)
                 ? null
                 : (value) => setState(() => cashierConfirmed = value ?? false)),
     ];
@@ -1214,7 +1217,7 @@ class _TradeDetailState extends State<_TradeDetail> {
     final canCreate = installment != null &&
         order.isBuyer(api.owner()) &&
         ['OPEN', 'PARTIALLY_PAID'].contains(order.status) &&
-        order.quote['channel'] != 'CUSTODY' &&
+        (order.quote['channel'] != 'CUSTODY' || isolatedCustodyCheckout) &&
         installmentReady(order, installment['trigger']);
     final back = OutlinedButton(
         onPressed: locked ? null : () => open(order.id),
@@ -1230,7 +1233,7 @@ class _TradeDetailState extends State<_TradeDetail> {
                           : null,
               child: Text(original != null
                   ? '查看本节点原付款'
-                  : order.quote['channel'] == 'CUSTODY'
+                  : order.quote['channel'] == 'CUSTODY' && !isolatedCustodyCheckout
                       ? '托管消费尚未接通'
                       : '建立本节点付款记录'));
     return LayoutBuilder(builder: (context, constraints) {

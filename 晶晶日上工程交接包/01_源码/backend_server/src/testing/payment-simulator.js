@@ -2,14 +2,15 @@
 // Explicit sandbox dependency. Never selected by missing real credentials.
 const {error,id}=require('../modules/party/policy');
 const {digest}=require('../modules/governance/content');
-async function createPaymentSimulator(db,env,{merchant_party_id,resolvePrincipal}={}) {
+async function createPaymentSimulator(db,env,{merchant_party_id,custody_merchant_party_id=merchant_party_id,resolvePrincipal}={}) {
  if(env.NODE_ENV!=='test'||env.JX_PAYMENT_SIMULATOR_ENABLED!=='true'||env.MYSQL_HOST!=='127.0.0.1'||String(env.MYSQL_PORT)!=='33316')throw error('SIMULATOR_REQUIRES_ISOLATED_TEST',503);
  const [[actual]]=await db.execute('SELECT DATABASE() name');if(!/^jx_test_[a-zA-Z0-9_]+$/.test(actual.name)||actual.name!==env.MYSQL_DATABASE)throw error('SIMULATOR_REQUIRES_ISOLATED_TEST',503);
  id(merchant_party_id);
+ id(custody_merchant_party_id);
  await db.execute('CREATE TABLE IF NOT EXISTS test_payment_simulator (id CHAR(36) PRIMARY KEY, kind VARCHAR(16) NOT NULL, state VARCHAR(16) NOT NULL, data_json JSON NOT NULL)');
  const revision=digest(['SIMULATED_ONLY',actual.name,merchant_party_id]);
- const binding={provider:'SIMULATED_CUSTODY',environment:'SANDBOX',merchant_id:'SIMULATED_ONLY',revision};
- const configuration=code=>({...code==='CUSTODY'?{custody_binding:binding}:{},provider:code,environment:'SANDBOX',app_id:'SIMULATED_ONLY',merchant_id:'SIMULATED_ONLY',merchant_party_id,config_revision:revision,configured:true});
+ const binding={provider:'SIMULATED_CUSTODY',environment:'SANDBOX',merchant_id:'SIMULATED_ONLY',revision:digest(['SIMULATED_ONLY',actual.name,custody_merchant_party_id])};
+ const configuration=code=>({...code==='CUSTODY'?{custody_binding:binding}:{},provider:code,environment:'SANDBOX',app_id:'SIMULATED_ONLY',merchant_id:'SIMULATED_ONLY',merchant_party_id,config_revision:code==='CUSTODY'?binding.revision:revision,configured:true});
  async function row(key){const [[r]]=await db.execute('SELECT * FROM test_payment_simulator WHERE id=?',[id(key)]);if(!r)throw error('SIMULATED_PAYMENT_NOT_FOUND',404);return {...r,data:typeof r.data_json==='string'?JSON.parse(r.data_json):r.data_json};}
  const get=code=>{if(!['ALIPAY','CUSTODY'].includes(code))throw error('SIMULATED_CHANNEL_UNSUPPORTED',400);const cfg=configuration(code);return {config:cfg,assertReady:async()=>{},async call(op,p){
   if(op==='create'||op==='refund'){const kind=op==='create'?'PAYMENT':'REFUND';await db.execute('INSERT IGNORE INTO test_payment_simulator(id,kind,state,data_json) VALUES (?,?,?,?)',[p.id,kind,'PENDING',JSON.stringify({...p,provider:code})]);const r=await row(p.id);if(r.kind!==kind||r.data.amount_minor!==p.amount_minor||r.data.provider!==code)throw error('SIMULATOR_REQUEST_MISMATCH',409);return op==='create'?{kind:'SIMULATED_PAYMENT',simulation:true,label:'SIMULATED - NO REAL MONEY',payment_id:p.id}:{status:'PENDING'};}

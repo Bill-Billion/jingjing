@@ -79,6 +79,7 @@ class _StockScreenState extends State<_StockScreen> {
   Timer? purchaseLicenseTimer;
   String? cursor, error, notice;
   String channel = 'ALIPAY';
+  bool get channelUnavailable => channel == 'CUSTODY' && !isolatedCustodyCheckout;
   bool busy = false,
       opened = false,
       notified = false,
@@ -240,7 +241,7 @@ class _StockScreenState extends State<_StockScreen> {
     final o = offer;
     if (o == null) return;
     final original = api.pending('/checkout');
-    if (original == null && (!licenseRead || channel == 'CUSTODY')) return;
+    if (original == null && (!licenseRead || channelUnavailable)) return;
     final epoch = widget.session.epoch, party = widget.session.partyId;
     if (original == null &&
         !await v5Confirm(
@@ -259,7 +260,7 @@ class _StockScreenState extends State<_StockScreen> {
       return;
     }
     if (!mounted || busy) return;
-    if (original == null && (!licenseRead || channel == 'CUSTODY')) return;
+    if (original == null && (!licenseRead || channelUnavailable)) return;
     setState(() {
       busy = true;
       error = null;
@@ -467,7 +468,7 @@ class _StockScreenState extends State<_StockScreen> {
                   key: ValueKey('stock-save:${o.id}'),
                   session: widget.session, kind: 'STOCK', targetId: o.id,
                   purchaseAction: FilledButton(
-                      onPressed: busy || (!licenseRead || channel == 'CUSTODY') && api.pending('/checkout') == null
+                      onPressed: busy || (!licenseRead || channelUnavailable) && api.pending('/checkout') == null
                           ? null : checkout,
                       child: Text(api.pending('/checkout') == null
                           ? '立即购买' : '恢复原购买请求'))),
@@ -661,12 +662,15 @@ class _StockScreenState extends State<_StockScreen> {
                   DropdownMenuItem(
                       value: 'APPLE', child: Text('Apple（须真实商店产品已审）')),
                   DropdownMenuItem(
-                      value: 'CUSTODY', enabled: false, child: Text('消费者余额（资金服务未接通）'))
+                      value: 'CUSTODY', enabled: isolatedCustodyCheckout,
+                      child: Text(isolatedCustodyCheckout ? '模拟消费者余额' : '消费者余额（资金服务未接通）'))
                 ],
                 onChanged: busy || api.pending('/checkout') != null
                     ? null
                     : (v) {
-                      if (v != null && v != 'CUSTODY') setState(() => channel = v);
+                      if (v != null && (v != 'CUSTODY' || isolatedCustodyCheckout)) {
+                        setState(() => channel = v);
+                      }
                     }),
             const SizedBox(height: 16),
             appNotice('确认只建立原订单。是否付款及许可是否生效，以原订单实际核实结果为准；不开私人联系卡。'),
