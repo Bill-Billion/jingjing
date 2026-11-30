@@ -11,6 +11,20 @@ Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{getI
 try{
  const finance=await server.ssrLoadModule('/src/api/modules/finance.ts'),six=await server.ssrLoadModule('/src/business/contractSix.ts'),{domains}=await server.ssrLoadModule('/src/business/index.ts'),{encode}=await server.ssrLoadModule('/src/business/model.ts'),{useBusiness}=await server.ssrLoadModule('/src/composables/useBusiness.ts')
  test('隐私答复复核沿原接口使用APPROVED，执行和期限仍为APPROVE',()=>{const op=k=>domains.privacy.operations.find(o=>o.key===k);assert.equal(encode(op('response-review').fields,{decision:'APPROVED',reason:'独立实际核对',proposal_sha256:'a'.repeat(64),evidence_verified:true,third_party_data_redacted:true,remaining_actions_checked:true}).decision,'APPROVED');assert.equal(op('clock-review').fields[0].choices[0][0],'APPROVE');assert.equal(op('execution-review').fields[0].choices[0][0],'APPROVE')})
+ test('侵权时间线显示业务名称和本地时区，保留原办理数据',()=>{
+  const at='2026-11-30T07:00:00.000Z',record={history:[
+   {action:'FREEZE',at,message:'隔离案'},
+   {action:'DELIVER_NOTICE',at},{action:'ACK_DELIVERY',at},
+   {action:'COUNTER',at},{action:'NEW_STATE',at:'invalid'},
+  ]}
+  const result=six.infringementDetails(record)
+  assert.deepEqual(result.history.map(x=>x.action),['限制内容使用','通知已送达','确认收悉','提交反通知','案件进度更新'])
+  assert.match(result.history[0].at,/2026年11月30日/)
+  assert.notEqual(result.history[0].at,at)
+  assert.equal(result.history[0].message,'隔离案')
+  assert.equal(result.history[4].at,'时间待确认')
+  assert.equal(record.history[0].action,'FREEZE')
+ })
  const allocation={model:'V5_TWO_LAYER',product_type:'STOCK_VIDEO',fee_base:'NET_PAID',platform_party_id:id(1),platform_bps:1800,supplier_party_id:id(2),mcn_party_id:null,mcn_supply_bps:0,referrer_party_id:null,referral_bps:0,rounding:'LARGEST_REMAINDER_PLATFORM_MAX_ONE_FEN'}
  test('财务新增尾差枚举可读，原枚举保留，未知值拒绝',()=>{assert.equal(finance.isMarketplaceAllocation(allocation),true);assert.equal(finance.isMarketplaceAllocation({...allocation,rounding:'HALF_UP_PLATFORM_REMAINDER'}),true);assert.equal(finance.isMarketplaceAllocation({...allocation,rounding:'GUESS'}),false)})
  test('48小时按订单快照区分现货下单和试镜审核起点，不制造时钟',()=>{const r={data:{license:{acceptance_policy:'CONTRACT_20261029',acceptance_hours:48},acceptance_started_at:'2026-11-01T00:00:00Z',deadline_at:'2026-11-03T00:00:00Z'}};assert.equal(six.acceptanceSummary(r,'stock').start,'原下单时间');assert.equal(six.acceptanceSummary(r,'stock').deadline,r.data.deadline_at);assert.equal(six.acceptanceSummary({data:{rules:r.data.license}},'auditions').start,'交付材料独立审核通过时间');assert.equal(six.acceptanceSummary({data:{license:{acceptance_hours:72}}},'stock').modern,false);assert.equal(six.acceptanceSummary({data:{rules:r.data.license}},'auditions').deadline,null)})
