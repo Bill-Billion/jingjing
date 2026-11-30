@@ -273,7 +273,7 @@ void main() {
     await s.loadParties();
     expect(TradeApi(s).owner(), orgId);
   });
-  test('支付宝核对transaction_id=null，Apple必须实际交易编号且不传If-Match', () async {
+  test('支付宝和托管余额以空交易编号核对，Apple必须使用实际交易编号', () async {
     late FakeAccountAdapter adapter;
     adapter = FakeAccountAdapter(
         handler: (r) => r.path.endsWith('/reconciliation')
@@ -282,6 +282,11 @@ void main() {
     final s = await buyerSession(adapter), api = TradeApi(s);
     await api.reconcile(TradeRecord.parse(tradeData('PAYMENT'), personId),
         transaction: 'ignored');
+    expect(adapter.requests.last.data, {'transaction_id': null});
+    expect(adapter.requests.last.headers.containsKey('If-Match'), false);
+    await api.reconcile(
+        TradeRecord.parse(tradeData('PAYMENT', provider: 'CUSTODY'), personId),
+        transaction: '');
     expect(adapter.requests.last.data, {'transaction_id': null});
     expect(adapter.requests.last.headers.containsKey('If-Match'), false);
     expect(
