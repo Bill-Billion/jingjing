@@ -349,6 +349,30 @@ async function main() {
       const response = watch('/engagement/mcn/staff/'+record+'/revoke','POST');
       await page.getByTestId('business-revoke').click();
       assert.equal((await response).status(),200);
+    } else if (action === 'participation-income-review') {
+      assert.equal(actor,'reviewer');
+      assert.match(record,/^[a-f0-9-]{36}$/);
+      const files = page.locator('#business-asset');
+      const asset = await files.locator('option').nth(1).getAttribute('value');
+      assert.match(asset,/^[a-f0-9-]{36}$/);
+      await files.selectOption(asset);
+      const received = watch('/projects/records/'+record+'/evidence/'+asset,'GET');
+      await exact('核对真实权利与合同依据').click();
+      const evidence = await received;
+      assert.equal(evidence.status(),200);
+      const bytes = await evidence.body();
+      assert(bytes.length > 0);
+      proof.income_evidence = {id:asset,bytes:bytes.length,sha256:hash(bytes)};
+      await page.locator('#income-review-decision').selectOption('APPROVED');
+      await page.locator('#income-review-reason').fill('独立核对合成项目的实际渠道净收入依据及本方比例。保存的片酬及制作订单单独核对。');
+      for (const name of ['rights_verified','terms_verified','evidence_verified']) {
+        await page.locator('#income-review-verification-'+name).check();
+      }
+      await page.getByLabel('已阅读当前记录与本次约定，明确提交上述办理事项。',{exact:true}).check();
+      const row = await post('/projects/income-agreements/'+record+'/review',
+        () => page.getByTestId('business-income-review').click());
+      assert.equal(row.current_status,'APPROVED');
+      assert.equal(row.id,record);
     } else if (['privacy-start', 'privacy-answer', 'privacy-review'].includes(action)) {
       assert.match(record, /^[a-f0-9-]{36}$/);
       const suffix = '/privacy/operations/requests/' + record;
