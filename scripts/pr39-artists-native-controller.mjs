@@ -1,3 +1,4 @@
+import { verifyArtistRecordReference } from './test-fixtures/artist-record-reference.mjs'
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {spawn,execFileSync} from 'node:child_process';
@@ -27,7 +28,7 @@ function state(){return {scenario,person_id:access.person_id,avatar_id:access.av
 async function readRecord(id,service=false){const r=await fetch(access.base_url+'/artists/people/'+access.person_id+(service?'/services/':'/records/')+id,{headers:{authorization:'Bearer '+access.accounts.artist.bearer_token,'X-Acting-Party':access.accounts.artist.party_id}});const j=await r.json();assert.equal(r.status,200,JSON.stringify(j.error));return j.data;}
 async function go(path){await operator.goto('http://127.0.0.1:5176'+path);await operator.getByTestId('artists-refresh').waitFor();await operator.waitForLoadState('networkidle')}
 async function field(k,v){await operator.getByTestId('artists-field-'+k).fill(v)}
-async function submit(suffix){const pending=operator.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith(suffix));const box=operator.getByTestId('artists-form-confirm');if(await box.count())await box.check();await operator.getByTestId('artists-form-submit').click();const r=await pending,j=await r.json();assert.equal(r.status(),200,JSON.stringify(j.error));await operator.getByTestId('artists-record-id').filter({hasText:j.data.id}).waitFor({state:'attached'});return j.data}
+async function submit(suffix){const pending=operator.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith(suffix));const box=operator.getByTestId('artists-form-confirm');if(await box.count())await box.check();await operator.getByTestId('artists-form-submit').click();const r=await pending,j=await r.json();assert.equal(r.status(),200,JSON.stringify(j.error));await verifyArtistRecordReference(operator,j.data.id);return j.data}
 async function act(data){const {action}=data;
 if(action==='setup'){if(scenario!==data.scenario||data.fresh){if(data.scenario==='APPROVE'){checks=[];errors=[];}await begin(data.scenario)};const role=data.role||'artist',account={...access.accounts[role]};if(role==='agency')account.party_id=access.agency_party_id;return {...state(),account};}
 if(action==='state')return state();
