@@ -548,7 +548,7 @@ class _TradeDetailState extends State<_TradeDetail> {
       mutate('建立指定节点付款记录', '/api/v1/trade/payments',
           () => api.payment(order, installment['key']),
           facts: [
-            tradeFact('节点', tradeTriggers[installment['trigger']]),
+            tradeFact('节点', installmentLabel(order, installment)),
             tradeFact('本次金额', tradeMoney(installmentAmount(installment))),
             const Text(bool.fromEnvironment('CLIENT_TEST_ONLY')
                 ? '接下来选择模拟付款结果，不会真实扣款。'
@@ -1005,7 +1005,7 @@ class _TradeDetailState extends State<_TradeDetail> {
               ? '本测试版本使用模拟支付。选择结果后由服务器核对本笔订单，不会扣款。'
               : '当前客户端不能发起实际支付。可以建立并核对原付款记录，真实结果以服务器核对为准。未开通渠道将返回暂不可用。'),
           for (final i in tradeInstallments(r.quote)) ...[
-            Text(tradeTriggers[i['trigger']]!,
+            Text(installmentLabel(r, i),
                 style:
                     const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
@@ -1107,6 +1107,17 @@ class _TradeDetailState extends State<_TradeDetail> {
                     p.data['accepted'][stage] == p.data['current'][stage])));
   }
 
+  String installmentLabel(TradeRecord order, Map<String, dynamic> installment) {
+    final participation = order.quote['participation'];
+    if (participation is Map) {
+      final terms = tradeMap(participation['terms']);
+      for (final step in tradeRows(terms['installments'])) {
+        if (step['key'] == installment['key']) return step['milestone'] as String;
+      }
+    }
+    return tradeTriggers[installment['trigger']]!;
+  }
+
   Map<String, dynamic>? cashierInstallment(TradeRecord order) {
     for (final installment in tradeInstallments(order.quote)) {
       if (installment['key'] == widget.installmentKey) return installment;
@@ -1143,7 +1154,7 @@ class _TradeDetailState extends State<_TradeDetail> {
                 style: const TextStyle(fontSize: 32,
                     color: AccountTheme.accent, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
-            Text(tradeTriggers[installment['trigger']]!,
+            Text(installmentLabel(order, installment),
                 style: const TextStyle(fontSize: 14, color: AccountTheme.muted)),
           ])),
       _tradeReadPanel('对应原订单', [
@@ -1294,7 +1305,7 @@ class _TradeDetailState extends State<_TradeDetail> {
           appNotice('全额制作权益，无现金收款；按开工核销约定执行。'),
         for (final installment in tradeInstallments(r.quote))
           tradeFact(
-              tradeTriggers[installment['trigger']]!,
+              installmentLabel(r, installment),
               tradeMoney(tradeRows(installment['allocations'])
                   .fold(0, (sum, row) => sum + (row['amount_minor'] as int)))),
       ]),
