@@ -251,7 +251,9 @@ class _WalletScreenState extends State<_WalletScreen> {
         children: [
           tradeHeading(widget.mode == 'scout' ? '进阶星探' : widget.mode == 'points' ? '我的晶钻' : title,
               eyebrow: switch (widget.mode) {
-                'summary' => '当前托管渠道暂未接通',
+                'summary' => isolatedCustodyCheckout
+                    ? '本机隔离测试账本'
+                    : '当前托管渠道暂未接通',
                 'points' => '消费成长 / 权益使用',
                 'recharge' => '充值到你的消费余额',
                 'records' => '每一笔，都有来处',
