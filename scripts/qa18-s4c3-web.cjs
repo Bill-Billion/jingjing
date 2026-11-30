@@ -100,7 +100,7 @@ async function main() {
       proof.normal_login=true;
     } else proof.reused_normal_login=true;
     assert.equal(new URL(page.url()).pathname,destination.pathname);
-    if (actor === 'mcn_owner' || actor === 'mcn_staff' || ['championship-award','exposure-evidence','select-agency'].includes(action)) {
+    if (actor === 'mcn_owner' || actor === 'mcn_staff' || ['championship-award','exposure-evidence','select-agency','participation-confirm'].includes(action)) {
       const actingParty = action === 'select-agency' ? record : role.party_id;
       assert.match(actingParty, /^[a-f0-9-]{36}$/);
       const choice = page.locator('select').filter({has:page.locator('option[value="'+actingParty+'"]')}).first();
@@ -349,6 +349,19 @@ async function main() {
       const response = watch('/engagement/mcn/staff/'+record+'/revoke','POST');
       await page.getByTestId('business-revoke').click();
       assert.equal((await response).status(),200);
+    } else if (action === 'participation-confirm') {
+      assert(['artist','producer'].includes(actor));
+      assert.match(record,/^[a-f0-9-]{36}$/);
+      assert.match(related,/^[a-f0-9]{64}$/);
+      await page.waitForFunction(expected => document.querySelector('#confirm-content_sha256')?.value === expected, related);
+      assert.equal(await page.locator('#confirm-content_sha256').inputValue(),related);
+      await page.locator('#confirm-decision').selectOption('APPROVED');
+      await page.locator('#confirm-reason').fill('本人核对本版合成片酬、分期、实际渠道净收入分成及授权范围，确认本次保存原文。');
+      await page.getByLabel('已阅读当前记录与本次约定，明确提交上述办理事项。',{exact:true}).check();
+      const row = await post('/projects/participations/'+record+'/confirmation',
+        () => page.getByTestId('business-confirm').click());
+      assert.equal(row.id,record);
+      assert.equal(row.content_sha256,related);
     } else if (action === 'participation-income-review') {
       assert.equal(actor,'reviewer');
       assert.match(record,/^[a-f0-9-]{36}$/);
