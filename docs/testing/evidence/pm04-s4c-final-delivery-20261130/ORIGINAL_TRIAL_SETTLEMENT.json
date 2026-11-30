@@ -1,0 +1,217 @@
+{
+  "product": "06f03a4dd7696812110627233fe1d281e32c8195",
+  "checkout": "db9030a49a7f6e32ca7554b421da4e323afd1ed6",
+  "booking_id": "3f86d654-5d62-414b-b628-e230aab2e2d4",
+  "order_id": "8756d20b-3d25-4864-b4af-331a0b0282e6",
+  "matures_at": "2026-11-30T09:54:24.186Z",
+  "started_at": "2026-11-30T09:54:25.472Z",
+  "finished_at": "2026-11-30T09:55:50.483Z",
+  "result": "FAIL",
+  "original_sql_unchanged": true,
+  "agreement": "2b6ead92-c5ed-422e-a55d-212ba47c1ebd",
+  "settlement": "925c07e0-f23b-4318-acd3-18a094ae8c85",
+  "checks": [
+    {
+      "name": "original booking and paid snapshot naturally mature",
+      "fulfilled_at": "2026-11-29T09:54:24.186Z",
+      "gross": 10000
+    },
+    {
+      "name": "original agreement independently approved and confirmed"
+    }
+  ],
+  "requests": [
+    {
+      "role": "first_auditions_buyer",
+      "path": "/auditions/records/3f86d654-5d62-414b-b628-e230aab2e2d4",
+      "method": "GET",
+      "http_status": 200,
+      "record": "3f86d654-5d62-414b-b628-e230aab2e2d4",
+      "state": "FULFILLED",
+      "sha256": "27593b441a3e21b1af3ec4c6ece920e7a672ee105ed9ade990cea7d2f1af048e"
+    },
+    {
+      "role": "first_auditions_seller",
+      "path": "/trade/records/8756d20b-3d25-4864-b4af-331a0b0282e6",
+      "method": "GET",
+      "http_status": 200,
+      "record": "8756d20b-3d25-4864-b4af-331a0b0282e6",
+      "state": "PAID",
+      "sha256": "4b8e55a315d991c250454f193c88840c1b05f0aebf4a047cce8e11d53a645f5f"
+    },
+    {
+      "role": "first_auditions_seller",
+      "path": "/supply/assets?purpose=REVIEW_EVIDENCE&media_type=text%2Fplain",
+      "method": "POST",
+      "http_status": 200,
+      "record": "b78dfd4f-6394-4b0b-bef4-14cd9b010d20",
+      "state": "READY",
+      "sha256": "16bc8c0f33512f9a68ce94a399a9981a23db196042a6befd7de217ecf342c147"
+    },
+    {
+      "role": "first_auditions_seller",
+      "path": "/finance/agreements",
+      "method": "POST",
+      "http_status": 200,
+      "record": "2b6ead92-c5ed-422e-a55d-212ba47c1ebd",
+      "state": "IN_REVIEW",
+      "sha256": "3239945c3d2f43faf33cb747b4fdbd71aef54fb7d145efb490cf6e79d968ea93"
+    },
+    {
+      "role": "first_auditions_reviewer",
+      "path": "/finance/records/2b6ead92-c5ed-422e-a55d-212ba47c1ebd/evidence/b78dfd4f-6394-4b0b-bef4-14cd9b010d20",
+      "method": "GET",
+      "http_status": 200,
+      "sha256": "54e732be1fb2723fb5012d02acaad004259d0c9c2d621c80bb3490ade3f7791c"
+    },
+    {
+      "role": "first_auditions_reviewer",
+      "path": "/finance/records/2b6ead92-c5ed-422e-a55d-212ba47c1ebd",
+      "method": "GET",
+      "http_status": 200,
+      "record": "2b6ead92-c5ed-422e-a55d-212ba47c1ebd",
+      "state": "IN_REVIEW",
+      "sha256": "e0edec6c2054dd385009da4b08e300be8a168477a5dac9a012b6f97bf1d3687b"
+    },
+    {
+      "role": "first_auditions_reviewer",
+      "path": "/finance/records/2b6ead92-c5ed-422e-a55d-212ba47c1ebd/reviews",
+      "method": "POST",
+      "http_status": 200,
+      "record": "2b6ead92-c5ed-422e-a55d-212ba47c1ebd",
+      "state": "APPROVED",
+      "sha256": "d496f0edcfa7349ead1102c1f28519b2b990b752fd54d0a8b248b2f4a7719338"
+    },
+    {
+      "role": "first_auditions_seller",
+      "path": "/finance/records/2b6ead92-c5ed-422e-a55d-212ba47c1ebd/confirmations",
+      "method": "POST",
+      "http_status": 200,
+      "record": "2b6ead92-c5ed-422e-a55d-212ba47c1ebd",
+      "state": "APPROVED",
+      "sha256": "327ba5bd5a7d5418005b487112e7983d2db036dee7d7ee3ac837918b4ecf102a"
+    },
+    {
+      "role": "first_auditions_buyer",
+      "path": "/finance/records/2b6ead92-c5ed-422e-a55d-212ba47c1ebd/confirmations",
+      "method": "POST",
+      "http_status": 200,
+      "record": "2b6ead92-c5ed-422e-a55d-212ba47c1ebd",
+      "state": "APPROVED",
+      "sha256": "2082702c9c73d6cab7fe7a1a8abcb71f1c40feca34cd2cb22950817583a7ab59"
+    },
+    {
+      "role": "auditions_outsider",
+      "path": "/finance/records/2b6ead92-c5ed-422e-a55d-212ba47c1ebd/confirmations",
+      "method": "POST",
+      "http_status": 200,
+      "record": "2b6ead92-c5ed-422e-a55d-212ba47c1ebd",
+      "state": "APPROVED",
+      "sha256": "6c3dd7b31369240f86b72a89a29f4a0df28cb24b7ea06b54f80ef7ca8063e7a8"
+    },
+    {
+      "role": "first_auditions_seller",
+      "path": "/finance/records/2b6ead92-c5ed-422e-a55d-212ba47c1ebd/confirmations",
+      "method": "GET",
+      "http_status": 200,
+      "sha256": "a076f9589cc111521470797ff49ed58ced6cbaa61a914fa23815c93087dd125f"
+    },
+    {
+      "role": "first_auditions_seller",
+      "path": "/finance/agreements/2b6ead92-c5ed-422e-a55d-212ba47c1ebd/settlements",
+      "method": "POST",
+      "http_status": 200,
+      "record": "925c07e0-f23b-4318-acd3-18a094ae8c85",
+      "state": "IN_REVIEW",
+      "sha256": "6dcbc2b5382d3dddc4ed6081a0bc47e1ecf42618cb22f881f189a4096469b58c",
+      "operation_sha256": "6ada728c0c26b0c933509901c8348ff4e1f3e1710a1beb4e01df2af681b1b2f1"
+    },
+    {
+      "role": "first_auditions_seller",
+      "path": "/finance/agreements/2b6ead92-c5ed-422e-a55d-212ba47c1ebd/settlements",
+      "method": "POST",
+      "http_status": 200,
+      "record": "925c07e0-f23b-4318-acd3-18a094ae8c85",
+      "state": "IN_REVIEW",
+      "sha256": "3101f0d09c07690d48879c1a39f73f1d51953594c961227ebbdcafde454801cd",
+      "operation_sha256": "6ada728c0c26b0c933509901c8348ff4e1f3e1710a1beb4e01df2af681b1b2f1"
+    },
+    {
+      "role": "first_auditions_reviewer",
+      "path": "/finance/records/2b6ead92-c5ed-422e-a55d-212ba47c1ebd/evidence/b78dfd4f-6394-4b0b-bef4-14cd9b010d20",
+      "method": "GET",
+      "http_status": 200,
+      "sha256": "54e732be1fb2723fb5012d02acaad004259d0c9c2d621c80bb3490ade3f7791c"
+    },
+    {
+      "role": "first_auditions_reviewer",
+      "path": "/finance/records/925c07e0-f23b-4318-acd3-18a094ae8c85",
+      "method": "GET",
+      "http_status": 200,
+      "record": "925c07e0-f23b-4318-acd3-18a094ae8c85",
+      "state": "IN_REVIEW",
+      "sha256": "f0bdbb6329f7be46eee6024eb33723398fba330eceba0aab7c50dcf00f86dea0"
+    },
+    {
+      "role": "first_auditions_reviewer",
+      "path": "/finance/records/925c07e0-f23b-4318-acd3-18a094ae8c85/reviews",
+      "method": "POST",
+      "http_status": 200,
+      "record": "925c07e0-f23b-4318-acd3-18a094ae8c85",
+      "state": "APPROVED",
+      "sha256": "1ffe25750e77dec15edb68b409cc866668016e4453b97d91473d5cfabd7ce786"
+    },
+    {
+      "role": "first_auditions_seller",
+      "path": "/finance/records/925c07e0-f23b-4318-acd3-18a094ae8c85/confirmations",
+      "method": "POST",
+      "http_status": 200,
+      "record": "925c07e0-f23b-4318-acd3-18a094ae8c85",
+      "state": "APPROVED",
+      "sha256": "98bee09670f6128572290f90d0d153ef7694df61cf276ad0a27755be0ec7e532"
+    },
+    {
+      "role": "first_auditions_buyer",
+      "path": "/finance/records/925c07e0-f23b-4318-acd3-18a094ae8c85/confirmations",
+      "method": "POST",
+      "http_status": 200,
+      "record": "925c07e0-f23b-4318-acd3-18a094ae8c85",
+      "state": "APPROVED",
+      "sha256": "772671c55ea99c7885c14b762d2cbfbf9c389565982649cca61fde51e5a39494"
+    },
+    {
+      "role": "auditions_outsider",
+      "path": "/finance/records/925c07e0-f23b-4318-acd3-18a094ae8c85/confirmations",
+      "method": "POST",
+      "http_status": 200,
+      "record": "925c07e0-f23b-4318-acd3-18a094ae8c85",
+      "state": "APPROVED",
+      "sha256": "fb38cabea478579ebb1fc1809b715653ef448077a657dc2b535a358bce2728cf"
+    },
+    {
+      "role": "first_auditions_seller",
+      "path": "/finance/records/925c07e0-f23b-4318-acd3-18a094ae8c85/confirmations",
+      "method": "GET",
+      "http_status": 200,
+      "sha256": "da73cf0a08cd7ca5a7746e22a72886611b1d4eb22e621f6f495491b38b6b34c3"
+    },
+    {
+      "role": "first_auditions_seller",
+      "path": "/finance/records/925c07e0-f23b-4318-acd3-18a094ae8c85",
+      "method": "GET",
+      "http_status": 200,
+      "record": "925c07e0-f23b-4318-acd3-18a094ae8c85",
+      "state": "APPROVED",
+      "sha256": "06df7f8095efbcdfc20f14acdc46d4405ecd9a4a8deaa5685aa3f345b5d209e0"
+    },
+    {
+      "role": "stock_buyer2",
+      "path": "/finance/records/925c07e0-f23b-4318-acd3-18a094ae8c85",
+      "method": "GET",
+      "http_status": 403,
+      "error": "GUARDIAN_LINK_NOT_ACTIVE",
+      "sha256": "b37ec9af5c09ccff5d02f1664ab4f49af4950ef32e4aaad3f5cabe0c8bfe65ac"
+    }
+  ],
+  "failure": "/finance/records/925c07e0-f23b-4318-acd3-18a094ae8c85 GUARDIAN_LINK_NOT_ACTIVE\n\n403 !== 404\n"
+}
