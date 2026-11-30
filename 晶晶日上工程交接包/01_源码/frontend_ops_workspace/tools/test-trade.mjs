@@ -44,6 +44,23 @@ try{
  test('同身份换记录，旧403不清除新的有效详情；分页不能循环',async()=>{const {ui,scope}=state(),first=defer(),second=defer();let n=0;globalThis.fetch=()=>++n===1?first.promise:second.promise;const a=ui.loadRecord(id(11)),b=ui.loadRecord(id(12));first.resolve(failure(403,'TRADE_PARTY_FORBIDDEN'));await a;second.resolve(response(order()));await b;assert.equal(ui.detail.value.id,id(12));globalThis.fetch=async()=>response({items:[quote()],next_cursor:id(99)});await ui.loadAll('QUOTE');assert.equal(ui.error.value.code,'UNEXPECTED_RESPONSE_SHAPE');scope.stop()})
  test('金额整数分精确显示元，输入不接受小数/指数/隐含商业值',async()=>{assert.equal(api.money(99),'¥0.99');assert.equal(api.money(4901),'¥49.01');assert.equal(api.money(900000000000),'¥9,000,000,000.00');for(const v of ['', '1.23','1e3','-1','01','900000000001'])assert.equal(api.amountInput(v),null);assert.equal(api.amountInput('0',0),0)})
  test('退款逐付款明细扣除已有申请，Apple仅全额，待核实款不能申请',async()=>{const p=payment(),r=refund();assert.deepEqual(api.refundable(p,[r]),[{line_id:'production',amount_minor:24590}]);assert.ok(api.validRefund(p,[r],[{line_id:'production',amount_minor:100}]));assert.equal(api.validRefund(p,[r],[{line_id:'production',amount_minor:24690}]),false);assert.equal(api.validRefund({...p,current_status:'UNKNOWN'},[],p.data.allocations),false);p.data.provider='APPLE';assert.equal(api.validRefund(p,[],[{line_id:'production',amount_minor:100}]),false);assert.equal(api.validRefund(p,[],p.data.allocations),true);assert.equal(api.validRefund(p,[r],p.data.allocations),false);assert.match(api.tradeStatus({...r,current_status:'APPROVED'}),/尚未退款/);assert.match(api.tradeStatus({...r,current_status:'AWAITING_APPLE_REQUEST'}),/等待用户/)})
+ test('Vue 只接收严格标记的隔离托管付款、原退款及同渠道回执',async()=>{
+  const binding={provider:'CUSTODY',environment:'SANDBOX',app_id:'SIMULATED_ONLY',merchant_id:'SIMULATED_ONLY'}
+  const p=payment(),r=refund()
+  Object.assign(p.data,binding,{checkout:{kind:'SIMULATED_PAYMENT',simulation:true,label:'SIMULATED - NO REAL MONEY',payment_id:p.id}})
+  Object.assign(r.data,binding)
+  assert(api.isTradeRecord(p))
+  assert(api.isTradeRecord(r))
+  r.current_status='SUCCEEDED'
+  r.data.proof={...binding,payment_id:p.id,refund_id:r.id,currency:'CNY',amount_minor:r.data.amount_minor,transaction_id:r.data.transaction_id,status:'SUCCEEDED'}
+  assert(api.isTradeRecord(r))
+  for(const [record,changes] of [[p,[x=>x.data.environment='PRODUCTION',x=>x.data.checkout=payment().data.checkout]],
+    [r,[x=>x.data.merchant_id='real-merchant',x=>x.data.proof.app_id='real-app']]]) {
+    for(const mutate of changes){const bad=structuredClone(record);mutate(bad);assert.equal(api.isTradeRecord(bad),false)}
+  }
+  const {default:Panel}=await server.ssrLoadModule('/src/components/TradeRecordPanel.vue')
+  assert.match(await renderToString(createSSRApp({render:()=>h(Panel,{record:r})})),/模拟托管余额/)
+ })
  test('付款核对不传If-Match，支付宝transaction_id必须null；退款执行空JSON',async()=>{const calls=[];globalThis.fetch=async(url,o)=>{calls.push({url,o});return response(url.includes('execution')?refund():payment(),url.includes('execution')?reviewer:who)};await api.postTrade(who,{path:`/trade/payments/${id(13)}/reconciliation`,body:{transaction_id:null},targetId:id(13),resultKind:'PAYMENT',label:'核实'},'reconcile-key');await api.postTrade(reviewer,{path:`/trade/refunds/${id(14)}/execution`,body:{},targetId:id(14),resultKind:'REFUND',label:'执行'},'execute-key');assert.equal(calls[0].o.headers['If-Match'],undefined);assert.deepEqual(JSON.parse(calls[0].o.body),{transaction_id:null});assert.deepEqual(JSON.parse(calls[1].o.body),{});assert.equal(calls[1].o.headers['X-Acting-Party'],undefined)})
  test('历史附件走本记录私有字节接口，保留原报告状态不伪造到账',async()=>{let call;globalThis.fetch=async(url,o)=>{call={url,o};return new Response('original-private',{headers:{'Content-Type':'application/octet-stream'}})};const blob=await api.legacyBytes(reviewer,id(15),id(16));assert.equal(await blob.text(),'original-private');assert.equal(call.url,`/api/v1/trade/legacy-orders/${id(15)}/evidence/${id(16)}/content`);assert.equal(call.o.headers['X-Acting-Party'],undefined);assert.equal(call.o.cache,'no-store');const l=legacy();l.data.payment_verified=true;assert.equal(api.isTradeRecord(l),false)})
  test('真实SSR记录组件转义合同和旧条款，支付字符串/令牌不展示',async()=>{const {default:Panel}=await server.ssrLoadModule('/src/components/TradeRecordPanel.vue');for(const r of [order(),payment(),refund(),legacy()]){const html=await renderToString(createSSRApp({render:()=>h(Panel,{record:r})}));assert.equal(html.includes('<script>literal</script>'),false);assert.equal(html.includes('secret-checkout-never-render'),false);if(r.kind==='ORDER'){assert.ok(html.includes('&lt;script&gt;literal&lt;/script&gt;'));assert.ok(html.includes('尚未签署'));assert.ok(html.includes('¥246.90'))}}})
