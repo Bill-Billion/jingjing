@@ -1,0 +1,32 @@
+{
+  "organization": "858166f6-82a4-411a-970b-957604a66407",
+  "allowed_person": "4dc525e6-e91b-4534-91df-ce76002674cb",
+  "denied_person": "371096ef-337f-4602-b6d0-4e344a0e79aa",
+  "actual_allowed_actions": [
+    "READ_PROFILE",
+    "MANAGE_AUDITIONS"
+  ],
+  "scope": "existing read and audition delegation, no sale authorization inherited",
+  "checks": [
+    {
+      "path": "/artists/people/4dc525e6-e91b-4534-91df-ce76002674cb",
+      "status": 200,
+      "request_id": "7bbdb515-cde1-4af7-9184-cf0f98c22b22",
+      "sha256": "f8bd679c3b6ac6d143f4e8829f0d15803252b14481edb3bda2380da88c1356d4"
+    },
+    {
+      "path": "/artists/people/371096ef-337f-4602-b6d0-4e344a0e79aa",
+      "status": 403,
+      "code": "ARTIST_DELEGATION_REQUIRED",
+      "request_id": "9b078da1-bf6d-4593-ab97-0b9fbe8dd5df",
+      "sha256": "09db59499a43c3c3beb67cc37b54a3dd5d6a1baf50491b54b0f6a9bd6f23e8c0"
+    },
+    {
+      "path": "/artists/people/4dc525e6-e91b-4534-91df-ce76002674cb/records?kind=CONSENT",
+      "status": 403,
+      "code": "ARTIST_PERSONAL_CONFIRMATION_REQUIRED",
+      "request_id": "af812c7e-80e5-480c-be1e-05e983648ade",
+      "sha256": "19136473b819ced953da07b3567b662bc5f08249c28db29e874e91005256434a"
+    }
+  ]
+}
