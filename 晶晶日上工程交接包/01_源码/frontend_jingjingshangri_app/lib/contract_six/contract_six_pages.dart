@@ -586,7 +586,7 @@ class _SixState extends CommunityPageState<_Six> with WidgetsBindingObserver {
             text('daily_minutes', '每日分钟上限'),
             text('single_minor', '单次消费同意上限（元）'),
             text('daily_minor', '每日消费同意上限（元）'),
-            appNotice('不能超过本关系审核规则；孩子本人不能关闭限制。消费同意不解锁付款。')
+            appNotice('不能超过本关系审核规则；孩子本人不能关闭限制。消费同意只记录授权，不会付款。个人实际充值、消费月限和提额冷静期由钱包另行管理。')
           ],
         'spend' => [
             text('amount_minor', '本次同意金额（元）'),
