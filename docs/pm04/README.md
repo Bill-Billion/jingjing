@@ -1,6 +1,6 @@
 # PM04 当前执行入口
 
-**2026-12-01 已进入原 G2 第一批。** 后端完成技术核定和必要修复，前端独立接续定位与 FE-06，UI 集中设计留第三阶段。按[第一批回执](qa18/G2_FIRST_BATCH_20261201.md)、[当前驾驶舱](PM04_DASHBOARD.md)、[前端交接](../reviews/pm04/G2_FRONTEND_HANDOFF_20261201.md)和[易用性清单](../reviews/pm04/USABILITY_BACKLOG.md)接续。
+**2026-12-01 G2：PR44 前端差量已出候选。** 定位代码待 Android 验证；FE-06 已补监护失权等端侧缺口，主动休息提醒待后端信号，联合验收未开始。[前端回执](../reviews/pm04/G2_FRONTEND_DELIVERY_20261201.md)（源码 `aef5b03e`）。UI 集中设计留第三阶段。按[第一批回执](qa18/G2_FIRST_BATCH_20261201.md)、[当前驾驶舱](PM04_DASHBOARD.md)、[前端交接](../reviews/pm04/G2_FRONTEND_HANDOFF_20261201.md)和[易用性清单](../reviews/pm04/USABILITY_BACKLOG.md)接续。
 
 G1 的原机测与测试工具记录见[机测入口](qa18/README.md)及[最终 Android 交付](qa18/S4_C_FINAL_ANDROID_DELIVERY_20261130.md)。原 151 条及正式审阅继续按原义务执行。
 

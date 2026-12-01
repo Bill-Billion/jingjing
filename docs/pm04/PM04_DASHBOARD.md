@@ -1,8 +1,10 @@
 # PM04 当前任务驾驶舱
 
-**当前为 PM04 G2 第一批交付，等待 FE-06 回执、产品/法务决定及联合验收。**
+**当前为 PM04 G2 前端差量交付。定位待 Android 验证，FE-06 待主动休息提醒联动，联合验收未开始。**
 
 [第一批回执](qa18/G2_FIRST_BATCH_20261201.md) · [后端矩阵](../reviews/pm04/MINOR_REQUIREMENT_BACKEND_MATRIX.md) · [前端交接](../reviews/pm04/G2_FRONTEND_HANDOFF_20261201.md) · [易用性清单](../reviews/pm04/USABILITY_BACKLOG.md)
+
+[前端交付回执](../reviews/pm04/G2_FRONTEND_DELIVERY_20261201.md)（源码 `aef5b03e`）。
 
 本批后端候选 `b4bdc92e`。正式验收保留 19 通过、124 部分、8 未运行。
 
@@ -17,7 +19,7 @@
 |PM04-JT-03|G1|chengcongcong222 + Bill-Billion（分别认领）|chengcongcong222|SCOPED_EVIDENCE_VERIFIED_PENDING_SIGN_OFF|
 |PM04-PM-04|G2|产品负责人 + 法务（未指派GitHub人员）|待本人领取|TECHNICAL_MAPPING_RECORDED_PENDING_PRODUCT_LEGAL_REVIEW|
 |PM04-BE-05|G2|chengcongcong222|chengcongcong222|TARGETED_FIXES_VERIFIED_PENDING_JOINT|
-|PM04-FE-06|G2|Bill-Billion|待本人领取|HANDOFF_SENT_PENDING_OWNER|
+|PM04-FE-06|G2|Bill-Billion|待本人领取|FRONTEND_PARTIAL_DELIVERY_PENDING_GUARDIAN_REST_AND_JOINT_QA|
 |PM04-QA-07|G2|双方 + 维护者（分别签认）|待本人领取|NOT_STARTED|
 |PM04-RL-08|G3|Bill-Billion + chengcongcong222 + 甲方|待本人领取|NOT_STARTED|
 

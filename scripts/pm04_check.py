@@ -64,6 +64,12 @@ def views(cycle):
         html = html.replace('<body>', '<body><div style="padding:16px;background:#fff3cd;color:#222">'
                             '当前：PM04 G2 第一批交付。G0 技术 CI 已通过，G1 为所列范围证据，正式验收待签。'
                             '<a href="PM04_DASHBOARD.md">第一批回执、前端交接和易用性入口</a></div>', 1)
+        if cycle.get('g2_frontend_delivery'):
+            fe = cycle['g2_frontend_delivery']
+            link = fe['report'].replace('docs/', '../', 1)
+            lines[2] = '**当前为 PM04 G2 前端差量交付。定位待 Android 验证，FE-06 待主动休息提醒联动，联合验收未开始。**'
+            lines[6:6] = ['[前端交付回执]({})（源码 `{}`）。'.format(link, fe['source_candidate'][:8]), '']
+            html = html.replace('当前：PM04 G2 第一批交付。', '当前：PM04 G2 前端差量交付，等待联合验证。', 1)
     elif cycle.get('qa18_execution'):
         qa = cycle['qa18_execution']
         lines[1:1] = ['', '**当前为 PM04 G1 原18组统一机测，下面旧独立开发节奏保留为历史。**', '',
@@ -100,6 +106,8 @@ def main(render=False):
     if cycle.get('g2_first_batch'):
         for field in ('report','backend_matrix','frontend_handoff','usability','remaining_obligations'):
             assert (ROOT / cycle['g2_first_batch'][field]).is_file(), 'G2_EVIDENCE_MISSING: ' + field
+    if cycle.get('g2_frontend_delivery'):
+        assert (ROOT / cycle['g2_frontend_delivery']['report']).is_file(), 'G2_FRONTEND_DELIVERY_MISSING'
     manifest = read(ORIGINAL / 'MANIFEST.json')
     for item in manifest['files']:
         raw = (ORIGINAL / item['path']).read_bytes()
@@ -107,7 +115,8 @@ def main(render=False):
     for name, content in views(cycle).items():
         path = PM / name
         if render:
-            path.write_text(content, encoding='utf-8', newline='\n')
+            with path.open('w', encoding='utf-8', newline='\n') as stream:
+                stream.write(content)
         assert path.read_text(encoding='utf-8') == content, 'STALE_PM04_VIEW: ' + name
     print(json.dumps({'result':'PASS','original_files':len(manifest['files']),
                       'historical_tasks':len(board['tasks']),'pm04_tasks':8,'application_tests':'NOT_RUN'}))
