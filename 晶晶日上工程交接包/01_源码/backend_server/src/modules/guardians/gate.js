@@ -13,7 +13,10 @@ async function enforce(db,account,path,method){
   // Failed/expired reverification retains the last known age; only a trusted new
   // identity result may correct it. Reads retain their repository ownership checks.
   const protection=method==='POST'&&/^\/artists\/people\/[0-9a-f-]{36}\/(?:identity|records\/[0-9a-f-]{36}\/(?:appeals|withdrawals)|services\/[0-9a-f-]{36}\/cancel)$/.test(path);
-  if(method!=='GET'&&!protection){
+  // General catalogues are outside the reviewed youth content pool. A verified
+  // minor without a link may still read their own authorized historical records.
+  const generalCatalogue=method==='GET'&&/^\/(?:discovery\/(?:search|matches|recommended-matches|recommendations)|directory\/(?:organizations|featured-artists)|(?:artists|stock|auditions|notices)\/catalog)(?:\/|$)/i.test(path);
+  if(generalCatalogue||method!=='GET'&&!protection){
    const minor=await A.one(tx,"SELECT a.id FROM artist_people a JOIN parties p ON p.id=a.owner_party_id WHERE p.personal_account_id=? AND p.kind='PERSON' AND a.age_band='MINOR' LIMIT 1 FOR SHARE",[account.id]);
    if(minor)throw error('MINOR_OPERATION_RESTRICTED',403);
   }

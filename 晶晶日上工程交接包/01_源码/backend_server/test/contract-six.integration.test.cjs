@@ -182,8 +182,33 @@ test('20261029 contract rights tools use real isolated transactions and authenti
   const finalRefund=ok(await call('GET','/guardians/records/'+refund.id,seller));assert.equal(finalRefund.data.actual_refund_status,'SUCCEEDED');
   const purchase=await S.stock.purchased(buyer.ctx,{party_id:buyer.personal_party_id,order_id:order.id});assert.equal(purchase.data.status,'REVOKED');
 
+  const personalList=async user=>ok(await call('GET','/guardians/records?limit=100',user)).items;
+  for(const user of [seller,buyer]){
+   const activeIds=(await personalList(user)).map(row=>row.id);
+   assert(activeIds.includes(query.id));
+   assert(activeIds.includes(refund.id));
+   const first=ok(await call('GET','/guardians/records?limit=1',user));
+   assert.equal(first.next_cursor,first.items[0].id);
+   const next=ok(await call('GET','/guardians/records?limit=1&cursor='+first.next_cursor,user));
+   assert.notEqual(next.items[0].id,first.items[0].id);
+  }
+
   await decide(seller,'REVOKE');
   err(await call('GET','/guardians/links/'+link.id+'/information?category=PROFILE',seller),'GUARDIAN_LINK_NOT_ACTIVE');
+  err(await call('GET','/guardians/records/'+query.id,seller),'GUARDIAN_LINK_NOT_ACTIVE');
+  for(const user of [seller,buyer]){
+   const remaining=await personalList(user);
+   assert.equal(remaining.find(row=>row.id===link.id)?.current_status,'REVOKED');
+   assert(!remaining.some(row=>row.parent_id===link.id));
+   const first=ok(await call('GET','/guardians/records?limit=1',user));
+   assert.deepEqual(first.items.map(row=>row.id),[link.id]);
+   assert.equal(first.next_cursor,null);
+  }
+  assert(!(await personalList(buyer2)).some(row=>row.id===link.id||row.parent_id===link.id));
+  const operations=ok(await call('GET','/guardians/operations/records?limit=100',reviewer)).items;
+  assert(operations.some(row=>row.id===query.id));
+  assert(operations.some(row=>row.id===refund.id));
+  assert.equal(ok(await call('GET','/guardians/operations/records/'+refund.id,reviewer)).data.actual_refund_status,'SUCCEEDED');
  });
  const path=require('node:path').resolve(__dirname,'../../../..','.local/contract-six-http-fixtures.json');await fs.mkdir(require('node:path').dirname(path),{recursive:true});await fs.writeFile(path,JSON.stringify({synthetic_only:true,cases:fixtures},null,2));
  }finally{if(old===undefined)delete process.env.ACCEPTANCE_CONTRACT_POLICY;else process.env.ACCEPTANCE_CONTRACT_POLICY=old;if(oldClock===undefined)delete process.env.PRIVACY_CLOSURE_POLICY;else process.env.PRIVACY_CLOSURE_POLICY=oldClock;if(server)await new Promise(r=>server.close(r));if(db)await db.close();await control.query('DROP DATABASE IF EXISTS '+mysql.escapeId(name));await control.end();}
