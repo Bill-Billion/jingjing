@@ -106,6 +106,11 @@ class RestUsageController extends ChangeNotifier {
     visible = value;
     generation++;
     _cancel();
+    // A reminder from before a lock/background transition is not current.
+    // Re-read the server state before showing it again.
+    data = null;
+    nightVisible = false;
+    error = null;
     busy = false;
     if (value && session.isLoggedIn) unawaited(refresh());
     _publish();

@@ -229,6 +229,7 @@ class _PublicSearchState extends State<_PublicSearch> {
   List<Map<String, dynamic>> rows = [], cities = [];
   final seen = <String>{};
   bool busy = false;
+  bool youthCatalogue = false;
   int ticket = 0;
   @override
   void initState() {
@@ -260,6 +261,7 @@ class _PublicSearchState extends State<_PublicSearch> {
     seen.clear();
     busy = false;
     error = null;
+    youthCatalogue = false;
   }
 
   Future<void> load({bool more = false}) async {
@@ -360,7 +362,8 @@ class _PublicSearchState extends State<_PublicSearch> {
     } catch (e) {
       if (mounted && t == ticket) {
         setState(() {
-          error = communityError(e);
+          youthCatalogue = e is AccountError && isYouthCatalogueDenial(e);
+          error = youthCatalogue ? youthCatalogueNotice : communityError(e);
           if (e is AccountError &&
               [400, 401, 403, 404, 409, 412].contains(e.status)) {
             rows = [];
@@ -655,6 +658,11 @@ class _PublicSearchState extends State<_PublicSearch> {
         if (busy) const LinearProgressIndicator(),
         if (error != null)
           Text(error!, style: const TextStyle(color: AccountTheme.danger)),
+        if (youthCatalogue)
+          tradeButton(
+              '查看监护管理',
+              () => Navigator.pushNamed(context, '/contract-six/guardians'),
+              outline: true),
         if (ranking != null) ...[
           Text(ranking!['personalized'] == true
               ? '当前使用已开启的个性化偏好。每条结果列出实际排序依据。'

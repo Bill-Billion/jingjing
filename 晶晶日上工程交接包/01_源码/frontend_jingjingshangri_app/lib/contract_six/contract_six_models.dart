@@ -174,6 +174,8 @@ const sixBusinessErrors = <String, String>{
   'GUARDIAN_CONTENT_RULE_REQUIRED': '尚无独立审核的适龄内容名单。',
   'GUARDIAN_VERIFICATION_REQUIRED': '关系还需身份、关系及年龄独立核验。',
   'GUARDIAN_LINK_NOT_ACTIVE': '关系未生效、已过期、撤销或有异议。',
+  'GUARDIAN_NOT_FOUND': '当前账号无法读取本监护记录。',
+  'GUARDIAN_CONTENT_NOT_FOUND': '该项目已不在当前可查看的适龄预览中。',
   'UNDER_14_PROCESSING_DISABLED': '未满14岁的实际处理仍关闭。',
   'SELF_REVIEW_FORBIDDEN': '需由未参与录入和本业务的独立人员复核。',
   'INDEPENDENT_RIGHTS_REVIEW_REQUIRED': '冻结者或提议人不能复核本案结论。',

@@ -10,6 +10,17 @@ const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`,tests=[],tes
 Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}})
 try{
  const finance=await server.ssrLoadModule('/src/api/modules/finance.ts'),six=await server.ssrLoadModule('/src/business/contractSix.ts'),{domains}=await server.ssrLoadModule('/src/business/index.ts'),{encode}=await server.ssrLoadModule('/src/business/model.ts'),{useBusiness}=await server.ssrLoadModule('/src/composables/useBusiness.ts')
+ const access=await server.ssrLoadModule('/src/business/guardianAccess.ts')
+ test('已打开预览仅保留在当前规则和原页明确许可的项目内',()=>{
+  const listing=id(8),rule=id(7),page={rule_id:rule,real_purchases_enabled:false,items:[{listing_id:listing,preview_only:true}]}
+  assert.equal(access.guardianPreviewAllowed(page,listing,rule),true)
+  for(const reply of [{...page,rule_id:id(9)},{...page,items:[]},{...page,items:[{listing_id:listing,preview_only:false}]},{...page,real_purchases_enabled:true}]){
+   assert.equal(access.guardianPreviewAllowed(reply,listing,rule),false)
+  }
+  assert.equal(access.guardianPreviewAllowed(page,id(9),rule),false)
+  assert.match(access.guardianCatalogueMessage('MINOR_OPERATION_RESTRICTED'),/监护管理/)
+  assert.equal(access.guardianCatalogueMessage('FORBIDDEN'),'')
+ })
  test('隐私答复复核沿原接口使用APPROVED，执行和期限仍为APPROVE',()=>{const op=k=>domains.privacy.operations.find(o=>o.key===k);assert.equal(encode(op('response-review').fields,{decision:'APPROVED',reason:'独立实际核对',proposal_sha256:'a'.repeat(64),evidence_verified:true,third_party_data_redacted:true,remaining_actions_checked:true}).decision,'APPROVED');assert.equal(op('clock-review').fields[0].choices[0][0],'APPROVE');assert.equal(op('execution-review').fields[0].choices[0][0],'APPROVE')})
  test('侵权时间线显示业务名称和本地时区，保留原办理数据',()=>{
   const at='2026-11-30T07:00:00.000Z',record={history:[

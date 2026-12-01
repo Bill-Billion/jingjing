@@ -1,6 +1,8 @@
-import '../account/account_theme.dart';
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../account/account_theme.dart';
 import '../account/account_api.dart';
 import '../account/account_session.dart';
 import '../account/app_visual.dart';
@@ -8,6 +10,8 @@ import '../customization/private_draft_guard.dart';
 import '../engagement/community_support.dart';
 import '../supply/supply_api.dart';
 import '../supply/supply_files.dart';
+import '../stock/v5_media.dart';
+import '../stock/v5_support.dart';
 import '../trade/trade_widgets.dart';
 import 'contract_six_models.dart';
 
@@ -53,7 +57,7 @@ class _Six extends StatefulWidget {
   State<_Six> createState() => _SixState();
 }
 
-class _SixState extends CommunityPageState<_Six> {
+class _SixState extends CommunityPageState<_Six> with WidgetsBindingObserver {
   @override
   AccountSession get session => widget.session;
   @override
@@ -79,6 +83,11 @@ class _SixState extends CommunityPageState<_Six> {
       nextInfoCursor;
   String? action;
   bool linkedLoading = false;
+  Timer? guardianRecheckTimer;
+  bool guardianRechecking = false;
+  bool guardianReloadOnResume = false;
+  String? guardianContentRule;
+  late final guardianMediaApi = V5Api(session, 'guardians');
   String get ops => widget.operations ? 'operations/' : '';
   bool get account =>
       widget.operations || ['guardians', 'closure'].contains(widget.kind);
@@ -117,6 +126,11 @@ class _SixState extends CommunityPageState<_Six> {
   void initState() {
     super.initState();
     id = widget.id;
+    if (widget.kind == 'guardians') {
+      WidgetsBinding.instance.addObserver(this);
+      guardianRecheckTimer = Timer.periodic(
+          const Duration(seconds: 15), (_) => unawaited(recheckGuardian()));
+    }
     if (widget.operations) {
       final pending = session.pendingForPrefix(api.prefix, personal: true);
       if (pending.isNotEmpty) {
@@ -132,12 +146,128 @@ class _SixState extends CommunityPageState<_Six> {
   }
 
   @override
-  void clearPrivate() {
-    record = null;
-    rows = [];
+  void dispose() {
+    guardianRecheckTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    guardianMediaApi.dispose();
+    super.dispose();
+  }
+
+  bool get guardianForeground {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    return lifecycle == null || lifecycle == AppLifecycleState.resumed;
+  }
+
+  void clearLinkedGuardianData() {
     content = [];
     information = [];
     usage = null;
+    contentCursor = nextContentCursor = infoCursor = nextInfoCursor = null;
+    guardianContentRule = null;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && guardianReloadOnResume) {
+      guardianReloadOnResume = false;
+      unawaited(load());
+    } else if (state != AppLifecycleState.resumed && !guardianReloadOnResume) {
+      guardianReloadOnResume = true;
+      ticket++;
+      setState(() {
+        record = null;
+        rows = [];
+        linkedLoading = false;
+        clearLinkedGuardianData();
+      });
+    }
+  }
+
+  Future<void> recheckGuardian() async {
+    final before = record, selectedId = id;
+    if (!guardianForeground ||
+        selectedId == null ||
+        before == null ||
+        busy ||
+        checking ||
+        linkedLoading ||
+        guardianRechecking) {
+      return;
+    }
+    final started = ticket, epoch = session.epoch;
+    bool current() => mounted &&
+        guardianForeground &&
+        ticket == started &&
+        session.epoch == epoch &&
+        identical(record, before);
+    guardianRechecking = true;
+    try {
+      final fresh = await api.read(recordPath, account: true);
+      validateResult(fresh);
+      if (!current()) return;
+      if (fresh['object_version'] != before['object_version'] ||
+          fresh['current_status'] != before['current_status'] ||
+          communityMap(fresh['data'])['actual_refund_status'] !=
+              communityMap(before['data'])['actual_refund_status']) {
+        setState(() {
+          clearLinkedGuardianData();
+          record = fresh;
+        });
+        return;
+      }
+      if (guardianContentRule != null) {
+        final page = await api.read('links/$selectedId/content',
+            account: true, query: {
+          'limit': 20,
+          if (contentCursor != null) 'cursor': contentCursor,
+        });
+        if (!current()) return;
+        final authorized = communityItems(page)
+            .map((row) => row['listing_id'])
+            .toSet();
+        if (page['rule_id'] != guardianContentRule ||
+            content.any((row) => !authorized.contains(row['listing_id']))) {
+          setState(clearLinkedGuardianData);
+        }
+      } else if (information.isNotEmpty || usage != null) {
+        // Even a historical LINK DTO can say ACTIVE when the current
+        // parties or validity no longer qualify. The usage read rechecks both.
+        await api.read('links/$selectedId/usage', account: true);
+      }
+    } catch (e) {
+      if (current()) {
+        setState(() {
+          clearLinkedGuardianData();
+          record = null;
+          fail(e);
+        });
+      }
+    } finally {
+      guardianRechecking = false;
+    }
+  }
+
+  Future<Uint8List> guardianPreview(String link, String listing) async {
+    final started = ticket, epoch = session.epoch;
+    try {
+      return await api.bytes('links/$link/content/$listing/preview',
+          account: true);
+    } on AccountError catch (e) {
+      if (mounted && started == ticket && epoch == session.epoch) {
+        setState(() {
+          clearLinkedGuardianData();
+          fail(e);
+        });
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  void clearPrivate() {
+    record = null;
+    rows = [];
+    clearLinkedGuardianData();
     evidence = [];
     disclosed = [];
     checks.clear();
@@ -148,11 +278,10 @@ class _SixState extends CommunityPageState<_Six> {
   @override
   void fail(Object e) {
     if (e is AccountError && sixBusinessErrors.containsKey(e.code)) {
-      content = [];
-      information = [];
-      if (e.code == 'GUARDIAN_LINK_NOT_ACTIVE') {
+      clearLinkedGuardianData();
+      if (e.code == 'GUARDIAN_LINK_NOT_ACTIVE' ||
+          e.code == 'GUARDIAN_NOT_FOUND') {
         record = null;
-        usage = null;
       }
       error = sixBusinessErrors[e.code];
       return;
@@ -187,6 +316,12 @@ class _SixState extends CommunityPageState<_Six> {
     setState(() {
       checking = true;
       error = null;
+      if (widget.kind == 'guardians') {
+        record = null;
+        rows = [];
+        linkedLoading = false;
+        clearLinkedGuardianData();
+      }
     });
     try {
       if (id != null) {
@@ -275,9 +410,7 @@ class _SixState extends CommunityPageState<_Six> {
       record = null;
       rows = [];
       action = null;
-      content = [];
-      usage = null;
-      information = [];
+      clearLinkedGuardianData();
     });
     await load();
   }
@@ -688,6 +821,7 @@ class _SixState extends CommunityPageState<_Six> {
   Future<void> linked(String view, {bool next = false}) async {
     if (!enabled || linkId == null) return;
     final t = ++ticket, link = linkId!;
+    final requestedContentCursor = next ? nextContentCursor : null;
     setState(() {
       linkedLoading = true;
       error = null;
@@ -699,8 +833,8 @@ class _SixState extends CommunityPageState<_Six> {
               ? null
               : {
                   'limit': 20,
-                  if (view == 'content' && next && nextContentCursor != null)
-                    'cursor': nextContentCursor,
+                  if (view == 'content' && requestedContentCursor != null)
+                    'cursor': requestedContentCursor,
                   if (view == 'information')
                     'category': choices['category'] ?? 'PROFILE',
                   if (view == 'information' && next && nextInfoCursor != null)
@@ -712,6 +846,9 @@ class _SixState extends CommunityPageState<_Six> {
           usage = r;
         } else if (view == 'content') {
           content = communityItems(r);
+          guardianContentRule = communityRequiredId(
+              r['rule_id']?.toString() ?? '', '适龄内容规则');
+          contentCursor = requestedContentCursor;
           nextContentCursor = r['next_cursor'];
         } else {
           information = communityItems(r);
@@ -817,8 +954,11 @@ class _SixState extends CommunityPageState<_Six> {
               outline: true),
         ...sixFacts(d, '本记录核对依据'),
         appNotice('消费同意不解锁真实付款。退款、删除或注销以原业务的实际结果为准；申请已提交不显示已到账或已删除。'),
-        if (r['kind'] == 'LINK' && !widget.operations) ...[
-          tradeButton('读取使用量与休息提醒', enabled ? () => linked('usage') : null,
+        if (r['kind'] == 'LINK' &&
+            r['current_status'] == 'ACTIVE' &&
+            !widget.operations) ...[
+          tradeButton('读取预留时段与休息规则',
+              enabled ? () => linked('usage') : null,
               outline: true),
           if (usage != null) ...sixFacts(usage, '当前实际使用量'),
           if (r['child_account_id'] == session.account?['id'])
@@ -828,15 +968,15 @@ class _SixState extends CommunityPageState<_Six> {
           for (final item in content)
             sixSection('${item['title']}', [
               const Text('仅限适龄预览，每次访问重新检查权限和时段，不提供付费完整片。'),
-              tradeButton(
-                  '保存本项适龄预览',
-                  enabled
-                      ? () => savePrivate(
-                          'links/$linkId/content/${item['listing_id']}/preview',
-                          '适龄预览.mp4',
-                          account: true)
-                      : null,
-                  outline: true)
+              if (enabled && linkId != null)
+                V5Media(
+                    key: ValueKey((linkId, guardianContentRule, item['listing_id'])),
+                    api: guardianMediaApi,
+                    account: true,
+                    label: '查看本项适龄预览',
+                    load: () => guardianPreview(
+                        r['id'] as String, item['listing_id'] as String),
+                    outline: true)
             ]),
           if (nextContentCursor != null)
             tradeButton(
@@ -1081,7 +1221,7 @@ const _labels = <String, String>{
   'single_minor': '单次消费同意上限（分）',
   'daily_minor': '每日消费同意上限（分）',
   'rest_minutes': '连续使用休息提醒（分钟）',
-  'rest_reminder_minutes': '休息提醒分钟',
+  'rest_reminder_minutes': '规则设定的休息提醒间隔（分钟）',
   'night_start': '夜间限制起点（北京时间）',
   'night_end': '夜间限制终点（北京时间）',
   'terms': '原审核条款',
@@ -1105,7 +1245,7 @@ const _labels = <String, String>{
   'response_due_on': '原申请答复期限',
   'purpose': '本次同意用途',
   'real_payment_allowed': '实际付款获准',
-  'seconds_reserved': '今日已预留使用秒数',
+  'seconds_reserved': '今日已预留时段（秒，非实际使用时长）',
   'spend_reserved_minor': '今日已记录消费同意（分）',
   'local_date': '北京时间使用日期',
   'slot_until': '本次使用时段截止',

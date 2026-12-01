@@ -138,9 +138,10 @@ void main() {
   testWidgets('原生前后台仅采样一次，恢复先读；真实到期由服务器决定', (t) async {
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     late FakeAccountAdapter a;
+    var serverDue = true;
     a = FakeAccountAdapter(
         handler: (r) => r.path.startsWith(usagePath)
-            ? envelope(usage())
+            ? envelope(usage(due: serverDue))
             : a.defaultReply(r));
     final s = (await t.runAsync(() => actor(a)))!;
     await t.pumpWidget(ChangeNotifierProvider.value(
@@ -157,7 +158,11 @@ void main() {
       await t.pump(const Duration(milliseconds: 10));
     }
     expect(a.requests.where((r) => r.path.endsWith('/pulse')).length, 1);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await t.pump();
+    expect(find.text('已连续使用一段时间，建议休息。'), findsNothing);
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    serverDue = false;
     await t.pump(const Duration(minutes: 20));
     for (var i = 0; i < 20; i++) {
       await t.pump(const Duration(milliseconds: 10));
@@ -168,6 +173,8 @@ void main() {
       await t.pump(const Duration(milliseconds: 10));
     }
     expect(a.requests.last.method, 'GET');
+    expect(find.text('已连续使用一段时间，建议休息。'), findsNothing);
+    expect(find.text('本人页面'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
   test('后台或切号后迟到统计不能回写', () async {

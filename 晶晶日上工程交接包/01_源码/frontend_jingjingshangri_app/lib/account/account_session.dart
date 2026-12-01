@@ -19,6 +19,8 @@ bool _scopedContractDenial(String path, AccountError error) =>
           'MINOR_CONTENT_POOL_NOT_ENABLED',
           'UNDER_14_PROCESSING_DISABLED',
           'GUARDIAN_LINK_NOT_ACTIVE',
+          'GUARDIAN_NOT_FOUND',
+          'GUARDIAN_CONTENT_NOT_FOUND',
         }.contains(error.code) ||
     RegExp(r'^/api/v1/auditions/bookings/[0-9a-fA-F-]{36}/delivery-options$')
             .hasMatch(path) &&
@@ -489,9 +491,14 @@ class AccountSession extends ChangeNotifier {
           path == '/api/v1/wallet/summary' &&
           error.status == 404 &&
           error.code == 'WALLET_NOT_FOUND';
+      final youthCatalogue = method == 'GET' &&
+          isYouthCatalogueDenial(error) &&
+          RegExp(r'^/api/v1/(discovery/(search|matches|recommended-matches|recommendations)|directory/(organizations|featured-artists)|(artists|stock|auditions|notices)/catalog)(/|$)')
+              .hasMatch(path);
       if ([403, 404].contains(error.status) &&
           started == _epoch &&
           !unopenedWallet &&
+          !youthCatalogue &&
           !_publicDirectoryMissing(path, error) &&
           !_scopedContractDenial(path, error)) {
         for (final prefix in additionalBusinessPrefixes) {
@@ -503,6 +510,7 @@ class AccountSession extends ChangeNotifier {
       }
       if ([403, 404].contains(error.status) &&
           path.startsWith('/api/v1/artists/') &&
+          !youthCatalogue &&
           started == _epoch) {
         denyArtists();
       }
@@ -631,6 +639,11 @@ class AccountSession extends ChangeNotifier {
   Future<Map<String, dynamic>> read(String path,
           {String? actingParty, Map<String, dynamic>? query}) =>
       _request('GET', path, actingParty: actingParty, query: query);
+
+  Future<Map<String, dynamic>> readAuditionDistances(
+          Map<String, dynamic> body) =>
+      _request('POST', auditionDistanceSearchPath, body: body);
+
   Future<Map<String, dynamic>> write(
     String method,
     String path, {
@@ -692,7 +705,7 @@ class AccountSession extends ChangeNotifier {
         } else if (path.startsWith('/api/v1/production/') &&
             [403, 404].contains(e.status)) {
           denyProduction();
-        } else if (e.status == 403) {
+        } else if (e.status == 403 && !_scopedContractDenial(path, e)) {
           denySupply();
         }
       }

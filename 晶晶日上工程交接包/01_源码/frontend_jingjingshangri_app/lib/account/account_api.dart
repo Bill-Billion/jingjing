@@ -6,6 +6,21 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 
+const auditionDistanceSearchPath = '/api/v1/discovery/auditions/distance';
+const youthCatalogueNotice = '当前账号暂不能浏览此公开目录。可在监护管理中核对关系和适龄内容。';
+
+bool isYouthCatalogueDenial(AccountError error) =>
+    error.status == 403 &&
+    const {
+      'MINOR_OPERATION_RESTRICTED',
+      'MINOR_CONTENT_POOL_NOT_ENABLED',
+      'GUARDIAN_LINK_NOT_ACTIVE',
+      'GUARDIAN_USAGE_SESSION_REQUIRED',
+      'GUARDIAN_DISABLED',
+      'MINOR_NIGHT_RESTRICTED',
+      'UNDER_14_PROCESSING_DISABLED',
+    }.contains(error.code);
+
 typedef ConsumerTransport = Future<Map<String, dynamic>> Function(
     String method, String path,
     {Map<String, dynamic>? body, Map<String, dynamic>? query, String? key});
@@ -316,6 +331,21 @@ class AccountApi {
     void Function(int sent, int total)? onSendProgress,
     FutureOr<void> Function(Map<String, dynamic>)? validate,
   }) {
+    // This POST is a private, ephemeral read. Keep its body out of command
+    // fingerprints, retry state and persistent recovery.
+    if (path == auditionDistanceSearchPath) {
+      if (method != 'POST' ||
+          token == null ||
+          party != null ||
+          body == null ||
+          query != null ||
+          version != null ||
+          operationKey != null ||
+          bytes != null) {
+        return Future.error(const AccountError(400, 'INVALID_DISTANCE_QUERY'));
+      }
+      return _send(method, path, token: token, body: body);
+    }
     // Heartbeats are ephemeral samples, never queued or assigned a command key.
     final usage = path.startsWith('/api/v1/privacy/usage');
     final writing = method != 'GET' &&

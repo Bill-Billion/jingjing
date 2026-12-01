@@ -3,6 +3,7 @@ import {cocreationProductionContext} from '@/business/cocreationProduction'
 import {validateFourForm,validateFourRead} from '@/business/fourPages'
 import FourPageFacts from '@/components/business/FourPageFacts.vue'
 import {validateSixForm,sixStates,infringementDetails} from '@/business/contractSix'
+import {guardianCatalogueMessage,guardianPreviewAllowed} from '@/business/guardianAccess'
 import RestUsage from '@/components/RestUsage.vue'
 import ContractSixFacts from '@/components/business/ContractSixFacts.vue'
 import {commercialReviewField,isCommercialListing} from '@/business/copyright'
@@ -157,7 +158,77 @@ const attachmentIds=computed(()=>{if(domain.value.key==='conversations')return r
 const hasList=computed(()=>!!ui.data.value&&Array.isArray(ui.data.value.items))
 const rows=computed(()=>rowsOf(ui.data.value))
 const title=(r:BusinessData)=>String(r.title||rowData(r).title||(r.notice as BusinessData|undefined)?.title||(rowData(r).notice as BusinessData|undefined)?.title||(rowData(r).template as BusinessData|undefined)?.title||labels[String(r.kind)]||section.value.label)
-function clearFile(){ui.revoke();fileUrl.value=fileText.value=fileType.value=fileSource.value='';filePlayed.value=notifyRead.value=false}
+const guardianScope = computed(() => domain.value.key === 'guardians')
+const guardianContent = computed(() => guardianScope.value && section.value.key === 'content')
+const guardianCatalogueDenial = computed(() => section.value.key === 'catalog' && ui.error.value?.status === 403
+  ? guardianCatalogueMessage(ui.error.value.code)
+  : '')
+let guardianFileTicket = 0
+let guardianRechecking = false
+let guardianResumePath = ''
+let guardianPreview: {path:string; listing:string; rule:unknown} | null = null
+function clearFile(){guardianFileTicket++;guardianPreview=null;ui.revoke();fileUrl.value=fileText.value=fileType.value=fileSource.value='';filePlayed.value=notifyRead.value=false}
+function clearGuardianRead(problem: unknown) {
+  clearFile()
+  selected.value = null
+  ui.data.value = ui.result.value = null
+  agreed.value = false
+  ui.error.value = asApiError(problem)
+}
+async function recheckGuardian() {
+  if (!guardianScope.value || document.hidden || guardianRechecking || ui.busy.value) return
+  const data = ui.data.value, prior = guardianPreview
+  if (!data) return
+  if (!prior && !uuid(route.params.recordId) &&
+      !['usage','information','content'].includes(section.value.key)) return
+  const snapshot = session.capture(), routePath = route.fullPath, fileTicket = guardianFileTicket
+  const current = () => !document.hidden && session.current(snapshot,true) &&
+    routePath === route.fullPath && data === ui.data.value && fileTicket === guardianFileTicket
+  guardianRechecking = true
+  try {
+    const fresh = (await readBusiness(prior?.path || readPath(), {
+      token: session.token, accountId: session.account?.id || '', actingParty: null,
+    })).data
+    if (!current()) return
+    if (prior && !guardianPreviewAllowed(fresh, prior.listing, prior.rule)) {
+      clearFile()
+      selected.value = null
+      ui.notice.value = '该项目已不在当前可查看的适龄预览中。'
+    }
+    if (fresh.id && fresh.id !== data.id) throw new ApiError({
+      status: 200, code: 'UNEXPECTED_RESPONSE_SHAPE', message: '监护记录与当前页面不一致，请重新读取。',
+    })
+    if (versionOf(fresh) !== versionOf(data) || fresh.current_status !== data.current_status) {
+      clearFile()
+      agreed.value = false
+    }
+    ui.data.value = fresh
+    if (selected.value === data) selected.value = fresh
+  } catch (e) {
+    if (current()) clearGuardianRead(e)
+  } finally {
+    guardianRechecking = false
+  }
+}
+function guardianVisibility() {
+  if (!guardianScope.value) return
+  if (document.hidden) {
+    clearFile()
+    if (ui.data.value) {
+      guardianResumePath = route.fullPath
+      selected.value = null
+      ui.data.value = ui.result.value = null
+      agreed.value = false
+    }
+  } else if (guardianResumePath === route.fullPath) {
+    guardianResumePath = ''
+    void load()
+  }
+}
+watch(() => [reference.value.link_id, reference.value.listing_id], () => {
+  if (guardianContent.value) clearFile()
+}, {flush:'sync'})
+
 watch(stockFileBlocked, message => { if (message) clearFile() }, { flush: 'sync' })
 function reset(){stockAdmission.clear();creationVerifiedRequest.value='';creationProblem.value=null;listRequest++;syncingCity=true;referenceRequest++;refBusy.value=false;invitationContext.value=null;previousCursors.value=[];fieldErrors.value={};errorField.value='';draftBaseline.value='{}';ui.data.value=null;ui.result.value=null;chosenReferences.value=[];refOptions.value={};refCursor.value={};referenceSources.value={};referenceNotice.value='';selected.value=null;reference.value={...(isCocreationMaterials.value&&uuid(route.query.projectId)?{production_project_id:route.query.projectId}:{}),...Object.fromEntries(routeIds(section.value.detail||section.value.path).map(k=>[k,uuid(route.params.recordId)?route.params.recordId:''])),record_id:uuid(route.params.recordId)?route.params.recordId:'',request_id:uuid(route.params.recordId)?route.params.recordId:'',...domain.value.key==='daily-finance'?{report_id:route.params.recordId||route.query.reportId||''}:{},...section.value.path.includes(':order_id')?{order_id:route.params.recordId||''}:{},...section.value.path.includes(':project_id')?{project_id:route.params.recordId||''}:{}};filters.value=initial(section.value.query||[]);draft.value={};operationKey.value='';agreed.value=false;cursor.value='';assetId.value='';uploaded.value=null;uploadFile.value=null;clearFile();const position=restoreBusinessList(listKey(),cityField.value?directoryCity.value:undefined);if(position){filters.value=position.filters;cursor.value=position.cursor;previousCursors.value=position.previous}localCity.value=position?.city?.local||false;appliedDefaultCity.value=directoryCity.value;if(cityField.value&&!localCity.value)filters.value.city=directoryCity.value;
  const linkedCity = domain.value.key === 'auditions' && section.value.key === 'catalog' && cityField.value
@@ -341,7 +412,7 @@ async function load(){if(!domains[String(route.meta.domain)])return null;const r
  const items=rowsOf(materials);if(items.some(m=>m.kind!=='MEMBER'||m.parent_id!==context.record_id||!uuid(m.id)))throw new ApiError({status:200,code:'UNEXPECTED_RESPONSE_SHAPE',message:'返回材料与本次原共创房间不一致，已停止显示。'});
  const record={...materials,id:context.record_id,kind:'PRODUCTION_MATERIALS',project_id:context.project_id,order_id:context.order_id,members:items.map(m=>({member_id:m.id,person_id:rowData(m).person_id}))};
  ui.data.value=record;selected.value=record;bindReferences(record);prefill();return record;
- }if(!uuid(route.params.recordId)&&section.value.query?.some(f=>!f.optional&&(filters.value[f.key]===undefined||filters.value[f.key]===null||filters.value[f.key]==='')))return null;if(routeIds(section.value.path).some(k=>!uuid(reference.value[k]))&&!uuid(route.params.recordId))return null;let r=await ui.load(readPath(),section.value.party);if(r){try{validateFourRead(domain.value.key,section.value.key,r,session.selectedId)}catch(e){ui.data.value=null;r=null;ui.error.value=asApiError(e)}}if(!current()){if(r&&ui.data.value===r)ui.data.value=null;return null}if(r&&domain.value.key==='conversations'&&section.value.key==='contacts'){
+ }if(!uuid(route.params.recordId)&&section.value.query?.some(f=>!f.optional&&(filters.value[f.key]===undefined||filters.value[f.key]===null||filters.value[f.key]==='')))return null;if(routeIds(section.value.path).some(k=>!uuid(reference.value[k]))&&!uuid(route.params.recordId))return null;let r=await ui.load(readPath(),section.value.party);if(r){try{validateFourRead(domain.value.key,section.value.key,r,session.selectedId)}catch(e){ui.data.value=null;r=null;ui.error.value=asApiError(e)}}if(!current()||guardianScope.value&&document.hidden){if(r&&ui.data.value===r)ui.data.value=null;if(current()&&guardianScope.value)guardianResumePath=scopePath;return null}if(r&&domain.value.key==='conversations'&&section.value.key==='contacts'){
  const contacts=r,order=String(reference.value.order_id||'');const thread=await ui.load(`/gigs/orders/${order}/conversation/messages`,section.value.party);if(!current()||!thread)return null;
  if(thread.order_id!==order||versionOf(thread)===null){ui.clear();ui.error.value=new ApiError({status:200,code:'UNEXPECTED_RESPONSE_SHAPE',message:'无法确认本联系卡对应的当前会话版本，请刷新核对。'});return null}
  if(thread.status!=='OPEN'){ui.clear();ui.error.value=new ApiError({status:409,code:'COMMERCIAL_CONVERSATION_'+String(thread.status),message:'会话状态已变化，联系卡暂不可查看，请刷新当前记录。'});return null}
@@ -418,7 +489,35 @@ async function recover(){if(privacyResponseReview.value&&(ui.pending.value?.body
  else if(creating)failedRoomCreation((original?.body||{}) as Record<string,unknown>)
 }
 async function checkPending(){try{const p=readPath();const r=await ui.check(p,section.value.party);if(r)selected.value=r}catch(e){ui.error.value=asApiError(e)}}
-async function openFile(f:FileAction){try{if(isStockPurchase.value&&stockFileBlocked.value)return;clearFile();const stockRead=isStockPurchase.value,clickedPath=route.fullPath,id=currentId.value||reference.value.record_id,requestedAsset=assetId.value,evidenceSession=session.capture(),disputeSnapshot=JSON.stringify([id,currentVersion.value,auditionEvidence.value]);if(domain.value.key==='auditions'&&f.path.includes('/dispute-evidence/'))auditionEvidenceRead.value=auditionEvidenceRead.value.filter(value=>value!==requestedAsset);const r=await ui.file(pathFor(f.path,{...reference.value,record_id:id,request_id:id,case_id:reference.value.case_id||id,listing_id:reference.value.listing_id||id,asset_id:assetId.value,message_id:assetId.value}),f.party,f.type||'application/octet-stream');if(!r)return;
+async function openGuardianPreview(f: FileAction) {
+  clearFile()
+  if (document.hidden || ui.busy.value || ui.pending.value) return
+  const page = ui.data.value, listing = String(reference.value.listing_id || '')
+  const rule = page?.rule_id
+  if (!page || !guardianPreviewAllowed(page, listing, rule)) {
+    ui.notice.value = '请先读取当前适龄目录并选择其中的方案。'
+    return
+  }
+  const path = readPath(), scope = session.capture(), routePath = route.fullPath
+  const intent = guardianFileTicket
+  const current = () => !document.hidden && guardianContent.value &&
+    session.current(scope,true) && routePath === route.fullPath &&
+    intent === guardianFileTicket
+  try {
+    const result = await ui.file(pathFor(f.path, reference.value), f.party, 'video/mp4')
+    if (!result) return
+    if (!current()) {
+      URL.revokeObjectURL(result.url)
+      return
+    }
+    guardianPreview = {path,listing,rule}
+    fileUrl.value = result.url
+    fileType.value = 'video/mp4'
+  } catch (e) {
+    if (current()) clearGuardianRead(e)
+  }
+}
+async function openFile(f:FileAction){if(guardianContent.value)return openGuardianPreview(f);try{if(isStockPurchase.value&&stockFileBlocked.value)return;clearFile();const stockRead=isStockPurchase.value,clickedPath=route.fullPath,id=currentId.value||reference.value.record_id,requestedAsset=assetId.value,evidenceSession=session.capture(),disputeSnapshot=JSON.stringify([id,currentVersion.value,auditionEvidence.value]);if(domain.value.key==='auditions'&&f.path.includes('/dispute-evidence/'))auditionEvidenceRead.value=auditionEvidenceRead.value.filter(value=>value!==requestedAsset);const r=await ui.file(pathFor(f.path,{...reference.value,record_id:id,request_id:id,case_id:reference.value.case_id||id,listing_id:reference.value.listing_id||id,asset_id:assetId.value,message_id:assetId.value}),f.party,f.type||'application/octet-stream');if(!r)return;
  if (stockRead && f.observe) {
   if (route.fullPath !== clickedPath || !session.current(evidenceSession,true) || currentId.value !== id) return
   const latest = await load()
@@ -454,13 +553,14 @@ async function focusError(){await nextTick();if(typeof document==='undefined')re
 function showFormError(error:unknown,prefix:string){ui.error.value=asApiError(error);if(error instanceof BusinessFormError){errorField.value=[prefix,...error.fieldPath].join('-');fieldErrors.value={[errorField.value]:error.message};void focusError()}}
 function leave(){if(!allowDiscard('离开本页'))return false;rememberList();return true}onBeforeRouteLeave(leave);onBeforeRouteUpdate(leave)
 function unload(e:BeforeUnloadEvent){if(ui.pending.value||dirty.value||privacyCopyDirty.value){e.preventDefault();e.returnValue=''}}
-onMounted(async()=>{championNames.activate();window.addEventListener('beforeunload',unload);timer.value=window.setInterval(()=>now.value=Date.now(),1000);try{await Promise.all([session.loadAccount(),session.loadParties()])}catch(e){ui.error.value=asApiError(e)}finally{loading.value=false;if(domains[String(route.meta.domain)]){reset();routeAction();await load()}}})
-onUnmounted(()=>{window.removeEventListener('beforeunload',unload);window.clearInterval(timer.value)})
+let guardianTimer: number
+onMounted(async()=>{document.addEventListener('visibilitychange',guardianVisibility);guardianTimer=window.setInterval(()=>void recheckGuardian(),15000);championNames.activate();window.addEventListener('beforeunload',unload);timer.value=window.setInterval(()=>now.value=Date.now(),1000);try{await Promise.all([session.loadAccount(),session.loadParties()])}catch(e){ui.error.value=asApiError(e)}finally{loading.value=false;if(domains[String(route.meta.domain)]){reset();routeAction();await load()}}})
+onUnmounted(()=>{document.removeEventListener('visibilitychange',guardianVisibility);window.clearInterval(guardianTimer);window.removeEventListener('beforeunload',unload);window.clearInterval(timer.value)})
 </script>
 <template><div class="supply-workspace editorial-workspace business-workspace" :data-gallery="`WEB-V5-${domain.key}`"><header class="supply-header"><RouterLink to="/workspace" class="supply-brand">晶晶日上</RouterLink><span>先锋电影刊物 · {{domain.title}}</span><div class="account-actions"><span class="account-name">{{session.account?.display_name||'当前账号'}}</span><button :disabled="collectionLocked" @click="logout">退出</button></div></header><div class="supply-layout"><aside class="supply-sidebar"><WorkspaceNav/><div class="supply-identity"><label for="business-party">当前办理身份</label><select id="business-party" :value="session.selectedId" :disabled="locked" @change="changeParty"><option v-for="p in session.parties" :key="p.party.id" :value="p.party.id">{{p.party.display_name}}</option></select><p v-if="section.party==='none'">本栏按当前账号权限读取；独立审核以岗位与回避关系核对。</p><button v-if="session.nextCursor" class="outline" :disabled="locked" @click="session.loadMoreParties">更多办理身份</button></div></aside><main class="supply-main"><div class="supply-heading"><div><p class="eyebrow">{{domain.journal}}</p><h1>{{domain.title}}</h1><p>{{domain.intro}}</p></div><button class="outline" :disabled="locked" @click="refresh">刷新当前记录</button></div><nav class="loaded-tabs" aria-label="本业务办理事项"><RouterLink v-for="s in domain.sections" :key="s.key" :to="`/${domain.key}/${s.key}`" :class="{active:section.key===s.key}">{{s.label}}</RouterLink></nav>
 <DirectoryCityControl v-if="cityField" :city="directoryCity" :disabled="locked" @change="changeDefaultCity"/><p v-if="cityField" class="business-muted" role="status">{{localCity?'当前城市仅用于本页，默认城市变化不会覆盖。':'本页城市跟随目录默认城市，手动修改将仅用于本页。'}} <button v-if="localCity||appliedDefaultCity!==directoryCity" class="outline" :disabled="locked" @click="useDefaultCity">使用默认城市{{directoryCity?'：'+directoryCity:'（全部）'}}</button></p>
 <RouterLink v-if="domain.key==='redemption'&&details?.kind==='GRANT'&&uuid(rowData(details).checkout_hold_id)" :to="`/redemption/holds/${rowData(details).checkout_hold_id}`" class="supply-inline-link">读取本券原占用的当前状态与版本</RouterLink>
-<ApiErrorAlert :error="ui.error.value"/><button v-if="errorField" type="button" class="outline" @click="focusError">定位需要修改的字段</button><p v-if="referenceNotice" class="supply-notice" role="status">{{referenceNotice}}</p><p v-if="ui.notice.value" class="supply-notice" role="status">{{ui.notice.value}}</p><section v-if="ui.pending.value" class="supply-warning"><h2>原请求结果待核对</h2><p>{{ui.pending.value.label}}：保留原内容和原版本，先核对同一记录。</p><button :disabled="ui.busy.value" class="outline" @click="checkPending">核对原记录</button><button :disabled="ui.busy.value||!ui.pending.value.checked" class="primary" @click="recover">恢复同一次请求</button></section><label v-if="ui.conflict.value" class="supply-warning trade-check"><input v-model="ui.confirmed.value" type="checkbox">已刷新并核对最新记录，保留输入重新确认本次办理。</label>
+<ApiErrorAlert :error="ui.error.value"/><p v-if="guardianCatalogueDenial" class="supply-warning" role="status">{{guardianCatalogueDenial}} <RouterLink to="/guardians/records">查看监护管理</RouterLink></p><button v-if="errorField" type="button" class="outline" @click="focusError">定位需要修改的字段</button><p v-if="referenceNotice" class="supply-notice" role="status">{{referenceNotice}}</p><p v-if="ui.notice.value" class="supply-notice" role="status">{{ui.notice.value}}</p><section v-if="ui.pending.value" class="supply-warning"><h2>原请求结果待核对</h2><p>{{ui.pending.value.label}}：保留原内容和原版本，先核对同一记录。</p><button :disabled="ui.busy.value" class="outline" @click="checkPending">核对原记录</button><button :disabled="ui.busy.value||!ui.pending.value.checked" class="primary" @click="recover">恢复同一次请求</button></section><label v-if="ui.conflict.value" class="supply-warning trade-check"><input v-model="ui.confirmed.value" type="checkbox">已刷新并核对最新记录，保留输入重新确认本次办理。</label>
 <button v-if="domain.key==='privacy'&&section.key==='preferences'&&details?.marketing===true" class="outline" :disabled="locked" @click="unsubscribeMarketing">关闭营销通知</button><p v-if="domain.key==='privacy'&&section.key==='preferences'">外部推送供应商尚未连接；设置不代表手机已收到通知。必要站内消息仍可查看。</p><RestUsage v-if="domain.key==='privacy'&&section.key==='preferences'" summary/><p v-if="domain.note" class="business-intro">{{domain.note}}</p><p v-if="section.note" class="supply-warning">{{section.note}}</p><section v-if="!route.params.recordId&&section.query?.length||referenceFields.length" class="supply-card business-lookup"><h2>{{section.label}}</h2><form class="business-form" @submit.prevent="applyFilters"><BusinessFields v-if="section.query?.length&&!route.params.recordId" v-model="filters" :fields="section.query" :disabled="locked" prefix="filter" :errors="fieldErrors"/><BusinessFields v-if="referenceFields.length" v-model="reference" :fields="referenceFields" :disabled="locked" prefix="reference" :references="refOptions" :reference-busy="refBusy" @read-reference="loadChoices" @reference-selected="selectedReference"/><div class="supply-actions"><button class="outline" :disabled="locked" type="submit">读取当前列表</button><button v-if="section.detail&&!route.params.recordId" class="outline" :disabled="locked" type="button" @click="readReference">读取原记录</button></div></form></section>
 <p v-if="loading||ui.busy.value" class="supply-empty" role="status">正在读取或核对当前获准内容……</p><section v-if="rows.length" class="supply-card"><div class="section-heading"><h2>{{section.label}}</h2><span class="business-muted">本页 {{rows.length}} 项</span></div><div class="business-records"><article v-for="(r,i) in rows" :key="recordId(r)||i"><div><p class="eyebrow">{{String(i+1).padStart(2,'0')}}</p><h3>{{title(r)}}</h3><StockPublicMedia v-if="domain.key==='stock'&&section.key==='catalog'" :record="r" :name="title(r)" :scope="route.fullPath" compact/><p v-if="typeof rowData(r).body==='string'" class="long-text">{{rowData(r).body}}</p><p v-if="r.effective_status||r.current_status||r.order_status||rowData(r).status"><StateValue :code="String((domain.key==='handover'?r.status:null)||r.effective_status||r.current_status||r.order_status||rowData(r).status||'')" :label="domain.key==='redemption'&&drawState(r)?drawState(r)!:domain.key==='handover'?(sixStates[String(r.status)]||display(r.status)):display(r.effective_status||r.current_status||r.order_status||rowData(r).status||'')"/></p><p class="identifier">{{recordId(r)}}</p></div><button v-if="!isCocreationMaterials&&!String(r.kind).includes('MESSAGE')" class="outline" :disabled="locked" @click="choose(r)">查看与办理</button></article></div></section><p v-else-if="hasList&&!ui.busy.value" class="supply-empty">当前没有获准展示的记录。</p>
 <nav v-if="hasList&&(previousCursors.length||ui.data.value?.next_cursor)" class="business-pagination" aria-label="业务列表分页"><button class="outline" :disabled="locked||!previousCursors.length" @click="page('previous')">上一页</button><span>第 {{previousCursors.length+1}} 页</span><button class="outline" :disabled="locked||!ui.data.value?.next_cursor" @click="page('next')">下一页</button></nav><RouterLink v-if="route.params.recordId" :to="`/${domain.key}/${section.key}`" class="button-link outline">返回{{section.label}}列表</RouterLink>
@@ -472,7 +572,7 @@ onUnmounted(()=>{window.removeEventListener('beforeunload',unload);window.clearI
 <PrivacyCopyPanel v-if="domain.key==='privacy'&&section.key==='operations'&&details&&uuid(details.id)&&['QUERY','COPY'].includes(String((details.request as BusinessData)?.type))" :request="details" :disabled="locked" @prepared="preparedPrivacyCopy" @dirty="privacyCopyDirty=$event" @invalidated="uploadFile=null;uploaded=null"/>
 <CocreationInvites v-if="domain.key==='cocreation'&&section.key==='invitations'&&!route.params.recordId" mode="claim"/><CocreationInvites v-if="domain.key==='cocreation'&&section.key==='rooms'&&details&&uuid(details.id)" mode="host" :room="String(details.id)" :version="currentVersion||undefined" :allowed="Array.isArray(details.allowed_actions)&&details.allowed_actions.includes('INVITE')"/>
 <section v-if="stockFileBlocked" class="supply-card"><h2>正式影片</h2><p role="status">{{stockFileBlocked}}</p></section>
-<section v-else-if="section.files?.length&&(details||domain.key==='conversations'&&rows.length)" class="supply-card"><h2>获准查看的文件</h2><label v-if="section.files.some(f=>/:asset_id|:message_id/.test(f.path))" for="business-asset">本记录列明的私有材料<select id="business-asset" v-model="assetId" :disabled="locked"><option value="">请选择本次实际材料</option><option v-for="id in attachmentIds" :key="id" :value="id">本次材料 · {{id.slice(0,8)}}</option></select></label><div class="supply-actions"><button v-for="f in section.files" :key="f.path" class="outline" :disabled="locked" @click="openFile(f)">{{f.label}}</button></div><video v-if="fileUrl&&fileType==='video/mp4'" :src="fileUrl" controls playsinline preload="metadata" @playing="filePlayed=true" @error="filePlayed=false;ui.notice.value='文件未能播放，尚未完成查看。'"/><img v-else-if="fileUrl&&fileType.startsWith('image/')" :src="fileUrl" alt="本次获准查看的实际私有材料" class="business-private-image" @load="filePlayed=true" @error="filePlayed=false"/><audio v-else-if="fileUrl&&fileType.startsWith('audio/')" :src="fileUrl" controls @playing="filePlayed=true" @error="filePlayed=false"/><p v-else-if="fileText" class="business-private-text">{{fileText}}</p><a v-else-if="fileUrl" :href="fileUrl" download="获准的私有材料" class="button-link outline">保存已取得的私有文件</a><button v-if="domain.key==='stock'&&section.key==='purchases'" :disabled="locked||!filePlayed" class="outline" @click="readNotification">读取本次交付通知</button><p v-if="fileUrl" class="business-muted">文件仅在本次获准会话中保留，切换身份或离开后清除。</p></section>
+<section v-else-if="section.files?.length&&(details||domain.key==='conversations'&&rows.length)" class="supply-card"><h2>获准查看的文件</h2><label v-if="section.files.some(f=>/:asset_id|:message_id/.test(f.path))" for="business-asset">本记录列明的私有材料<select id="business-asset" v-model="assetId" :disabled="locked"><option value="">请选择本次实际材料</option><option v-for="id in attachmentIds" :key="id" :value="id">本次材料 · {{id.slice(0,8)}}</option></select></label><div class="supply-actions"><button v-for="f in section.files" :key="f.path" class="outline" :disabled="locked" @click="openFile(f)">{{f.label}}</button></div><video v-if="fileUrl&&fileType==='video/mp4'" :src="fileUrl" controls playsinline preload="metadata" :controlslist="guardianContent ? 'nodownload' : undefined" :disablepictureinpicture="guardianContent" @playing="filePlayed=true" @error="filePlayed=false;ui.notice.value='文件未能播放，尚未完成查看。'"/><img v-else-if="fileUrl&&fileType.startsWith('image/')" :src="fileUrl" alt="本次获准查看的实际私有材料" class="business-private-image" @load="filePlayed=true" @error="filePlayed=false"/><audio v-else-if="fileUrl&&fileType.startsWith('audio/')" :src="fileUrl" controls @playing="filePlayed=true" @error="filePlayed=false"/><p v-else-if="fileText" class="business-private-text">{{fileText}}</p><a v-else-if="fileUrl" :href="fileUrl" download="获准的私有材料" class="button-link outline">保存已取得的私有文件</a><button v-if="domain.key==='stock'&&section.key==='purchases'" :disabled="locked||!filePlayed" class="outline" @click="readNotification">读取本次交付通知</button><p v-if="fileUrl" class="business-muted">文件仅在本次获准会话中保留，切换身份或离开后清除。</p></section>
 <section v-if="actions.length||action" class="supply-card"><h2>办理下一步</h2>
 <p v-if="auditionThreadStatus==='ARCHIVED'" role="status">会话已归档，可回看和标记已读。</p>
 <p v-else-if="auditionThreadStatus==='FROZEN'" role="status">会话已冻结，暂不可发送消息。</p><div class="business-actions"><div v-for="a in actions" :key="a.key" class="business-action-option"><button :class="operationKey===a.key?'primary selected':'outline'" :aria-pressed="operationKey===a.key" :disabled="locked||availability(a).blocked" @click="chooseAction(a.key)">{{a.label}}</button><small v-if="availability(a).blocked">{{availability(a).reason}}</small></div></div><form v-if="action&&(action.key!=='message'||auditionCanSend)" class="business-form" @submit.prevent="submit()"><h3>{{action.label}}</h3><section v-if="prerequisite" class="business-availability"><h4>{{prerequisite.title}}</h4><p>{{prerequisite.message}}</p><ol><li v-for="step in prerequisite.steps" :key="step">{{step}}</li></ol><div class="supply-actions"><RouterLink v-for="link in prerequisite.links" :key="link.to" :to="link.to" class="button-link outline">{{link.label}}</RouterLink></div></section><p class="business-availability">{{availability(action).reason}}</p><p v-if="dirty" class="business-draft-notice" role="status">有未提交内容。切换事项或离页前会再次确认；草稿仅保留在当前页面。</p><p v-if="actionUnavailable" class="supply-warning" role="status">当前记录状态或权限已变化，暂不能提交此项。输入仍保留，请核对原记录。</p><p v-if="action.party==='none'" class="supply-warning">此操作以独立岗位身份提交，服务器核对实际权限及回避关系。</p><p v-if="action.note">{{action.note}}</p><p v-if="domain.key==='notices'&&action.key==='submission'" class="business-muted">面向通告投递时，选择通告和具体人物，再读取本通告匹配授权。本人主动投递可不关联通告，从本人已审合作投稿授权带入接收方与数字人；机构受托人物仍须核对逐人办理范围。</p><section v-if="domain.key==='notices'&&action.key==='invitation'" class="business-availability"><p>选择当前公开艺人与规则后，核对本次邀约资格。合作意向须经独立审核，感兴趣后再进入客服与正式报价。</p><button type="button" class="outline" :disabled="locked||refBusy" @click="readInvitationContext">{{refBusy?'正在核对邀约资格…':'读取本次邀约资格'}}</button><p v-if="invitationContext">已核对：{{invitationContext.display_name}}。继续填写合作用途与内容。</p></section><section v-if="isRoomCreation" class="business-availability" data-testid="cocreation-creation-context"><h4>从本人已提交的故事发起</h4><p>使用本人个人身份选择已提交或受理中的故事，再核对本故事当前承制方与生效参加规则。有补件、报价、订单、人工样片或已有房间时，请沿原事项办理。</p><div class="supply-actions"><RouterLink to="/operations/customization/mine" class="button-link outline">继续本人的私人故事</RouterLink><button type="button" class="outline" :disabled="locked||refBusy||!uuid(draft.request_id)" @click="readCreationContext">{{refBusy?'正在核对建房选项…':'重新读取本故事承制方与规则'}}</button></div><p v-if="uuid(creationVerifiedRequest)&&creationVerifiedRequest===draft.request_id&&!creationProblem" role="status">建房目录已核对。请选择其中的承制方与参加规则，填写名称、用途、地区和未来截止时间。</p><div v-if="creationProblem" class="supply-warning" role="status"><p>{{creationProblem.message}}</p><div class="supply-actions"><RouterLink v-for="link in creationProblem.links" :key="link.to" :to="link.to" class="button-link outline">{{link.label}}</RouterLink></div></div></section><StockEligibility v-if="stockListing" :people="stockPeopleLabels" :entries="stockAdmission.entries.value" :errors="stockAdmission.errors.value" :busy="stockAdmission.busy.value" :ready="stockAdmission.ready.value" :disabled="locked" @read="stockAdmission.load"/><button v-if="domain.key==='redemption'&&action?.key==='pool'" type="button" class="outline" :disabled="locked" @click="fillContractPrizes">填入合同候选奖项（仍须逐项填写真实成本）</button><section v-if="isAuditionDelivery" class="business-muted"><p>请分别读取本预约可用照片、视频和本买方的取样授权，按原约定数量选择；取样不授予后续出演或商用权。材料须先由本人上传并关联到艺人，通用上传不会自动关联。</p><RouterLink class="button-link outline" to="/artists">前往艺人素材管理</RouterLink></section><p v-if="isAuditionResolution" class="business-muted">请在上方“获准查看的文件”逐一读取并核对本次争议的实际依据，再选择和确认处理。裁定依据限复核或本人同意材料；其他类型请发起方补交复核依据。</p><section v-if="domain.key==='notices'&&action.key==='submission'&&uuid((draft.submission as BusinessData|undefined)?.notice_id)" class="business-availability"><h4>核对本通告当前正文与规则</h4><button type="button" class="outline" :disabled="locked||refBusy" @click="noticeSubmission.read">读取当前正文与生效规则</button><p v-if="noticeSubmission.error.value" class="supply-warning">{{noticeSubmission.error.value}}</p><template v-if="noticeSubmission.notice.value&&noticeSubmission.rule.value"><p>通告版本 {{noticeSubmission.notice.value.object_version}} · 正文校验 {{noticeSubmission.notice.value.notice_sha256}}</p><BusinessDetails :value="noticeSubmission.notice.value.notice as BusinessData"/><p>生效规则校验 {{noticeSubmission.rule.value.content_sha256}}</p><BusinessDetails :value="noticeSubmission.rule.value.rule as BusinessData"/><label class="trade-check"><input v-model="noticeSubmission.confirmed.value" type="checkbox" :disabled="locked||refBusy">已阅读本版完整通告及生效规则，按此版本提交当前人物意向。</label></template><p>提交前重新核对本版。原请求待核时仍恢复原内容，不自动改为新版；过期或授权变化可能阻止恢复，不能据此认定从未提交。</p></section><BusinessFields v-model="draft" :fields="actionFields" :disabled="locked" :prefix="action.key" :errors="fieldErrors" :references="refOptions" :reference-busy="refBusy" @read-reference="loadChoices" @reference-selected="selectedReference"/><section v-if="isRoomCreation&&selectedCreationRule" class="business-availability" data-testid="cocreation-selected-rule"><h4>本次参加约定</h4><BusinessDetails :value="selectedCreationRule.rule as BusinessData" :field-labels="fieldLabels"/><p>建房后逐位邀请，每位参与人仍须独立确认人物、授权与本次材料；创建房间不代替参加或付款确认。</p></section><button v-if="batchAction&&organizationBatch.available" type="button" class="outline" :disabled="locked||!agreed||actionUnavailable||organizationBatch.frozen" @click="submit(true)">加入机构批量清单（暂不提交）</button><RouterLink v-if="batchAction&&organizationBatch.available" to="/engagement/dashboard" class="button-link outline">核对机构批量清单</RouterLink><label class="trade-check"><input v-model="agreed" type="checkbox" :disabled="locked">已阅读当前记录与本次约定，明确提交上述办理事项。</label><button type="submit" class="primary" :disabled="locked||!agreed||actionUnavailable||!!prerequisite||domain.key==='notices'&&action.key==='submission'&&uuid((draft.submission as BusinessData|undefined)?.notice_id)&&!noticeSubmission.ready.value||stockListing&&!stockAdmission.ready.value||isRoomCreation&&!creationReady||isAuditionDelivery&&!auditionDeliveryReady||isExposureBinding&&!exposureBindingReady||isAuditionResolution&&!auditionEvidenceReady||action.key==='invitation'&&!invitationContext||privacyResponseReview&&action.key==='response-review'&&draft.decision==='APPROVED'&&!privacyEvidenceReady||action.match&&currentVersion===null" :data-testid="`business-${action.key}`">{{action.label}}</button></form></section>

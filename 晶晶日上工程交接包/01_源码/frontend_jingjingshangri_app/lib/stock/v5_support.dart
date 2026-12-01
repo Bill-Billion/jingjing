@@ -277,6 +277,7 @@ class V5Api extends ChangeNotifier {
         'stock' => session.stockAccessDenied,
         'notices' => session.noticesAccessDenied,
         'auditions' => session.auditionsAccessDenied,
+        'guardians' => session.isDomainDenied('/api/v1/guardians/'),
         'wallet' => session.walletAccessDenied,
         'gigs' => session.gigsAccessDenied,
         _ => true,
