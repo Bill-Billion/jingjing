@@ -76,7 +76,7 @@
       "title": "远端CI限时失败归因与统一可复现运行入口",
       "owner_suggested": "chengcongcong222",
       "claim_status": "CLAIMED",
-      "execution_status": "IN_PROGRESS",
+      "execution_status": "BASELINE_CI_VERIFIED_PENDING_SIGN_OFF",
       "phase": "G0",
       "priority": "P0",
       "depends_on": [
@@ -89,7 +89,8 @@
       ],
       "claimed_on": "2026-11-19",
       "branch": "core/pm04-ci-20261118",
-      "claim_scope": "CI dependency diagnosis and backend-owned fixes; no frontend source changes"
+      "claim_scope": "CI dependency diagnosis and backend-owned fixes; no frontend source changes",
+      "verification_note": "92322a16 技术等价候选 7e115dc9 两项 CI 四作业通过。G2 差量候选 b4bdc92e 单独留 CI 回执。G0 正式审阅仍待。"
     },
     {
       "id": "PM04-FE-02",
@@ -117,7 +118,7 @@
       "title": "同记录关键业务闭环验证，不把17范围重新开发",
       "owner_suggested": "chengcongcong222 + Bill-Billion（分别认领）",
       "claim_status": "PARTIALLY_CLAIMED",
-      "execution_status": "PARTIAL_LOCAL_EVIDENCE",
+      "execution_status": "SCOPED_EVIDENCE_VERIFIED_PENDING_SIGN_OFF",
       "phase": "G1",
       "priority": "P0",
       "depends_on": [
@@ -132,14 +133,14 @@
       "claimed_on": "2026-11-19",
       "branch": "core/pm04-ci-20261118",
       "claim_scope": "Original backend claim covers roles, record and file manifest, and local reproducibility; no new claim or full joint sign-off is recorded.",
-      "verification_note": "已记录前端本地同现货订单、两类退款及隐私同申请局部证据；模拟器和整批正式验收未完成，不变更原认领。"
+      "verification_note": "原生业务 12/12 条、17/18 组达所列范围，Xiaomi 13 6/8 项且 G18 部分。联测证据完成本阶段指定范围，原认领和正式验收未变。"
     },
     {
       "id": "PM04-PM-04",
       "title": "原未成年人需求冻结与覆盖映射（后置但必交）",
       "owner_suggested": "产品负责人 + 法务（未指派GitHub人员）",
       "claim_status": "UNCLAIMED",
-      "execution_status": "NOT_STARTED_REQUIRED_DEFERRED",
+      "execution_status": "TECHNICAL_MAPPING_RECORDED_PENDING_PRODUCT_LEGAL_REVIEW",
       "phase": "G2",
       "priority": "P2-REQUIRED",
       "depends_on": [
@@ -147,28 +148,38 @@
         "PM04-FE-02"
       ],
       "output": "docs/pm04/PM04_REQUIREMENTS_FREEZE_20261118.md + 逐项缺口核对记录",
-      "issue_url": null
+      "issue_url": null,
+      "required_before_release": true,
+      "verification_note": "本轮原文至原编号、源码及证据技术映射已交付。保留现有正式认领状态、产品和法务审阅。"
     },
     {
       "id": "PM04-BE-05",
       "title": "未成年人原需求服务端全入口覆盖与退款逆向验收（后置必交）",
       "owner_suggested": "chengcongcong222",
-      "claim_status": "UNCLAIMED",
-      "execution_status": "NOT_STARTED_REQUIRED_DEFERRED",
+      "claim_status": "CLAIMED",
+      "execution_status": "TARGETED_FIXES_VERIFIED_PENDING_JOINT",
       "phase": "G2",
       "priority": "P2-REQUIRED",
       "depends_on": [
         "PM04-PM-04"
       ],
       "output": "docs/reviews/pm04/MINOR_REQUIREMENT_BACKEND_MATRIX.md",
-      "issue_url": null
+      "issue_url": null,
+      "required_before_release": true,
+      "claimed_by": [
+        "chengcongcong222"
+      ],
+      "claimed_on": "2026-12-01",
+      "branch": "qa/pm04-g1-discovery-20261125",
+      "claim_scope": "G2 existing backend acceptance requirements, verified backend fixes and targeted isolated tests. Frontend handoff and formal acceptance remain independent.",
+      "verification_note": "两处监护/未成年人保护修复；73 项后端定向通过。同期 CI 和剩余条件见第一批回执。"
     },
     {
       "id": "PM04-FE-06",
       "title": "监护/未成年人模式全端实测与原文缺口补齐（后置必交）",
       "owner_suggested": "Bill-Billion",
       "claim_status": "UNCLAIMED",
-      "execution_status": "NOT_STARTED_REQUIRED_DEFERRED",
+      "execution_status": "HANDOFF_SENT_PENDING_OWNER",
       "phase": "G2",
       "priority": "P2-REQUIRED",
       "depends_on": [
@@ -176,7 +187,9 @@
         "PM04-BE-05"
       ],
       "output": "docs/reviews/pm04/MINOR_REQUIREMENT_APP_WEB_MATRIX.md",
-      "issue_url": null
+      "issue_url": null,
+      "required_before_release": true,
+      "verification_note": "PR44 已交接定位契约、现有前端能力和 G2 端侧联测。等待队友本人认领及准确提交。"
     },
     {
       "id": "PM04-QA-07",
@@ -228,7 +241,7 @@
     "未成年人 REQUIRED_DEFERRED 不等于删除；最终全151项覆盖通过前发布 NO-GO"
   ],
   "policy": "原需求不变；未成年人 REQ/ACC 后置 G2 专项、最终必须全部覆盖，无新增产品策略变更。",
-  "execution_updated_on": "2026-11-25",
+  "execution_updated_on": "2026-12-01",
   "frontend_update": {
     "evidence": "docs/reviews/pm04/JOINED_17_SCOPE_EVIDENCE.md",
     "candidate": "80d826565764e9f2e912004418716a3c45e462ed",
@@ -251,10 +264,448 @@
   "qa18_execution": {
     "lead": "chengcongcong222",
     "run_id": "pm04-g1-purchase-recommendations-20261126-47",
-    "stage": "T1_DISCOVERY",
+    "stage": "G2_FIRST_BATCH_BACKEND_DELIVERED_PENDING_JOINT",
+    "external_service_intake_20261201": {
+      "report": "docs/operations/EXTERNAL_SERVICE_INTAKE_20261201.md",
+      "remaining_obligations": "docs/pm04/qa18/POST_DEVICE_REMAINING_OBLIGATIONS_20261201.csv",
+      "product_candidate": "92322a1679f2f4d5d7c1b3b0b73fc450cf7c3db9",
+      "verified_ci_commit": "7e115dc92790ef3acc441aab6ce94740ac0e8efa",
+      "physical_delivery": "e6acd70b30f6e12ffe13c501ce7148f0daa1c922",
+      "service_categories_reviewed": 9,
+      "current_subject_opening_confirmed": 0,
+      "formal_obligations_tracked": 43,
+      "g18": "PARTIAL",
+      "priority": [
+        "SMS",
+        "LONG_LIVED_DIGITAL_HUMAN",
+        "GENERATION_MODELS",
+        "VOICE"
+      ],
+      "oss_procurement_last": true,
+      "real_provider_calls_authorized": false
+    },
+    "g18_xiaomi13_physical_20261201": {
+      "report": "docs/pm04/qa18/G18_XIAOMI13_PHYSICAL_DEVICE_20261201.md",
+      "evidence": "docs/testing/evidence/pm04-g18-xiaomi13-20261201/RESULT.json",
+      "product_candidate": "92322a1679f2f4d5d7c1b3b0b73fc450cf7c3db9",
+      "api": "0.31.82-rc.1",
+      "minutes": 42.7,
+      "verified_device": "Xiaomi 13 / Android 16 / arm64-v8a",
+      "checklist_pass_scope": 6,
+      "checklist_partial": 2,
+      "g18": "PARTIAL",
+      "ci_run_reused": true,
+      "apk_rebuilt": false,
+      "environment_stopped": true,
+      "formal_acceptance_updated": false
+    },
+    "s4_c_final_android_delivery_20261130": {
+      "product_candidate": "92322a1679f2f4d5d7c1b3b0b73fc450cf7c3db9",
+      "report": "docs/pm04/qa18/S4_C_FINAL_ANDROID_DELIVERY_20261130.md",
+      "evidence": "docs/testing/evidence/pm04-s4c-final-delivery-20261130/RESULT.json",
+      "apk_sha256": "34f8e7da92148c12a50823bc4256226df47d6892f9ef1766cbef3e6c37952be9",
+      "ci_revision": "7e115dc92790ef3acc441aab6ce94740ac0e8efa",
+      "ci_runs": [
+        46381217115,
+        46381222921
+      ],
+      "ci_terminal": true,
+      "ci_pass": true,
+      "android_emulator_probe": true,
+      "arm64_physical_probe": false,
+      "original_trial_receipt": "PASS_SCOPE",
+      "original_trial_oneshot_raw": "FAILED",
+      "formal_acceptance_updated": false
+    },
+    "s4_c_final_experience_review_20261130": {
+      "report": "docs/pm04/qa18/S4_C_FINAL_EXPERIENCE_REVIEW_20261130.md",
+      "evidence": "docs/testing/evidence/pm04-s4c-experience-20261130/RESULT.json",
+      "live_baseline": "06f03a4dd7696812110627233fe1d281e32c8195",
+      "combined_changes": "4cc201570a960a1a86efec1997c48c462376234b",
+      "native_routes_total": 12,
+      "native_routes_in_scope": 11,
+      "native_groups_in_scope": 16,
+      "partial_groups": [
+        "G17",
+        "G18"
+      ],
+      "g02": "PASS_SCOPE",
+      "original_audition": "WAITING_CONDITION",
+      "original_audition_natural_time": "2026-11-30T17:54:24.1860000+08:00",
+      "previous_live_services_stopped": true,
+      "exact_candidate_ci_dispatched": false,
+      "final_device_tested": false
+    },
+    "s4_c_native_final_closeout_20261130": {
+      "report": "docs/pm04/qa18/S4_C_NATIVE_FINAL_CLOSEOUT_20261130.md",
+      "evidence": "docs/testing/evidence/pm04-s4c-native-closeout-20261130/RESULT.json",
+      "joint_product_candidate": "06f03a4dd7696812110627233fe1d281e32c8195",
+      "backend_runtime_candidate": "a0854adb42f7af860cb9feb93d9b108937600eb8",
+      "vue_candidate": "2bee5398c463857e850bc1c4519c32b3b6b0484f",
+      "apk_sha256": "aff9f18a45a9478bf0e900c5cbb63633436c553b7c0ea7e9fe50d052f0817183",
+      "total_native_routes_executed": 12,
+      "total_native_routes_closed_in_scope": 11,
+      "routes_waiting": [
+        "E2E-03"
+      ],
+      "total_native_groups_pass_in_scope": 15,
+      "groups_partial": [
+        "G02",
+        "G17",
+        "G18"
+      ],
+      "audition_fulfilled_settlement_waiting": "2026-11-30T17:54:24.186+08:00",
+      "wall_minutes": 96.6,
+      "limit_minutes": 150,
+      "environment_stopped": true,
+      "candidate_ci_dispatched": false,
+      "global_review_started": false,
+      "formal_acceptance_signed": false
+    },
+    "s4_c4_native_closeout_20261130": {
+      "report": "docs/pm04/qa18/S4_C4_ANDROID_CLOSEOUT_20261130.md",
+      "evidence": "docs/testing/evidence/pm04-s4c4-closeout-20261130/RESULT.json",
+      "joint_product_candidate": "06f03a4dd7696812110627233fe1d281e32c8195",
+      "backend_runtime_candidate": "a0854adb42f7af860cb9feb93d9b108937600eb8",
+      "vue_candidate": "2bee5398c463857e850bc1c4519c32b3b6b0484f",
+      "apk_sha256": "aff9f18a45a9478bf0e900c5cbb63633436c553b7c0ea7e9fe50d052f0817183",
+      "total_native_routes_executed": 12,
+      "total_native_routes_closed_in_scope": 9,
+      "native_routes_partial": [
+        "E2E-11",
+        "E2E-12"
+      ],
+      "audition_fulfilled_settlement_waiting": "2026-11-30T17:54:24.186+08:00",
+      "wall_minutes": 87.0,
+      "limit_minutes": 150,
+      "environment_stopped": true,
+      "candidate_ci_dispatched": false,
+      "global_review_started": false,
+      "formal_acceptance_signed": false
+    },
+    "s4_c3_native_entitlements_20261129": {
+      "report": "docs/pm04/qa18/S4_C3_ANDROID_ENTITLEMENTS_20261129.md",
+      "evidence": "docs/testing/evidence/pm04-s4c3-entitlements-20261129/RESULT.json",
+      "backend_candidate": "ac95280864ed83ddd0a3dcebc58817b6814ba481",
+      "vue_candidate": "b1ed014c7bfb6c68668ea320cbb7b190cab9e8f9",
+      "app_candidate": "cec519b3779d0148d72af8cc9ed2398362caab19",
+      "apk_sha256": "eb3d80cd5e76a428aae8d6ba5a91aa0d952da798927d15232833e4b4a0c384e0",
+      "native_scope_closed": [
+        "E2E-07",
+        "E2E-09",
+        "E2E-10"
+      ],
+      "native_scope_partial": [
+        "E2E-06",
+        "E2E-08"
+      ],
+      "audition_fulfilled_settlement_waiting": "2026-11-30T17:54:24.186+08:00",
+      "total_native_routes_executed": 10,
+      "total_native_routes_closed": 7,
+      "total_native_routes_partial": 2,
+      "total_native_routes_fulfilled_waiting_settlement": 1,
+      "wall_minutes": 112.3,
+      "budget_minutes": 150,
+      "environment_stopped": true,
+      "next_batch_started": false,
+      "formal_acceptance_signed": false
+    },
+    "s4_c2_native_production_20261129": {
+      "report": "docs/pm04/qa18/S4_C2_ANDROID_PRODUCTION_20261129.md",
+      "evidence": "docs/testing/evidence/pm04-s4c2-production-20261129/RESULT.json",
+      "backend_vue_baseline": "b1ed014c7bfb6c68668ea320cbb7b190cab9e8f9",
+      "app_candidate": "ea67a373ec36720d6a5059e2d74c65d8f8f91b75",
+      "native_scope_closed": [
+        "E2E-02",
+        "E2E-04",
+        "E2E-05"
+      ],
+      "audition_fulfilled_settlement_waiting": "2026-11-30T17:54:24.186+08:00",
+      "total_native_routes_executed": 5,
+      "total_native_routes_closed": 4,
+      "environment_stopped": true,
+      "next_batch_started": false,
+      "formal_acceptance_signed": false
+    },
+    "s4_c1_native_stock_20261129": {
+      "report": "docs/pm04/qa18/S4_C1_ANDROID_STOCK_20261129.md",
+      "evidence": "docs/testing/evidence/pm04-s4c1-stock-20261129/RESULT.json",
+      "baseline": "b1ed014c7bfb6c68668ea320cbb7b190cab9e8f9",
+      "app_candidate": "b92af8f68c398c87f92ab74733a4e6125e2f1145",
+      "scope_status": "PASS_SCOPE",
+      "same_stock_order": "3a728d27-4821-4b4f-807f-d43f23fce27f",
+      "environment_stopped": true,
+      "next_batch_started": false,
+      "formal_acceptance_signed": false
+    },
+    "s4_b_native_smoke_20261128": {
+      "report": "docs/pm04/qa18/S4_B_ANDROID_WEB_SMOKE_20261128.md",
+      "evidence": "docs/testing/evidence/pm04-s4b-native-smoke-20261128/RESULT.json",
+      "candidate": "b1ed014c7bfb6c68668ea320cbb7b190cab9e8f9",
+      "scope_status": "PASS_SCOPE",
+      "apk_sha256": "8e502f9dfd7fe263e9d590345ef29b68cf209f939d0acf6cfddb11d38ee01766",
+      "same_feedback_id": "ddb0ace2-db6c-4091-8534-75130e341ccc",
+      "machine_environment_stopped": true,
+      "s4_c_started": false,
+      "formal_acceptance_signed": false
+    },
+    "s4_a_closeout_20261128": {
+      "report": "docs/pm04/qa18/S4_A_FINAL_MACHINE_REPORT_20261128.md",
+      "requirements": "docs/pm04/qa18/S4_A_FINAL_MACHINE_COVERAGE_20261128.csv",
+      "group_and_route_results": "docs/testing/evidence/pm04-g1-s4a-closeout-20261128/GROUP_AND_ROUTE_RESULTS.json",
+      "exact_candidate": "b1ed014c7bfb6c68668ea320cbb7b190cab9e8f9",
+      "ci_receipt": "docs/testing/evidence/pm04-g1-s4a-closeout-20261128/CI_RESULTS.json",
+      "ci_status": "SUCCESS",
+      "active_minutes_ceiling": 150,
+      "group_scope_counts": {
+        "PASS_SCOPE": 18
+      },
+      "route_counts": {
+        "PASS": 11,
+        "PARTIAL": 1
+      },
+      "coverage": {
+        "sufficient_machine": 108,
+        "machine_pending": 0,
+        "external_or_manual_pending": 42,
+        "delivery_pending_authorization": 1
+      },
+      "machine_complete": true,
+      "formal_acceptance_signed": false,
+      "s4_b_authorized": false
+    },
+    "s4_a_remaining_20261128": {
+      "report": "docs/pm04/qa18/S4_A_REMAINING_MACHINE_20261128.md",
+      "requirements": "docs/pm04/qa18/S4_A_REMAINING_REQUIREMENT_COVERAGE_20261128.csv",
+      "group_and_route_results": "docs/testing/evidence/pm04-g1-s4a-remaining-20261128/GROUP_AND_ROUTE_RESULTS.json",
+      "candidate": "330c739c99a3efc7e18b089e685d67a7cdb86ded",
+      "ci_receipt": "docs/testing/evidence/pm04-g1-s4a-remaining-20261128/CI_RESULTS.json",
+      "ci_status": "SUCCESS",
+      "active_minutes_ceiling": 150,
+      "confirmed_product_fixes": 3,
+      "group_scope_counts": {
+        "PASS_SCOPE": 16,
+        "PARTIAL": 2
+      },
+      "route_counts": {
+        "PASS": 11,
+        "PARTIAL": 1
+      },
+      "coverage": {
+        "sufficient_machine": 98,
+        "machine_verified_external_pending": 34,
+        "machine_pending_only": 10,
+        "machine_and_external_pending": 2,
+        "original_external_only": 6,
+        "deferred_delivery_authorization": 1
+      },
+      "machine_complete": false,
+      "s4_b_authorized": false
+    },
+    "s4_a_delta_20261128": {
+      "report": "docs/pm04/qa18/S4_A_MACHINE_DELTA_20261128.md",
+      "requirements": "docs/pm04/qa18/S4_A_REQUIREMENT_COVERAGE_20261128.csv",
+      "group_and_route_results": "docs/testing/evidence/pm04-g1-s4a-delta-20261128/GROUP_AND_ROUTE_RESULTS.json",
+      "baseline_product": "053168fb6e06b80680101702a733357309368809",
+      "previous_exact_green_ci": "4291f1a5d22f0ef9cd75d358f9226c4269b198bf",
+      "current_vue": "d3598ea5f693e98a6db5c57460174599d39d2fcb",
+      "confirmed_product_fixes": 3,
+      "active_minutes_ceiling": 150,
+      "group_scope_counts": {
+        "PASS_SCOPE": 15,
+        "PARTIAL": 3
+      },
+      "route_counts": {
+        "PASS": 11,
+        "PARTIAL": 1
+      },
+      "coverage": {
+        "sufficient_machine": 88,
+        "machine_verified_external_pending": 25,
+        "machine_pending_only": 20,
+        "machine_and_external_pending": 11,
+        "original_external_only": 6,
+        "deferred_delivery_authorization": 1
+      },
+      "trial_original_settlement": "636868d6-802e-4944-a0ca-f781b06d492c",
+      "machine_complete": false,
+      "s4_b_authorized": false,
+      "new_candidate_remote_ci_run": false
+    },
+    "s4_a2_20261127": {
+      "report": "docs/pm04/qa18/S4_A2_FINAL_REGRESSION_20261127.md",
+      "group_and_route_results": "docs/testing/evidence/pm04-g1-s4a2-20261127/GROUP_AND_ROUTE_RESULTS.json",
+      "product": "053168fb6e06b80680101702a733357309368809",
+      "local_checked_out": "e887301530c24f9751e074cd297535c3aac7cdb9",
+      "ci_checked_out": "4291f1a5d22f0ef9cd75d358f9226c4269b198bf",
+      "local_machine_checks_pass": true,
+      "exact_corrected_ci_pass": true,
+      "build_artifact_smoke": "PASS",
+      "G18_reuse": "PASS",
+      "S4_B_gate": "CONDITIONAL_READY",
+      "new_product_defects_confirmed": 0,
+      "formal_acceptance_promoted": false,
+      "group_scope_counts": {
+        "PARTIAL": 6,
+        "PASS_SCOPE": 12
+      },
+      "route_counts": {
+        "PASS": 10,
+        "WAITING_CONDITION": 1,
+        "PARTIAL": 1
+      },
+      "next_phase_requires_authorization": true
+    },
+    "s4_a_20261127": {
+      "plan": "docs/pm04/qa18/S4_A_EXECUTION_20261127.md",
+      "s3_evidence_commit": "048e1c53b5a824ec4c5239db66fa1432fb1b5e79",
+      "candidate": "053168fb6e06b80680101702a733357309368809",
+      "trial_order": "1ca81699-247e-446a-883a-0bb54441f8b9",
+      "trial_natural_maturity": "2026-11-28T10:57:32.167+08:00",
+      "trial_time_gate_scope": "ORIGINAL_SETTLEMENT_ONLY",
+      "A1_active_minutes_cap": 95,
+      "A2_active_minutes_cap": 150,
+      "A2_additional_ci_observation_minutes_cap": 30,
+      "A2": "PENDING_MACHINE_READINESS",
+      "independent_evidence": "docs/testing/evidence/pm04-g1-s4a1-20261127/MANIFEST.json",
+      "G18_independent_rehearsal": "PASS",
+      "trial_synthetic_boundary": "PASS",
+      "trial_original_settlement": "WAITING_CONDITION",
+      "new_product_defects_confirmed": 0
+    },
+    "s3_c_tail_20261127": {
+      "report": "docs/pm04/qa18/S3_C_MACHINE_TAIL_20261127.md",
+      "coverage": "docs/pm04/qa18/S3_C_REQUIREMENT_COVERAGE_20261127.csv",
+      "candidate": "053168fb6e06b80680101702a733357309368809",
+      "criteria_classification": {
+        "same_version_sufficient": 61,
+        "partial": 84,
+        "not_run": 0,
+        "human_or_external": 6
+      },
+      "criteria_rows_updated": 40,
+      "scope": [
+        "G01-G06 and ACC-DEL-28.02",
+        "G14-G16 and existing minor protections",
+        "G17 trial and privacy"
+      ],
+      "cumulative_pass": 10,
+      "E2E-03": "WAITING_CONDITION",
+      "E2E-11": "PARTIAL",
+      "S4_admission": "NOT_READY",
+      "new_product_defects_confirmed": 0,
+      "isolated_service": "STOPPED",
+      "formal_acceptance_promoted": false,
+      "scope_expansion_requires_user_confirmation": true
+    },
+    "s3_c_20261127": {
+      "report": "docs/pm04/qa18/S3_C_REQUIREMENT_CLOSEOUT_20261127.md",
+      "coverage": "docs/pm04/qa18/S3_C_REQUIREMENT_COVERAGE_20261127.csv",
+      "candidate": "053168fb6e06b80680101702a733357309368809",
+      "criteria_classification": {
+        "same_version_sufficient": 60,
+        "partial": 84,
+        "not_run": 1,
+        "human_or_external": 6
+      },
+      "G09_frozen_infringement_scope": "PASS",
+      "minor_policy_boundary_checks": 9,
+      "cumulative_pass": 10,
+      "new_product_defects_confirmed": 0,
+      "isolated_service": "STOPPED",
+      "formal_acceptance_promoted": false,
+      "scope_expansion_requires_user_confirmation": true
+    },
+    "s3_b_20261127": {
+      "report": "docs/pm04/qa18/S3_B_INDEPENDENT_FUNCTION_RESULTS_20261127.md",
+      "candidate": "053168fb6e06b80680101702a733357309368809",
+      "scope_pass": [
+        "G07",
+        "G08",
+        "G10",
+        "G11",
+        "G12",
+        "G13"
+      ],
+      "scope_partial": [
+        "G09"
+      ],
+      "cumulative_pass": 10,
+      "new_product_defects_confirmed": 0,
+      "isolated_service": "STOPPED",
+      "formal_acceptance_promoted": false,
+      "scope_expansion_requires_user_confirmation": true
+    },
+    "s3_a_20261127": {
+      "report": "docs/pm04/qa18/S3_A_SECURITY_RESULTS_20261127.md",
+      "candidate": "053168fb6e06b80680101702a733357309368809",
+      "scope_result": "WITHDRAWAL_PASS_AND_TARGETED_SAME_SOURCE_REUSE",
+      "cumulative_pass": 10,
+      "s1_tail_status": {
+        "E2E-03": "WAITING_CONDITION",
+        "E2E-11": "PARTIAL_WITHDRAWAL_PASS"
+      },
+      "new_product_defects_confirmed": 0,
+      "isolated_service": "STOPPED",
+      "formal_acceptance_promoted": false,
+      "scope_expansion_requires_user_confirmation": true
+    },
+    "s2_20261127": {
+      "report": "docs/pm04/qa18/S2_ROUTE_RESULTS_20261127.md",
+      "candidate": "053168fb6e06b80680101702a733357309368809",
+      "pass": [
+        "E2E-05",
+        "E2E-07",
+        "E2E-08",
+        "E2E-09",
+        "E2E-10"
+      ],
+      "cumulative_pass": 10,
+      "s1_tail_status": {
+        "E2E-03": "WAITING_CONDITION",
+        "E2E-11": "PARTIAL"
+      },
+      "formal_acceptance_promoted": false,
+      "scope_expansion_requires_user_confirmation": true
+    },
+    "s1_a_closeout_20261127": {
+      "report": "docs/pm04/qa18/S1_A_CLOSEOUT_20261127.md",
+      "candidate": "053168fb6e06b80680101702a733357309368809",
+      "batch_pass": [
+        "E2E-04"
+      ],
+      "batch_partial": [
+        "E2E-03",
+        "E2E-11"
+      ],
+      "settlement_earliest": "2026-11-28T10:57:32.167+08:00",
+      "cumulative_pass": 5,
+      "cumulative_partial": 2,
+      "stage_passed": false,
+      "scope_expansion_requires_user_confirmation": true
+    },
+    "s1_core_routes_20261127": {
+      "report": "docs/pm04/qa18/S1_CORE_ROUTE_RESULTS_20261127.md",
+      "candidate": "053168fb6e06b80680101702a733357309368809",
+      "pass": [
+        "E2E-01",
+        "E2E-02",
+        "E2E-06",
+        "E2E-12"
+      ],
+      "partial": [
+        "E2E-04",
+        "E2E-11"
+      ],
+      "blocked": [
+        "E2E-03"
+      ],
+      "stage_passed": false,
+      "scope_expansion_requires_user_confirmation": true
+    },
     "backend_source": "9df45f62b7430f8bcf68131ccf6fba25ec0e7188",
-    "frontend_source": "182b1929588edb95c7045c7434c033b5e954a3d8",
-    "report": "docs/pm04/qa18/ROUND_47_PURCHASE_RECOMMENDATIONS.md",
+    "frontend_source": "c4f12488486eb95cd19068bb84103ad46c00297f",
+    "report": "docs/pm04/qa18/CURRENT_QUALITY_BASELINE_20261127.md",
     "frontend_handoff": "docs/pm04/qa18/FRONTEND_HANDOFF.md",
     "registry_tool": "INSTALLED_SELFTEST_AND_REAL_CHECK_PASS",
     "frontend_receipt_confirmed": false,
@@ -271,203 +722,61 @@
       "complete_routes": 0
     },
     "continuous_goal": {
-      "status": "ACTIVE",
+      "status": "CLEARED_BY_USER",
       "frontend_backend_direct_repairs": true,
       "basis": "User explicit instruction 2026-11-25",
-      "report": "docs/pm04/qa18/ROUND_47_PURCHASE_RECOMMENDATIONS.md",
-      "latest_tested_source": "59fe8d92018f50cc5bfdf72e460123f89c90fe02",
+      "report": "docs/pm04/qa18/T1_PROGRESS_20261126.md",
+      "latest_tested_source": "dac064f4a4a7942f059266b20fc128a2544da228",
       "final_full_regression_complete": false,
-      "app_full_source": "182b1929588edb95c7045c7434c033b5e954a3d8",
+      "app_full_source": "533c77c3088d409690ef2147baa14d8a123b2a54",
       "frontend_received": "2eeaeee16ad55d7894a159535707ceeb6438c095",
-      "latest_run": "pm04-g1-purchase-recommendations-20261126-47",
+      "latest_run": "pm04-g1-t1-member-boundaries-20261126",
       "app_full_result": {
-        "passed": 1259,
+        "passed": 1263,
         "failed": 0,
         "skipped": 1
       },
       "same_stock_order": "d3c6439d-1427-4fda-bc81-d69099becee8",
-      "next": "Original definite G05/G06/G09-15 scenarios; tested G07/08 enter final exact-version18/12 preparation; G2/package/native/manual and actual maintainer review",
+      "next": "完成一次固定候选质量基线并停止，不自动填槽或新建环境。",
       "backend_runtime_source": "9df45f62b7430f8bcf68131ccf6fba25ec0e7188",
       "api_version": "0.31.81-rc.1",
-      "full_app_result_is_previous_source": false,
+      "full_app_result_is_previous_source": true,
       "frontend_receipt": "docs/testing/evidence/pm04-g1-authorization-20261125-04/FRONTEND_RECEIPT.json",
       "qa_merge": "3b5600221f163295d51179e4806e851769270d4e",
       "registry_new_run": "pm04-g1-20261126-g18-local-reg18",
-      "latest_driver_source": "59fe8d92018f50cc5bfdf72e460123f89c90fe02",
+      "latest_driver_source": "52c8d813f1be7d352e8889fc9f5aa47a49e285c1",
       "latest_chain_result": {
-        "stage": "T1_G07_CURRENT_PURCHASE_RECOMMENDATION_CONTINUATION",
-        "goal": "ACTIVE",
-        "product_trees_unchanged_from": "938902958b2f729371b5fa73af9e1383eb76c876",
-        "tree_checks": {
-          "backend": true,
-          "app": true,
-          "vue": true,
-          "contracts": true
-        },
+        "new_business_execution": true,
+        "source": "52c8d813f1be7d352e8889fc9f5aa47a49e285c1",
+        "product_app": "dac064f4a4a7942f059266b20fc128a2544da228",
         "backend": "9df45f62b7430f8bcf68131ccf6fba25ec0e7188",
-        "app_vue_product": "c4f12488486eb95cd19068bb84103ad46c00297f",
-        "app_full_source": "533c77c3088d409690ef2147baa14d8a123b2a54",
-        "app_prior_complete": {
-          "pass": 1263,
-          "fail": 0,
-          "skip": 1
-        },
-        "app_frozen_inputs": 675,
-        "build_checks": {
-          "VUE_BUILD_MANIFEST": {
-            "verified_files": 93,
-            "source": "533c77c3088d409690ef2147baa14d8a123b2a54",
-            "unchanged": true
-          },
-          "APP_BROWSER_BUILD_MANIFEST": {
-            "verified_files": 74,
-            "source": "533c77c3088d409690ef2147baa14d8a123b2a54",
-            "unchanged": true
-          },
-          "APP_MAIN_BUILD_MANIFEST": {
-            "verified_files": 74,
-            "source": "533c77c3088d409690ef2147baa14d8a123b2a54",
-            "unchanged": true
-          }
-        },
         "api": "0.31.81-rc.1",
-        "migrations": 225,
-        "last_migration": "0225",
-        "browsers": [
-          {
-            "directory": "browser01",
-            "source": "034402580ee488a06621623bba8a8862d8e91870",
-            "exit": "1",
-            "checks": 1,
-            "results": [
-              {
-                "name": "actual-purchase-and-refund-ranking",
-                "status": "FAIL",
-                "error": "AssertionError [ERR_ASSERTION]: /stock/checkout: 409 MARKETPLACE_CONTRACT_RULE_REQUIRED\n    at api (file:///D:/ccc/%E5%8D%9A%E5%A3%AB%E8%B5%84%E6%96%99/7.%E9%A1%B9%E7%9B%AE/2026-%E6%99%B6%E6%99%B6%E6%97%A5%E4%B8%8A/worktrees/pm04-qa18/scripts/qa18-purchase-recommendations-browser.mjs:15:842)\n    at async run (file:///D:/ccc/%E5%8D%9A%E5%A3%AB%E8%B5%84%E6%96%99/7.%E9%A1%B9%E7%9B%AE/2026-%E6%99%B6%E6%99%B6%E6%97%A5%E4%B8%8A/worktrees/pm04-qa18/scripts/qa18-purchase-recommendations-browser.mjs:46:14)\n    at async scenario (file:///D:/ccc/%E5%8D%9A%E5%A3%AB%E8%B5%84%E6%96%99/7.%E9%A1%B9%E7%9B%AE/2026-%E6%99%B6%E6%99%B6%E6%97%A5%E4%B8%8A/worktrees/pm04-qa18/scripts/qa18-purchase-recommendations-browser.mjs:29:38)\n    at async file:///D:/ccc/%E5%8D%9A%E5%A3%AB%E8%B5%84%E6%96%99/7.%E9%A1%B9%E7%9B%AE/2026-%E6%99%B6%E6%99%B6%E6%97%A5%E4%B8%8A/worktrees/pm04-qa18/scripts/qa18-purchase-recommendations-browser.mjs:67:5"
-              }
-            ],
-            "order_id": null,
-            "continuation_only": false
-          },
-          {
-            "directory": "browser02",
-            "source": "bd02704b9be2eaf41f30abf40eb91edf66913f54",
-            "exit": "1",
-            "checks": 2,
-            "results": [
-              {
-                "name": "actual-purchase-and-refund-ranking",
-                "status": "FAIL",
-                "error": "AssertionError [ERR_ASSERTION]: /testing/payments/outcome: 400 INVALID_ID\n    at api (file:///D:/ccc/%E5%8D%9A%E5%A3%AB%E8%B5%84%E6%96%99/7.%E9%A1%B9%E7%9B%AE/2026-%E6%99%B6%E6%99%B6%E6%97%A5%E4%B8%8A/worktrees/pm04-qa18/scripts/qa18-purchase-recommendations-browser.mjs:15:842)\n    at async run (file:///D:/ccc/%E5%8D%9A%E5%A3%AB%E8%B5%84%E6%96%99/7.%E9%A1%B9%E7%9B%AE/2026-%E6%99%B6%E6%99%B6%E6%97%A5%E4%B8%8A/worktrees/pm04-qa18/scripts/qa18-purchase-recommendations-browser.mjs:49:2)\n    at async scenario (file:///D:/ccc/%E5%8D%9A%E5%A3%AB%E8%B5%84%E6%96%99/7.%E9%A1%B9%E7%9B%AE/2026-%E6%99%B6%E6%99%B6%E6%97%A5%E4%B8%8A/worktrees/pm04-qa18/scripts/qa18-purchase-recommendations-browser.mjs:29:38)\n    at async file:///D:/ccc/%E5%8D%9A%E5%A3%AB%E8%B5%84%E6%96%99/7.%E9%A1%B9%E7%9B%AE/2026-%E6%99%B6%E6%99%B6%E6%97%A5%E4%B8%8A/worktrees/pm04-qa18/scripts/qa18-purchase-recommendations-browser.mjs:68:5"
-              }
-            ],
-            "order_id": "16ee8bb6-0d91-468f-bfec-27a6a23ddde0",
-            "continuation_only": false
-          },
-          {
-            "directory": "browser03",
-            "source": "702cd8075653ef52aad68d90e6e28a4ded3be39b",
-            "exit": "1",
-            "checks": 2,
-            "results": [
-              {
-                "name": "actual-purchase-and-refund-ranking",
-                "status": "FAIL",
-                "error": "AssertionError [ERR_ASSERTION]: actual-payment-city-outranks-browsing actual reason visible\n    at both (file:///D:/ccc/%E5%8D%9A%E5%A3%AB%E8%B5%84%E6%96%99/7.%E9%A1%B9%E7%9B%AE/2026-%E6%99%B6%E6%99%B6%E6%97%A5%E4%B8%8A/worktrees/pm04-qa18/scripts/qa18-purchase-recommendations-browser.mjs:44:581)\n    at async run (file:///D:/ccc/%E5%8D%9A%E5%A3%AB%E8%B5%84%E6%96%99/7.%E9%A1%B9%E7%9B%AE/2026-%E6%99%B6%E6%99%B6%E6%97%A5%E4%B8%8A/worktrees/pm04-qa18/scripts/qa18-purchase-recommendations-browser.mjs:50:197)\n    at async scenario (file:///D:/ccc/%E5%8D%9A%E5%A3%AB%E8%B5%84%E6%96%99/7.%E9%A1%B9%E7%9B%AE/2026-%E6%99%B6%E6%99%B6%E6%97%A5%E4%B8%8A/worktrees/pm04-qa18/scripts/qa18-purchase-recommendations-browser.mjs:29:38)\n    at async file:///D:/ccc/%E5%8D%9A%E5%A3%AB%E8%B5%84%E6%96%99/7.%E9%A1%B9%E7%9B%AE/2026-%E6%99%B6%E6%99%B6%E6%97%A5%E4%B8%8A/worktrees/pm04-qa18/scripts/qa18-purchase-recommendations-browser.mjs:68:5"
-              }
-            ],
-            "order_id": "16ee8bb6-0d91-468f-bfec-27a6a23ddde0",
-            "continuation_only": false
-          },
-          {
-            "directory": "browser04",
-            "source": "752951d7566a614295b5b2e9cd049982775a1822",
-            "exit": "1",
-            "checks": 5,
-            "results": [
-              {
-                "name": "actual-purchase-and-refund-ranking",
-                "status": "FAIL",
-                "error": "AssertionError [ERR_ASSERTION]: /trade/records?limit=100: 400 INVALID_LIST\n    at api (file:///D:/ccc/%E5%8D%9A%E5%A3%AB%E8%B5%84%E6%96%99/7.%E9%A1%B9%E7%9B%AE/2026-%E6%99%B6%E6%99%B6%E6%97%A5%E4%B8%8A/worktrees/pm04-qa18/scripts/qa18-purchase-recommendations-browser.mjs:15:842)\n    at async run (file:///D:/ccc/%E5%8D%9A%E5%A3%AB%E8%B5%84%E6%96%99/7.%E9%A1%B9%E7%9B%AE/2026-%E6%99%B6%E6%99%B6%E6%97%A5%E4%B8%8A/worktrees/pm04-qa18/scripts/qa18-purchase-recommendations-browser.mjs:65:329)\n    at async scenario (file:///D:/ccc/%E5%8D%9A%E5%A3%AB%E8%B5%84%E6%96%99/7.%E9%A1%B9%E7%9B%AE/2026-%E6%99%B6%E6%99%B6%E6%97%A5%E4%B8%8A/worktrees/pm04-qa18/scripts/qa18-purchase-recommendations-browser.mjs:29:38)\n    at async file:///D:/ccc/%E5%8D%9A%E5%A3%AB%E8%B5%84%E6%96%99/7.%E9%A1%B9%E7%9B%AE/2026-%E6%99%B6%E6%99%B6%E6%97%A5%E4%B8%8A/worktrees/pm04-qa18/scripts/qa18-purchase-recommendations-browser.mjs:68:5"
-              }
-            ],
-            "order_id": "16ee8bb6-0d91-468f-bfec-27a6a23ddde0",
-            "continuation_only": false
-          },
-          {
-            "directory": "browser05",
-            "source": "a7fca4628cf6c884cca71a399f49e4e24d8f5a5d",
-            "exit": "1",
-            "checks": 1,
-            "results": [
-              {
-                "name": "actual-purchase-and-refund-ranking",
-                "status": "FAIL",
-                "error": "locator.click: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: '个人非商业', exact: true })\u001b[22m\n\n    at finishOriginal (D:\\ccc\\博士资料\\7.项目\\2026-晶晶日上\\worktrees\\pm04-qa18\\scripts\\qa18-purchase-recommendations-browser.mjs:41:263)\n    at async scenario (D:\\ccc\\博士资料\\7.项目\\2026-晶晶日上\\worktrees\\pm04-qa18\\scripts\\qa18-purchase-recommendations-browser.mjs:29:38)\n    at async file:///D:/ccc/%E5%8D%9A%E5%A3%AB%E8%B5%84%E6%96%99/7.%E9%A1%B9%E7%9B%AE/2026-%E6%99%B6%E6%99%B6%E6%97%A5%E4%B8%8A/worktrees/pm04-qa18/scripts/qa18-purchase-recommendations-browser.mjs:78:5"
-              }
-            ],
-            "order_id": "16ee8bb6-0d91-468f-bfec-27a6a23ddde0",
-            "continuation_only": true
-          },
-          {
-            "directory": "browser06",
-            "source": "59fe8d92018f50cc5bfdf72e460123f89c90fe02",
-            "exit": "0",
-            "checks": 3,
-            "results": [
-              {
-                "name": "actual-purchase-and-refund-ranking",
-                "status": "PASS"
-              }
-            ],
-            "order_id": "16ee8bb6-0d91-468f-bfec-27a6a23ddde0",
-            "continuation_only": true
-          }
-        ],
-        "unique_observations": 10,
-        "completed_segments": {
-          "browser03_before_payment": 2,
-          "browser04_paid_through_refund": 5,
-          "browser06_original_refunded_tail": 3
+        "migrations": "225/0225",
+        "environment": "jx_test_stock_pm03_44b3c25a57e75c8701792dc1",
+        "business_ids": {
+          "actor": "7036ea36-3771-4e30-9b59-2b14b1329f25",
+          "listing": "c5b9a78c-149a-4b1c-8513-ce92a08adbba"
         },
-        "single_complete_run": false,
-        "environment": "jx_test_stock_pm03_ac0b3d099e0ef469d9af56fc",
-        "expires_at": "2026-11-26T05:45:49.316Z",
-        "record": {
-          "order_id": "16ee8bb6-0d91-468f-bfec-27a6a23ddde0",
-          "payment_id": "9a0bdf51-7ca3-4553-9c2e-055356efaa38",
-          "refund_id": "be54d32c-427b-4169-8045-182fec354bfd",
-          "case_id": "893dace3-1dce-4012-b579-45075f55507a",
-          "listing_id": "628c9e6c-435a-466c-8b52-b91cd2304f9b"
+        "command": "QA18_OUTPUT_DIR=<fresh output> V5_ACCESS_FILE=<44b3 private UI file> CHROME_PATH=<Edge> node scripts/qa18-t1-collections-browser.mjs",
+        "exit_code": 0,
+        "checks": 5,
+        "app_frozen_inputs": 676,
+        "compiled_files_verified": 74,
+        "previous_build_manifest": {
+          "path": "docs/testing/evidence/pm04-g1-t1-personal-ui-20261126/APP_BROWSER_BUILD_MANIFEST.json",
+          "sha256": "cb744cabfa3cd90b13563ffa5051023bdca27357f0b18c408445d644663615ab"
         },
-        "final_financial": {
-          "net_minor": 0,
-          "received_minor": 100,
-          "refunded_minor": 100
-        },
-        "new_confirmed_product_defects": 0,
-        "fixture_problem": "Old stock rule has no current-contract marketplace finance; normal refusal. New separate rule/spec/publication/listing reviewed through repositories; original unchanged.",
-        "test_problems": [
-          "Simulator missing acting party; explicit transaction_id null contract",
-          "Expected reason omitted actual word",
-          "Money listing omitted required kind",
-          "Flutter menuitem incorrectly targeted as button"
-        ],
-        "source_only_no_build_rerun": true,
-        "prior_ci": {
-          "id": 45751670895,
-          "sha": "938902958b2f729371b5fa73af9e1383eb76c876",
-          "conclusion": "success"
-        },
-        "formal151_unchanged": true,
-        "groups_closed": 0,
-        "final18_12_complete": false,
-        "native_tested": false,
-        "maintainer_signed": false
+        "new_product_changes": false,
+        "no_payment_or_order_created": true,
+        "limits": [
+          "Existing public synthetic listing; all private collection writes are actual App controls with real API. No order/payment/refund or global preference changes.",
+          "Small-scope supplement to missing original App opt-in, single delete, cancel favorite and disable assertions; not native-device or whole G08 regression.",
+          "Final own history disabled and empty, favorites empty; source listing untouched."
+        ]
       },
       "environment_scenario_note": "QA43 same expiry;original21 and46notice states unchanged;one new reviewed stock,two notices;single order/payment/refund100/100,licenceREVOKED;buyer22favorites5history,personalizationfalse. Product/builds unchanged; CI938 terminalSUCCESS;continuation2+5+3 not one regression.",
-      "vue_product_source": "9df45f62b7430f8bcf68131ccf6fba25ec0e7188",
-      "app_product_source": "182b1929588edb95c7045c7434c033b5e954a3d8",
+      "vue_product_source": "c4f12488486eb95cd19068bb84103ad46c00297f",
+      "app_product_source": "c4f12488486eb95cd19068bb84103ad46c00297f",
       "registry_counts": {
         "total": 578,
         "passed": 4,
@@ -484,9 +793,9 @@
       },
       "previous_vue_full_scripts_passed": 33,
       "vue_full_is_previous_source": false,
-      "app_runtime_source": "182b1929588edb95c7045c7434c033b5e954a3d8",
+      "app_runtime_source": "c4f12488486eb95cd19068bb84103ad46c00297f",
       "previous_app_product_source": "2200874d826236108daa24618d3ff1ab542eed16",
-      "web_runtime_source": "9df45f62b7430f8bcf68131ccf6fba25ec0e7188",
+      "web_runtime_source": "c4f12488486eb95cd19068bb84103ad46c00297f",
       "product_sources_at_round22": {
         "app": "ebe117645a87c801d310bd4fe5a5fe0bb6df8d78",
         "vue": "be52ac1e7716cf66ff207282224ca586ed1b244e"
@@ -518,7 +827,111 @@
         "installed": false,
         "artifact": "docs/testing/evidence/pm04-g1-current-media-20261126-42/LOCAL_RELEASE_APK.json"
       },
-      "vue_source": "c4f12488486eb95cd19068bb84103ad46c00297f"
+      "vue_source": "c4f12488486eb95cd19068bb84103ad46c00297f",
+      "status_reason": "用户暂停并清除旧持续目标；2026-11-27仅授权一次当前产品质量基线，交付后等待下一阶段投入确认。",
+      "latest_environment_fix": "01661461e9508c4d45c576fed8a9cdd0fd46e6fb",
+      "current_focus": "T1_CLOSEOUT",
+      "repository_objective": "持续值守推进并完成晶晶日上 PM04 G1 的 T1 首轮机测收口，交付真实可追溯的 T1 退出报告及 T3 冻结准备清单。沿用现有 QA 分支/PR44、已完成修复和原始失败，严格保留原151条、60REQ、23规则、18组、12条E2E及唯一578槽位，不重新规划、不扩展需求。先逐槽核定既有有效证据及准确产品源码/环境/业务ID/命令/原日志/摘要，不无理由重跑；仅补尚未证实的原场景、真实失败和确证缺陷复测，不以增加轮次或通过事件数为目标。对已复现、符合原需求且设计合理的前后端、测试及环境问题直接修复并专项复测；严重业务、权限、资金问题立即处理，普通失败不阻断独立工作。T1完成条件：全部原可机测场景已有完整执行证据或明确客观阻断及责任条件，严重确证缺陷修复复测，普通缺陷已归因且无未处理机器失败，原18组/12链/578槽位/缺陷/CI统一进度及证据归档完整。真机、真实供应商、人工材料与维护者签收单列非PASS，不据此外部条件无限延长T1；内部待核和脚本未到业务步骤不可伪装外部阻断。历史不同版本/环境不得拼为最终版本PASS，不删正常、失败、越权、重复、状态变化和恢复断言。T3最终同版18组/12链全量回归、合法隔离API独立安装包与获授权人工体验、151正式审阅保留为后续阶段，不作为本目标完成前置，不代维护者签收。每轮报告阶段、实际完成、18组/12链/578槽变化、修复与版本、缺陷与CI、阻断、下一步及用户条件，问题及时反馈；持续完成独立可推进事项，不逐组等待确认。只同步原QA草稿PR44，保护PR41/EXPERIENCE_CURRENT，不新增MCN带艺人入驻，不合并正式分支、不部署生产/公网、不启用真实收费，不动3490、旧离线APK、项目总览或自动监测。",
+      "client_status_evidence": "docs/testing/evidence/pm04-g1-t1-evidence-review-20261126/STATUS_ALIGNMENT.json",
+      "created_at": 1795672194,
+      "latest_archive_test_source": "edd178f094b8ba412e6886991d14b2dc60008c1f",
+      "latest_archive_result": {
+        "phase": "T1_CLOSEOUT",
+        "goal": "ACTIVE",
+        "t1_exit": "NOT_READY",
+        "new_business_execution": true,
+        "product_changed": true,
+        "versions": {
+          "backend": "ac24b00b4bef36bac86eb6677aaa1fd4732689a9",
+          "app": "dac064f4a4a7942f059266b20fc128a2544da228",
+          "vue_before": "c4f12488486eb95cd19068bb84103ad46c00297f",
+          "vue_fixed": "bd36ef95556962a1def6e082278da76243b609a2",
+          "component_test_before": "2df56a8cbd5f70253f392f8546ba5449a7e379c5",
+          "browser_initial": "13db94db3e188bb3ca6faf07276318b19aa6817a",
+          "browser_input_fix": "6c0064d1268630cda5de810ba74c40e771622d5b",
+          "browser_utf8_fix": "bfcf688ba9e45993a84a4d2c83299c130d99bb41",
+          "browser_retest": "d8e35d680b749146ee35bc426f34f19f066a11b0",
+          "census": "6f3dd7761b41376d7e869274db0b1736bbe89d20",
+          "environment": "3f2886a7c41c5e49fbdb198fa8e602240590674e"
+        },
+        "api": "0.31.82-rc.1",
+        "migrations": 225,
+        "last_migration": "0225",
+        "environment": "jx_test_qa18_member_970322be364b775b8403",
+        "original_environment": "jx_test_qa18_membership_f17d6da8ba2e69fd6c86",
+        "wallet_id": "0712db88-54c2-4a38-b933-ff3573877aac",
+        "original_refund_id": "09a8bddc-9442-4ad6-9c13-ab605dc7656b",
+        "new_refund_id": "6ce65914-4ee1-4f0e-8b9f-de70e9efb492",
+        "attempts": [
+          {
+            "result": "FAIL",
+            "checks": 7,
+            "requests": 29,
+            "source": "13db94db3e188bb3ca6faf07276318b19aa6817a"
+          },
+          {
+            "result": "FAIL",
+            "checks": 0,
+            "requests": 8,
+            "source": "6c0064d1268630cda5de810ba74c40e771622d5b"
+          },
+          {
+            "result": "FAIL",
+            "checks": 1,
+            "requests": 15,
+            "source": "bfcf688ba9e45993a84a4d2c83299c130d99bb41"
+          },
+          {
+            "result": "PASS_TARGETED",
+            "checks": 6,
+            "requests": 35,
+            "source": "d8e35d680b749146ee35bc426f34f19f066a11b0"
+          }
+        ],
+        "distinct_checks": 11,
+        "requests": 87,
+        "component_tests": {
+          "passed": 5,
+          "failed": 0
+        },
+        "vue_full_test_exit": 0,
+        "vue_build_exit": 0,
+        "census": {
+          "path": "docs/testing/evidence/pm04-g1-t1-member-boundaries-20261126/POST_BOUNDARIES_CENSUS.json",
+          "sha256": "a002fe1a016fdfbe9fd77f980e8d5c05594328405d6bcf8f04eb44bdf9f99617"
+        },
+        "no_real_channel_dispatch": true,
+        "new_defects": [
+          "QA18-TEST-179",
+          "QA18-TEST-180",
+          "QA18-FE-181",
+          "QA18-TEST-182"
+        ],
+        "new_complete_slots": 3,
+        "coverage": {
+          "HISTORICAL_COVERED": 308,
+          "PARTIAL": 190,
+          "NEEDS_EVIDENCE_REVIEW": 80
+        },
+        "unresolved_slots": 270,
+        "defects": {
+          "total": 182,
+          "RETARGET_PASS": 180,
+          "NOT_A_BUG": 2
+        },
+        "formal_updated": false,
+        "final_batch": null,
+        "expires_at": "2026-11-26T19:50:50.436Z",
+        "limitations": [
+          "Four attempts are an explicit continuation, not one clean run. Vue changed only after the real cold-reload failure; old observations remain at their old version.",
+          "The old approval was actually committed. Its unbound pre-fix pending context was not silently rebound by the product. The exact private old command was replayed through API, then a new scheduling action on the same case tested the fixed UI.",
+          "No channel worker ran. The cancelled refund has one PENDING task with0attempts; do not describe the task as cancelled or funds as returned.",
+          "Three uploaded synthetic proof files remain, two from failed drivers unused. No original row was removed or rewritten.",
+          "Explicit clone-only sessions and two bounded operator fixtures do not prove production login or live staffing approval.",
+          "Flutter Web is App browser evidence, not Android-device evidence. T3 final same-version results remain NOT_RUN.",
+          "Original complete membership lifecycle stays in original22 with its original version, synthetic clock and separate environment. This review closes only the specific unauthorized/duplicate slots using the clone continuation and invariant checks; it does not rerun or splice the normal chain."
+        ]
+      }
     },
     "current_registry_run": "pm04-g1-20261126-g18-local-reg18",
     "initial_discovery_snapshot": {
@@ -544,6 +957,75 @@
       "not_run": 577,
       "do_not_aggregate_with_local": true
     },
-    "registry_unchanged_since_round41": true
+    "registry_unchanged_since_round41": true,
+    "coverage_ledger": "docs/pm04/qa18/COVERAGE_LEDGER.json",
+    "coverage_matrix": "docs/pm04/qa18/COVERAGE_MATRIX.json",
+    "coverage_summary": "docs/pm04/qa18/COVERAGE_SUMMARY.json",
+    "coverage_tool": "scripts/qa18_coverage.py",
+    "unified_coverage_snapshot": {
+      "slots": 578,
+      "historical_covered": 299,
+      "partial_reviewed": 180,
+      "evidence_review_pending": 99,
+      "candidate_links_not_pass": 575,
+      "final_not_run": 578,
+      "formal_status_unchanged": true,
+      "scope_expanded": false,
+      "review_slots_with_machine_subtasks": 4
+    },
+    "t1_goal": "持续值守推进并完成晶晶日上 PM04 G1 的 T1 首轮机测收口，交付真实可追溯的 T1 退出报告及 T3 冻结准备清单。沿用现有 QA 分支/PR44、已完成修复和原始失败，严格保留原151条、60REQ、23规则、18组、12条E2E及唯一578槽位，不重新规划、不扩展需求。先逐槽核定既有有效证据及准确产品源码/环境/业务ID/命令/原日志/摘要，不无理由重跑；仅补尚未证实的原场景、真实失败和确证缺陷复测，不以增加轮次或通过事件数为目标。对已复现、符合原需求且设计合理的前后端、测试及环境问题直接修复并专项复测；严重业务、权限、资金问题立即处理，普通失败不阻断独立工作。T1完成条件：全部原可机测场景已有完整执行证据或明确客观阻断及责任条件，严重确证缺陷修复复测，普通缺陷已归因且无未处理机器失败，原18组/12链/578槽位/缺陷/CI统一进度及证据归档完整。真机、真实供应商、人工材料与维护者签收单列非PASS，不据此外部条件无限延长T1；内部待核和脚本未到业务步骤不可伪装外部阻断。历史不同版本/环境不得拼为最终版本PASS，不删正常、失败、越权、重复、状态变化和恢复断言。T3最终同版18组/12链全量回归、合法隔离API独立安装包与获授权人工体验、151正式审阅保留为后续阶段，不作为本目标完成前置，不代维护者签收。每轮报告阶段、实际完成、18组/12链/578槽变化、修复与版本、缺陷与CI、阻断、下一步及用户条件，问题及时反馈；持续完成独立可推进事项，不逐组等待确认。只同步原QA草稿PR44，保护PR41/EXPERIENCE_CURRENT，不新增MCN带艺人入驻，不合并正式分支、不部署生产/公网、不启用真实收费，不动3490、旧离线APK、项目总览或自动监测。",
+    "t1_exit_report_pending": true,
+    "latest_t1_execution": "docs/testing/evidence/pm04-g1-t1-member-boundaries-20261126/EXECUTION_SUMMARY.json",
+    "quality_baseline_20261127": {
+      "candidate": "053168fb6e06b80680101702a733357309368809",
+      "bounded": true,
+      "new_continuous_goal": false,
+      "is_final_18_group_regression": false,
+      "status": "DELIVERED_WITH_ENVIRONMENT_BLOCKER",
+      "report": "docs/pm04/qa18/CURRENT_QUALITY_BASELINE_20261127.md",
+      "app_full": {
+        "pass": 1269,
+        "fail": 0,
+        "skip": 1
+      },
+      "vue_full_exit": 0,
+      "vue_build_exit": 0,
+      "next_phase_requires_user_confirmation": true,
+      "backend_counts": {
+        "PASS": 2429,
+        "FAIL": 0,
+        "SKIP": 1,
+        "TODO": 0
+      },
+      "app_static_retest_exit": 0,
+      "android_build": "BLOCKED_BUILD_BUDGET",
+      "new_apk": false,
+      "summary": "docs/testing/evidence/pm04-g1-quality-baseline-20261127/EXECUTION_SUMMARY.json",
+      "next": "STOP; user decides next investment"
+    }
+  },
+  "g2_first_batch": {
+    "start": "5b539a564cd52d0137f3882901925e7d728b5494",
+    "candidate": "b4bdc92e39259a47df84aa393a4f16911c23fd7e",
+    "report": "docs/pm04/qa18/G2_FIRST_BATCH_20261201.md",
+    "backend_matrix": "docs/reviews/pm04/MINOR_REQUIREMENT_BACKEND_MATRIX.md",
+    "frontend_handoff": "docs/reviews/pm04/G2_FRONTEND_HANDOFF_20261201.md",
+    "frontend_handoff_comment": "https://github.com/Bill-Billion/jingjing/pull/44#issuecomment-7303753195",
+    "usability": "docs/reviews/pm04/USABILITY_BACKLOG.md",
+    "remaining_obligations": "docs/pm04/qa18/POST_DEVICE_REMAINING_OBLIGATIONS_20261201.csv",
+    "execution_evidence": "docs/testing/evidence/pm04-g2-first-20261201/RESULT.json",
+    "targeted_backend_tests": {
+      "passed": 73,
+      "failed": 0,
+      "skipped": 0
+    },
+    "local_iso_only": true,
+    "ci_run_ids": [
+      46596363118,
+      46596363040
+    ],
+    "ci_result": "4_OF_4_PASSED",
+    "external_materials_confirmed": 0,
+    "formal_acceptance_changed": false
   }
 }

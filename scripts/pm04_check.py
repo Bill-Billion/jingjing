@@ -20,6 +20,7 @@ def serialized(value):
 
 def views(cycle):
     definitions = read(ORIGINAL / 'pm04/PM04_TASKS.json')
+    g2 = cycle.get('g2_first_batch')
     for task, live in zip(definitions['tasks'], cycle['tasks']):
         assert task['id'] == live['id'], 'PM04_TASK_ORDER_CHANGED'
         task['status'] = live['claim_status']
@@ -47,13 +48,23 @@ def views(cycle):
         lines.append('|{}|{}|{}|{}|{}|'.format(task['id'], task['phase'], task['owner_suggested'],
                      '、'.join(task.get('claimed_by', [])) or '待本人领取', task['execution_status']))
     lines += ['', '共同节奏：独立开发、集中交付，再固定双方版本整批联测，最后维护者实际审阅。', '',
-              'G0 尚未通过；G1 有局部历史证据；G2 原151条含后置未成年人专项必须全覆盖；G3 发布 NO-GO。', '',
+              ('G0 技术基线 CI 已通过，待正式审阅。G1 所列原生范围 17/18 组和 12/12 链，实体范围 6/8，G18 部分。G2 按原义务继续。G3 发布 NO-GO。'
+               if g2 else 'G0 尚未通过；G1 有局部历史证据；G2 原151条含后置未成年人专项必须全覆盖；G3 发布 NO-GO。'), '',
               'PR40历史：App 1155通过/74失败/1跳过；18组0/18、12整链部分、151条19/124/8不变。', '',
               'JT-03 原正式认领只覆盖后端准备；前端局部实测与整批正式验收分别记录。', '',
               '更新领取：本人修改 board.json#pm04_cycle_20261118，再运行 python scripts/pm04_check.py --render。', '']
-    if cycle.get('frontend_update'):
+    if cycle.get('frontend_update') and not g2:
         lines += ['[前端联测证据和页面收尾清单](../reviews/pm04/JOINED_17_SCOPE_EVIDENCE.md)：当前 PR41 前后端 CI 已通过；JT-03 有本地局部证据，Android 模拟器和正式验收未完成。', '']
-    if cycle.get('qa18_execution'):
+    if g2:
+        lines[1:1] = ['', '**当前为 PM04 G2 第一批交付，等待 FE-06 回执、产品/法务决定及联合验收。**', '',
+                      '[第一批回执]({}) · [后端矩阵]({}) · [前端交接]({}) · [易用性清单]({})'.format(
+                          g2['report'].removeprefix('docs/pm04/'), g2['backend_matrix'].replace('docs/', '../', 1),
+                          g2['frontend_handoff'].replace('docs/', '../', 1), g2['usability'].replace('docs/', '../', 1)), '',
+                      '本批后端候选 `{}`。正式验收保留 19 通过、124 部分、8 未运行。'.format(g2['candidate'][:8])]
+        html = html.replace('<body>', '<body><div style="padding:16px;background:#fff3cd;color:#222">'
+                            '当前：PM04 G2 第一批交付。G0 技术 CI 已通过，G1 为所列范围证据，正式验收待签。'
+                            '<a href="PM04_DASHBOARD.md">第一批回执、前端交接和易用性入口</a></div>', 1)
+    elif cycle.get('qa18_execution'):
         qa = cycle['qa18_execution']
         lines[1:1] = ['', '**当前为 PM04 G1 原18组统一机测，下面旧独立开发节奏保留为历史。**', '',
                       '[G1执行入口](qa18/README.md) · [实际运行回执](qa18/RUN_REPORT.md) · [前端机测交接](qa18/FRONTEND_HANDOFF.md)', '',
@@ -82,7 +93,13 @@ def main(render=False):
             assert task[key] == old[key], f'ORIGINAL_TASK_DEFINITION_CHANGED: {task["id"]}/{key}'
         assert task['claim_status'] != 'UNCLAIMED' or not task.get('claimed_by'), 'UNCLAIMED_WITH_OWNER'
         if task['id'] in ('PM04-PM-04','PM04-BE-05','PM04-FE-06'):
-            assert task['execution_status'] == 'NOT_STARTED_REQUIRED_DEFERRED', 'DEFERRED_SCOPE_CHANGED'
+            if cycle.get('g2_first_batch'):
+                assert task.get('required_before_release') is True, 'G2_RELEASE_REQUIREMENT_REMOVED'
+            else:
+                assert task['execution_status'] == 'NOT_STARTED_REQUIRED_DEFERRED', 'DEFERRED_SCOPE_CHANGED'
+    if cycle.get('g2_first_batch'):
+        for field in ('report','backend_matrix','frontend_handoff','usability','remaining_obligations'):
+            assert (ROOT / cycle['g2_first_batch'][field]).is_file(), 'G2_EVIDENCE_MISSING: ' + field
     manifest = read(ORIGINAL / 'MANIFEST.json')
     for item in manifest['files']:
         raw = (ORIGINAL / item['path']).read_bytes()

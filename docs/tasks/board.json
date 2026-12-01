@@ -18626,7 +18626,7 @@
         "title": "远端CI限时失败归因与统一可复现运行入口",
         "owner_suggested": "chengcongcong222",
         "claim_status": "CLAIMED",
-        "execution_status": "IN_PROGRESS",
+        "execution_status": "BASELINE_CI_VERIFIED_PENDING_SIGN_OFF",
         "phase": "G0",
         "priority": "P0",
         "depends_on": [
@@ -18639,7 +18639,8 @@
         ],
         "claimed_on": "2026-11-19",
         "branch": "core/pm04-ci-20261118",
-        "claim_scope": "CI dependency diagnosis and backend-owned fixes; no frontend source changes"
+        "claim_scope": "CI dependency diagnosis and backend-owned fixes; no frontend source changes",
+        "verification_note": "92322a16 技术等价候选 7e115dc9 两项 CI 四作业通过。G2 差量候选 b4bdc92e 单独留 CI 回执。G0 正式审阅仍待。"
       },
       {
         "id": "PM04-FE-02",
@@ -18667,7 +18668,7 @@
         "title": "同记录关键业务闭环验证，不把17范围重新开发",
         "owner_suggested": "chengcongcong222 + Bill-Billion（分别认领）",
         "claim_status": "PARTIALLY_CLAIMED",
-        "execution_status": "PARTIAL_LOCAL_EVIDENCE",
+        "execution_status": "SCOPED_EVIDENCE_VERIFIED_PENDING_SIGN_OFF",
         "phase": "G1",
         "priority": "P0",
         "depends_on": [
@@ -18682,14 +18683,14 @@
         "claimed_on": "2026-11-19",
         "branch": "core/pm04-ci-20261118",
         "claim_scope": "Original backend claim covers roles, record and file manifest, and local reproducibility; no new claim or full joint sign-off is recorded.",
-        "verification_note": "已记录前端本地同现货订单、两类退款及隐私同申请局部证据；模拟器和整批正式验收未完成，不变更原认领。"
+        "verification_note": "原生业务 12/12 条、17/18 组达所列范围，Xiaomi 13 6/8 项且 G18 部分。联测证据完成本阶段指定范围，原认领和正式验收未变。"
       },
       {
         "id": "PM04-PM-04",
         "title": "原未成年人需求冻结与覆盖映射（后置但必交）",
         "owner_suggested": "产品负责人 + 法务（未指派GitHub人员）",
         "claim_status": "UNCLAIMED",
-        "execution_status": "NOT_STARTED_REQUIRED_DEFERRED",
+        "execution_status": "TECHNICAL_MAPPING_RECORDED_PENDING_PRODUCT_LEGAL_REVIEW",
         "phase": "G2",
         "priority": "P2-REQUIRED",
         "depends_on": [
@@ -18697,28 +18698,38 @@
           "PM04-FE-02"
         ],
         "output": "docs/pm04/PM04_REQUIREMENTS_FREEZE_20261118.md + 逐项缺口核对记录",
-        "issue_url": null
+        "issue_url": null,
+        "required_before_release": true,
+        "verification_note": "本轮原文至原编号、源码及证据技术映射已交付。保留现有正式认领状态、产品和法务审阅。"
       },
       {
         "id": "PM04-BE-05",
         "title": "未成年人原需求服务端全入口覆盖与退款逆向验收（后置必交）",
         "owner_suggested": "chengcongcong222",
-        "claim_status": "UNCLAIMED",
-        "execution_status": "NOT_STARTED_REQUIRED_DEFERRED",
+        "claim_status": "CLAIMED",
+        "execution_status": "TARGETED_FIXES_VERIFIED_PENDING_JOINT",
         "phase": "G2",
         "priority": "P2-REQUIRED",
         "depends_on": [
           "PM04-PM-04"
         ],
         "output": "docs/reviews/pm04/MINOR_REQUIREMENT_BACKEND_MATRIX.md",
-        "issue_url": null
+        "issue_url": null,
+        "required_before_release": true,
+        "claimed_by": [
+          "chengcongcong222"
+        ],
+        "claimed_on": "2026-12-01",
+        "branch": "qa/pm04-g1-discovery-20261125",
+        "claim_scope": "G2 existing backend acceptance requirements, verified backend fixes and targeted isolated tests. Frontend handoff and formal acceptance remain independent.",
+        "verification_note": "两处监护/未成年人保护修复；73 项后端定向通过。同期 CI 和剩余条件见第一批回执。"
       },
       {
         "id": "PM04-FE-06",
         "title": "监护/未成年人模式全端实测与原文缺口补齐（后置必交）",
         "owner_suggested": "Bill-Billion",
         "claim_status": "UNCLAIMED",
-        "execution_status": "NOT_STARTED_REQUIRED_DEFERRED",
+        "execution_status": "HANDOFF_SENT_PENDING_OWNER",
         "phase": "G2",
         "priority": "P2-REQUIRED",
         "depends_on": [
@@ -18726,7 +18737,9 @@
           "PM04-BE-05"
         ],
         "output": "docs/reviews/pm04/MINOR_REQUIREMENT_APP_WEB_MATRIX.md",
-        "issue_url": null
+        "issue_url": null,
+        "required_before_release": true,
+        "verification_note": "PR44 已交接定位契约、现有前端能力和 G2 端侧联测。等待队友本人认领及准确提交。"
       },
       {
         "id": "PM04-QA-07",
@@ -18778,7 +18791,7 @@
       "未成年人 REQUIRED_DEFERRED 不等于删除；最终全151项覆盖通过前发布 NO-GO"
     ],
     "policy": "原需求不变；未成年人 REQ/ACC 后置 G2 专项、最终必须全部覆盖，无新增产品策略变更。",
-    "execution_updated_on": "2026-11-25",
+    "execution_updated_on": "2026-12-01",
     "frontend_update": {
       "evidence": "docs/reviews/pm04/JOINED_17_SCOPE_EVIDENCE.md",
       "candidate": "80d826565764e9f2e912004418716a3c45e462ed",
@@ -18801,7 +18814,7 @@
     "qa18_execution": {
       "lead": "chengcongcong222",
       "run_id": "pm04-g1-purchase-recommendations-20261126-47",
-      "stage": "EXTERNAL_SERVICE_INTAKE_RECORDED_AWAITING_AUTHORIZATION",
+      "stage": "G2_FIRST_BATCH_BACKEND_DELIVERED_PENDING_JOINT",
       "external_service_intake_20261201": {
         "report": "docs/operations/EXTERNAL_SERVICE_INTAKE_20261201.md",
         "remaining_obligations": "docs/pm04/qa18/POST_DEVICE_REMAINING_OBLIGATIONS_20261201.csv",
@@ -19476,6 +19489,30 @@
         "summary": "docs/testing/evidence/pm04-g1-quality-baseline-20261127/EXECUTION_SUMMARY.json",
         "next": "STOP; user decides next investment"
       }
+    },
+    "g2_first_batch": {
+      "start": "5b539a564cd52d0137f3882901925e7d728b5494",
+      "candidate": "b4bdc92e39259a47df84aa393a4f16911c23fd7e",
+      "report": "docs/pm04/qa18/G2_FIRST_BATCH_20261201.md",
+      "backend_matrix": "docs/reviews/pm04/MINOR_REQUIREMENT_BACKEND_MATRIX.md",
+      "frontend_handoff": "docs/reviews/pm04/G2_FRONTEND_HANDOFF_20261201.md",
+      "frontend_handoff_comment": "https://github.com/Bill-Billion/jingjing/pull/44#issuecomment-7303753195",
+      "usability": "docs/reviews/pm04/USABILITY_BACKLOG.md",
+      "remaining_obligations": "docs/pm04/qa18/POST_DEVICE_REMAINING_OBLIGATIONS_20261201.csv",
+      "execution_evidence": "docs/testing/evidence/pm04-g2-first-20261201/RESULT.json",
+      "targeted_backend_tests": {
+        "passed": 73,
+        "failed": 0,
+        "skipped": 0
+      },
+      "local_iso_only": true,
+      "ci_run_ids": [
+        46596363118,
+        46596363040
+      ],
+      "ci_result": "4_OF_4_PASSED",
+      "external_materials_confirmed": 0,
+      "formal_acceptance_changed": false
     }
   }
 }
