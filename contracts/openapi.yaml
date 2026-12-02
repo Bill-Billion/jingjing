@@ -2,7 +2,7 @@ openapi: 3.1.1
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: 晶选片场 R0.6 Platform Foundation API
-  version: 0.31.82-rc.1
+  version: 0.31.83-rc.1
   description: Account, contract, supply and licensing API candidate. Isolated verification only; real providers
     and front-end integration remain unverified.
 servers:
@@ -36981,6 +36981,1015 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/FinanceRecoveryCancellationRequest'
+  /api/v1/artists/people/{person_id}/avatars/{avatar_id}/foundation:
+    get:
+      operationId: P3GetFoundation
+      summary: Get Foundation
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: path
+        name: person_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: avatar_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3FoundationResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+    put:
+      operationId: P3SaveFoundation
+      summary: Save Foundation
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: path
+        name: person_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: avatar_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+          pattern: ^"(0|[1-9][0-9]*)"$
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3FoundationResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+        '412':
+          $ref: '#/components/responses/P3Error'
+        '428':
+          $ref: '#/components/responses/P3Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/P3FoundationInput'
+  /api/v1/artists/people/{person_id}/avatars/{avatar_id}/card-imports:
+    get:
+      operationId: P3ListCards
+      summary: List Cards
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: path
+        name: person_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: avatar_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3CardPageResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+    post:
+      operationId: P3SubmitCard
+      summary: Submit Card
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: path
+        name: person_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: avatar_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3CardResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/P3CardInput'
+  /api/v1/artists/phase3/card-imports/{record_id}:
+    get:
+      operationId: P3GetCardForReview
+      summary: Get Card For Review
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: path
+        name: record_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3CardResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+      x-actor-scope: ACCOUNT_OR_AUTHORIZED_REVIEWER
+  /api/v1/artists/phase3/card-imports/{record_id}/decisions:
+    post:
+      operationId: P3DecideCard
+      summary: Decide Card
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: path
+        name: record_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3CardResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+        '412':
+          $ref: '#/components/responses/P3Error'
+        '428':
+          $ref: '#/components/responses/P3Error'
+      x-actor-scope: ACCOUNT_OR_AUTHORIZED_REVIEWER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/P3CardDecision'
+  /api/v1/artists/people/{person_id}/avatars/{avatar_id}/portraits:
+    get:
+      operationId: P3GetPortraits
+      summary: Get Portraits
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: path
+        name: person_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: avatar_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3PortraitResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+    post:
+      operationId: P3RequestPortraits
+      summary: Request Portraits
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: path
+        name: person_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: avatar_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3PortraitResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/P3PortraitInput'
+  /api/v1/artists/phase3/portrait-groups/{record_id}:
+    get:
+      operationId: P3GetPortraitsForReview
+      summary: Get Portraits For Review
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: path
+        name: record_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3PortraitResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+      x-actor-scope: ACCOUNT_OR_AUTHORIZED_REVIEWER
+  /api/v1/artists/phase3/portrait-groups/{record_id}/decisions:
+    post:
+      operationId: P3DecidePortrait
+      summary: Decide Portrait
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: path
+        name: record_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3PortraitResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+        '412':
+          $ref: '#/components/responses/P3Error'
+        '428':
+          $ref: '#/components/responses/P3Error'
+      x-actor-scope: ACCOUNT_OR_AUTHORIZED_REVIEWER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/P3PortraitDecision'
+  /api/v1/artists/phase3/reviews:
+    get:
+      operationId: P3ReviewQueue
+      summary: Review Queue
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: query
+        name: kind
+        required: true
+        schema:
+          type: string
+          enum:
+          - CARD_IMPORT
+          - PORTRAIT_GROUP
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3ReviewPageResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+      x-actor-scope: ACCOUNT_OR_AUTHORIZED_REVIEWER
+  /api/v1/artists/phase3/services:
+    get:
+      operationId: P3ServiceStates
+      summary: Service States
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - $ref: '#/components/parameters/ActingParty'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3ServicesResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+  /api/v1/production/projects/{record_id}/assignee-options:
+    get:
+      operationId: P3AssigneeOptions
+      summary: Assignee Options
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: path
+        name: record_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3AssigneeResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+  /api/v1/production/projects/{record_id}/handover:
+    get:
+      operationId: P3GetHandover
+      summary: Get Handover
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: path
+        name: record_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3HandoverResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+    put:
+      operationId: P3SaveHandover
+      summary: Save Handover
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: path
+        name: record_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+          pattern: ^"(0|[1-9][0-9]*)"$
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3HandoverResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+        '412':
+          $ref: '#/components/responses/P3Error'
+        '428':
+          $ref: '#/components/responses/P3Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/P3HandoverInput'
+  /api/v1/production/projects/{record_id}/handover/events:
+    post:
+      operationId: P3HandoverEvent
+      summary: Handover Event
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: path
+        name: record_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3HandoverResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+        '412':
+          $ref: '#/components/responses/P3Error'
+        '428':
+          $ref: '#/components/responses/P3Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/P3HandoverEventInput'
+  /api/v1/production/projects/{record_id}/handover/materials/{asset_id}/content:
+    get:
+      operationId: P3DownloadMaterial
+      summary: Download Material
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: path
+        name: record_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: asset_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+        '206':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '416':
+          $ref: '#/components/responses/P3Error'
+  /api/v1/media/transfers:
+    post:
+      operationId: P3StartTransfer
+      summary: Start Transfer
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - $ref: '#/components/parameters/ActingParty'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3TransferResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/P3TransferInput'
+  /api/v1/media/transfers/{record_id}:
+    get:
+      operationId: P3GetTransfer
+      summary: Get Transfer
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: path
+        name: record_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3TransferResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+  /api/v1/media/transfers/{record_id}/parts:
+    post:
+      operationId: P3PreparePart
+      summary: Prepare Part
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: path
+        name: record_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3PartResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+        '412':
+          $ref: '#/components/responses/P3Error'
+        '428':
+          $ref: '#/components/responses/P3Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/P3PartInput'
+  /api/v1/media/transfers/{record_id}/complete:
+    post:
+      operationId: P3CompleteTransfer
+      summary: Complete Transfer
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: path
+        name: record_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3TransferResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+        '412':
+          $ref: '#/components/responses/P3Error'
+        '428':
+          $ref: '#/components/responses/P3Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+  /api/v1/media/transfers/{record_id}/cancel:
+    post:
+      operationId: P3CancelTransfer
+      summary: Cancel Transfer
+      x-implementation-status: NOT_IMPLEMENTED
+      parameters:
+      - in: path
+        name: record_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3TransferResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+        '412':
+          $ref: '#/components/responses/P3Error'
+        '428':
+          $ref: '#/components/responses/P3Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
 components:
   securitySchemes:
     bearerAuth:
@@ -37090,6 +38099,15 @@ components:
         type: string
         const: no-store
   responses:
+    P3Error:
+      description: Request rejected or dependency unavailable
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     BadRequest:
       description: VALIDATION_ERROR / INVALID_CURSOR / PARTY_CONTEXT_REQUIRED
       headers:
@@ -37211,6 +38229,915 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
   schemas:
+    P3FoundationInput:
+      type: object
+      additionalProperties: false
+      required:
+      - look_version_id
+      - voice_version_id
+      properties:
+        look_version_id:
+          type: string
+          format: uuid
+        voice_version_id:
+          type: string
+          format: uuid
+    P3Foundation:
+      type: object
+      additionalProperties: false
+      required:
+      - avatar_id
+      - person_id
+      - object_version
+      - status
+      - look_version_id
+      - voice_version_id
+      properties:
+        avatar_id:
+          type: string
+          format: uuid
+        person_id:
+          type: string
+          format: uuid
+        object_version:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          enum:
+          - READY
+          - RESTRICTED
+        look_version_id:
+          type: string
+          format: uuid
+        voice_version_id:
+          type: string
+          format: uuid
+    P3CardInput:
+      type: object
+      additionalProperties: false
+      required:
+      - photo_asset_ids
+      - document_asset_id
+      - display_video_asset_id
+      - consent_id
+      - source_note
+      properties:
+        photo_asset_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 12
+          uniqueItems: true
+        document_asset_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        display_video_asset_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        consent_id:
+          type: string
+          format: uuid
+        source_note:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    P3Card:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - avatar_id
+      - person_id
+      - object_version
+      - status
+      - material
+      - review_note
+      properties:
+        id:
+          type: string
+          format: uuid
+        avatar_id:
+          type: string
+          format: uuid
+        person_id:
+          type: string
+          format: uuid
+        object_version:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          enum:
+          - IN_REVIEW
+          - NEEDS_MATERIAL
+          - APPROVED
+          - REJECTED
+          - RESTRICTED
+        material:
+          $ref: '#/components/schemas/P3CardInput'
+        review_note:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 2000
+          - type: 'null'
+    P3CardDecision:
+      type: object
+      additionalProperties: false
+      required:
+      - decision
+      - reason
+      properties:
+        decision:
+          type: string
+          enum:
+          - APPROVE
+          - RETURN
+          - REJECT
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    P3PortraitInput:
+      type: object
+      additionalProperties: false
+      required:
+      - reference_assets
+      - consent_id
+      properties:
+        reference_assets:
+          type: object
+          additionalProperties: false
+          required:
+          - FRONT_HALF
+          - FRONT_FULL
+          - SIDE_HEAD
+          properties:
+            FRONT_HALF:
+              type: string
+              format: uuid
+            FRONT_FULL:
+              type: string
+              format: uuid
+            SIDE_HEAD:
+              type: string
+              format: uuid
+        consent_id:
+          type: string
+          format: uuid
+    P3PortraitAttempt:
+      type: object
+      additionalProperties: false
+      required:
+      - number
+      - status
+      - candidate_asset_id
+      - error_code
+      properties:
+        number:
+          type: integer
+          minimum: 1
+          maximum: 2
+        status:
+          type: string
+          enum:
+          - WAITING_SERVICE
+          - QUEUED
+          - SUBMITTING
+          - UNKNOWN
+          - FAILED
+          - AUDIT_PENDING
+          - APPROVED
+          - REJECTED
+        candidate_asset_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        error_code:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 100
+          - type: 'null'
+    P3PortraitSlot:
+      type: object
+      additionalProperties: false
+      required:
+      - position
+      - attempts
+      - candidate_asset_id
+      - state
+      properties:
+        position:
+          type: string
+          enum:
+          - FRONT_HALF
+          - FRONT_FULL
+          - SIDE_HEAD
+        attempts:
+          type: array
+          items:
+            $ref: '#/components/schemas/P3PortraitAttempt'
+          minItems: 0
+          maxItems: 2
+        candidate_asset_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        state:
+          type: string
+          enum:
+          - WAITING_SERVICE
+          - QUEUED
+          - SUBMITTING
+          - UNKNOWN
+          - FAILED
+          - AUDIT_PENDING
+          - APPROVED
+          - REJECTED
+    P3Portrait:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - person_id
+      - avatar_id
+      - object_version
+      - status
+      - template_revision
+      - source_version
+      - max_attempts_per_position
+      - slots
+      - allowed_actions
+      properties:
+        id:
+          type: string
+          format: uuid
+        person_id:
+          type: string
+          format: uuid
+        avatar_id:
+          type: string
+          format: uuid
+        object_version:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          enum:
+          - WAITING_SERVICE
+          - IN_PROGRESS
+          - NEEDS_MATERIAL
+          - REVIEW
+          - DELIVERED
+          - FAILED
+          - RESTRICTED
+        template_revision:
+          type: string
+          minLength: 1
+          maxLength: 60
+        source_version:
+          type: integer
+          minimum: 1
+        max_attempts_per_position:
+          const: 2
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/P3PortraitSlot'
+          minItems: 3
+          maxItems: 3
+        allowed_actions:
+          type: array
+          items:
+            type: string
+            enum:
+            - APPROVE
+            - RETURN
+            - REGENERATE
+          minItems: 0
+          maxItems: 3
+          uniqueItems: true
+    P3PortraitDecision:
+      type: object
+      additionalProperties: false
+      required:
+      - position
+      - decision
+      - reason
+      properties:
+        position:
+          type: string
+          enum:
+          - FRONT_HALF
+          - FRONT_FULL
+          - SIDE_HEAD
+        decision:
+          type: string
+          enum:
+          - APPROVE
+          - RETURN
+          - REGENERATE
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    P3ActorChoice:
+      type: object
+      additionalProperties: false
+      required:
+      - account_id
+      - display_name
+      - role_code
+      properties:
+        account_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        role_code:
+          type: string
+          minLength: 1
+          maxLength: 80
+    P3Material:
+      type: object
+      additionalProperties: false
+      required:
+      - asset_id
+      - consent_id
+      - variant_id
+      - title
+      properties:
+        asset_id:
+          type: string
+          format: uuid
+        consent_id:
+          type: string
+          format: uuid
+        variant_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+    P3HandoverInput:
+      type: object
+      additionalProperties: false
+      required:
+      - mode
+      - materials
+      - external_team_label
+      properties:
+        mode:
+          type: string
+          enum:
+          - DIRECT
+          - OPERATOR_ASSISTED
+        materials:
+          type: array
+          items:
+            $ref: '#/components/schemas/P3Material'
+          minItems: 1
+          maxItems: 30
+        external_team_label:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+          - type: 'null'
+    P3HandoverEventInput:
+      type: object
+      additionalProperties: false
+      required:
+      - action
+      - asset_ids
+      - note
+      properties:
+        action:
+          type: string
+          enum:
+          - RECEIVED
+          - ASSISTED_DISPATCH
+          - ASSISTED_RECEIPT
+          - REQUEST_SUPPLEMENT
+        asset_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 0
+          maxItems: 30
+          uniqueItems: true
+        note:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    P3HandoverEvent:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - action
+      - asset_ids
+      - note
+      - actor_account_id
+      - recorded_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          type: string
+          enum:
+          - RECEIVED
+          - ASSISTED_DISPATCH
+          - ASSISTED_RECEIPT
+          - REQUEST_SUPPLEMENT
+        asset_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 0
+          maxItems: 30
+          uniqueItems: true
+        note:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        actor_account_id:
+          type: string
+          format: uuid
+        recorded_at:
+          type: string
+          format: date-time
+    P3Handover:
+      type: object
+      additionalProperties: false
+      required:
+      - project_id
+      - order_id
+      - object_version
+      - mode
+      - external_team_label
+      - materials
+      - events
+      - allowed_actions
+      properties:
+        project_id:
+          type: string
+          format: uuid
+        order_id:
+          type: string
+          format: uuid
+        object_version:
+          type: integer
+          minimum: 1
+        mode:
+          type: string
+          enum:
+          - DIRECT
+          - OPERATOR_ASSISTED
+        external_team_label:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+          - type: 'null'
+        materials:
+          type: array
+          items:
+            $ref: '#/components/schemas/P3Material'
+          minItems: 1
+          maxItems: 30
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/P3HandoverEvent'
+          minItems: 0
+          maxItems: 100
+        allowed_actions:
+          type: array
+          items:
+            type: string
+            enum:
+            - RECEIVED
+            - ASSISTED_DISPATCH
+            - ASSISTED_RECEIPT
+            - REQUEST_SUPPLEMENT
+          minItems: 0
+          maxItems: 4
+          uniqueItems: true
+    P3TransferInput:
+      type: object
+      additionalProperties: false
+      required:
+      - target_kind
+      - target_id
+      - purpose
+      - media_type
+      - byte_size
+      - content_sha256
+      properties:
+        target_kind:
+          type: string
+          enum:
+          - ARTIST
+          - PRODUCTION
+        target_id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+          enum:
+          - ARTIST_PHOTO
+          - ARTIST_VOICE
+          - ARTIST_CARD
+          - ARTIST_SHOWREEL
+          - AUDITION_VIDEO
+          - PROJECT_PREVIEW
+          - PROJECT_FINAL
+          - PROJECT_DOCUMENT
+        media_type:
+          type: string
+          minLength: 1
+          maxLength: 100
+        byte_size:
+          type: integer
+          minimum: 1
+          maximum: 2000000000
+        content_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+    P3PartInput:
+      type: object
+      additionalProperties: false
+      required:
+      - part_number
+      properties:
+        part_number:
+          type: integer
+          minimum: 1
+          maximum: 250
+    P3Part:
+      type: object
+      additionalProperties: false
+      required:
+      - part_number
+      - url
+      - method
+      - headers
+      - expires_at
+      properties:
+        part_number:
+          type: integer
+          minimum: 1
+          maximum: 250
+        url:
+          type: string
+          format: uri
+        method:
+          const: PUT
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        expires_at:
+          type: string
+          format: date-time
+    P3StoredPart:
+      type: object
+      additionalProperties: false
+      required:
+      - part_number
+      - byte_size
+      properties:
+        part_number:
+          type: integer
+          minimum: 1
+          maximum: 250
+        byte_size:
+          type: integer
+          minimum: 1
+          maximum: 8388608
+    P3FileRef:
+      type: object
+      additionalProperties: false
+      required:
+      - record_id
+      - target_kind
+      - integrity
+      - moderation
+      properties:
+        record_id:
+          type: string
+          format: uuid
+        target_kind:
+          type: string
+          enum:
+          - ARTIST
+          - PRODUCTION
+        integrity:
+          const: VERIFIED
+        moderation:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+    P3Transfer:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - object_version
+      - status
+      - part_size
+      - received_parts
+      - expires_at
+      - file
+      - reason_code
+      properties:
+        id:
+          type: string
+          format: uuid
+        object_version:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          enum:
+          - WAITING_SERVICE
+          - INITIALIZING
+          - UPLOADING
+          - VERIFYING
+          - COMPLETE
+          - FAILED
+          - UNKNOWN
+          - CANCELLED
+        part_size:
+          const: 8388608
+        received_parts:
+          type: array
+          items:
+            $ref: '#/components/schemas/P3StoredPart'
+          minItems: 0
+          maxItems: 250
+        expires_at:
+          type: string
+          format: date-time
+        file:
+          anyOf:
+          - $ref: '#/components/schemas/P3FileRef'
+          - type: 'null'
+        reason_code:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 100
+          - type: 'null'
+    P3ReviewRow:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - kind
+      - person_id
+      - avatar_id
+      - subject_name
+      - object_version
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - CARD_IMPORT
+          - PORTRAIT_GROUP
+        person_id:
+          type: string
+          format: uuid
+        avatar_id:
+          type: string
+          format: uuid
+        subject_name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        object_version:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          minLength: 1
+          maxLength: 30
+    P3Services:
+      type: object
+      additionalProperties: false
+      required:
+      - storage
+      - image_generation
+      - content_review
+      properties:
+        storage:
+          type: string
+          enum:
+          - NOT_CONFIGURED
+          - WAITING_APPROVAL
+          - APPROVED_NOT_VERIFIED
+          - VERIFIED
+        image_generation:
+          type: string
+          enum:
+          - NOT_CONFIGURED
+          - WAITING_APPROVAL
+          - APPROVED_NOT_VERIFIED
+          - VERIFIED
+        content_review:
+          type: string
+          enum:
+          - NOT_CONFIGURED
+          - WAITING_APPROVAL
+          - APPROVED_NOT_VERIFIED
+          - VERIFIED
+    P3FoundationResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/P3Foundation'
+          - type: 'null'
+    P3CardResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          $ref: '#/components/schemas/P3Card'
+    P3CardPageResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          type: object
+          additionalProperties: false
+          required:
+          - items
+          - next_cursor
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/P3Card'
+              minItems: 0
+              maxItems: 100
+            next_cursor:
+              anyOf:
+              - type: string
+                format: uuid
+              - type: 'null'
+    P3PortraitResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/P3Portrait'
+          - type: 'null'
+    P3ReviewPageResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          type: object
+          additionalProperties: false
+          required:
+          - items
+          - next_cursor
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/P3ReviewRow'
+              minItems: 0
+              maxItems: 100
+            next_cursor:
+              anyOf:
+              - type: string
+                format: uuid
+              - type: 'null'
+    P3HandoverResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/P3Handover'
+          - type: 'null'
+    P3AssigneeResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          type: object
+          additionalProperties: false
+          required:
+          - items
+          - next_cursor
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/P3ActorChoice'
+              minItems: 0
+              maxItems: 100
+            next_cursor:
+              anyOf:
+              - type: string
+                format: uuid
+              - type: 'null'
+    P3TransferResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          $ref: '#/components/schemas/P3Transfer'
+    P3PartResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          $ref: '#/components/schemas/P3Part'
+    P3ServicesResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          $ref: '#/components/schemas/P3Services'
     OperationReceiptResponse:
       type: object
       additionalProperties: false

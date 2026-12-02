@@ -94,6 +94,27 @@ def validate(runtime_fixtures=None):
 
     check(fixtures['synthetic_only'] is True, 'Examples explicitly synthetic')
     fixture_map = {x['schema']:x for x in fixtures['cases']}
+    phase3 = json.loads((ROOT/'contracts/examples/pm04-phase3.json').read_text(encoding='utf-8'))
+    check(phase3['synthetic_only'] is True, 'PM04 phase three examples are synthetic')
+    phase3_operations = {op['operationId']: op for entry in spec['paths'].values()
+                         for op in entry.values() if isinstance(op, dict) and
+                         op.get('operationId', '').startswith('P3')}
+    for case in phase3['cases']:
+        operation = phase3_operations[case['operation_id']]
+        if 'request_body' in case:
+            body = operation['requestBody']['content']['application/json']['schema']
+            if '$ref' in body:
+                check(valid(body['$ref'].split('/')[-1], case['request_body']),
+                      'PM04 request example: '+case['name'])
+            else:
+                check(Draft202012Validator(body).is_valid(case['request_body']),
+                      'PM04 request example: '+case['name'])
+        response = operation['responses'][str(case['status'])]
+        if '$ref' in response:
+            response = resolve(spec, response['$ref'])
+        name = response['content']['application/json']['schema']['$ref'].split('/')[-1]
+        check(valid(name, case['response']), 'PM04 response example: '+case['name'])
+        fixture_map.setdefault(name, {'schema':name, 'value':case['response']})
     for x in fixtures['cases']:
         check(valid(x['schema'], x['value']), 'Valid example: '+x['name'])
     for x in negatives:
@@ -214,6 +235,7 @@ def validate(runtime_fixtures=None):
             account_scoped_supply.update({'getPrivacyTransactionCopyForOperations', 'exportPrivacyDataForOperations', 'getPrivacyAccountCopyForOperations', 'getPrivacyStoryCopyForOperations', 'getPrivacyCopyOptionsForOperations'})
             account_scoped_supply.add('downloadAuditionDisputeEvidence')
             account_scoped_supply.add('searchAuditionsByDistance')
+            account_scoped_supply.update({'P3DecideCard', 'P3DecidePortrait', 'P3GetCardForReview', 'P3GetPortraitsForReview', 'P3ReviewQueue'})
             account_scoped_supply.update({'listCommercialMessageRisk','listAuditionMessageRisk'})
             catalog_operations={'createProductCatalogRecord', 'reviewProductCatalogRecord', 'getProductCatalogRecord', 'withdrawProductCatalogRecord', 'getPublishedProductCatalog', 'reviseProductCatalogRecord', 'listProductCatalogRecords', 'listPublishedProductCatalog'}
             account_scoped_supply.update(catalog_operations)
@@ -269,6 +291,10 @@ def validate(runtime_fixtures=None):
                     continue
                 if op['operationId']=='receiveAlipayTradeNotification' and code=='200':
                     check(response['content']['text/plain']['schema'].get('const')=='success', 'Alipay acknowledgement')
+                    continue
+                if op['operationId']=='P3DownloadMaterial' and code in {'200','206'}:
+                    check(response['content']['application/octet-stream']['schema']=={'type':'string','format':'binary'},
+                          'PM04 private material binary response')
                     continue
                 schema_ref = response['content']['application/json']['schema']['$ref']
                 check(schema_ref.split('/')[-1] in fixture_map, f'Response fixture: {path} {code}')

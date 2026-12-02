@@ -1,6 +1,6 @@
 # PM04 当前执行入口
 
-**2026-12-02 最新执行入口。** 项目负责人已授权 PM04 第三阶段。先 [最终需求冻结](PM04_PHASE3_REQUIREMENTS_FREEZE_20261202.md)，再 [双端施工计划](PM04_PHASE3_DUAL_TRACK_20261202.md)、[阶段准入](PM04_PHASE3_PLAN_20261202.md)、[工作台规格](PM04_PHASE3_WORKBENCH_20261202.md)、[验收增量](PM04_PHASE3_CHANGE_TRACE_DELTA_20261202.csv) 及 [外部服务节点](../operations/PM04_PHASE3_EXTERNAL_GATE_20261202.md)。旧草案的模型待选、角色/品牌/故事匹配与对标视频、UI 负责新业务设计及 OSS 最后采购已由本批决议替代。既有验收和 G2 状态保留。
+**2026-12-02 最新执行入口。** 项目负责人已授权 PM04 第三阶段。先 [最终需求冻结](PM04_PHASE3_REQUIREMENTS_FREEZE_20261202.md)，再 [双端施工计划](PM04_PHASE3_DUAL_TRACK_20261202.md)、[阶段准入](PM04_PHASE3_PLAN_20261202.md)、[工作台规格](PM04_PHASE3_WORKBENCH_20261202.md)、[验收增量](PM04_PHASE3_CHANGE_TRACE_DELTA_20261202.csv) 及 [外部服务节点](../operations/PM04_PHASE3_EXTERNAL_GATE_20261202.md)。[P3-1 契约交接](PM04_PHASE3_CONTRACT_HANDOFF_20261202.md) 固定前后端共享接口版本。旧草案的模型待选、角色/品牌/故事匹配与对标视频、UI 负责新业务设计及 OSS 最后采购已由本批决议替代。既有验收和 G2 状态保留。
 
 
 **2026-12-02 当前入口。** [G2 联合候选与定向验证](qa18/G2_JOINT_CLOSEOUT_20261202.md) · [第三阶段决议与执行草案](PM04_PHASE3_PLAN_20261202.md) · [151 项、18 组、12 链及 43 项原剩余义务映射](PM04_PHASE3_CHANGE_TRACE_20261202.csv) · [工作台及前端/UI交接](PM04_PHASE3_WORKBENCH_20261202.md) · [易用性登记](../reviews/pm04/USABILITY_BACKLOG.md) · [九类外部服务](../operations/EXTERNAL_READINESS.md)。[V5.2 前端修改记录](../reviews/pm04/V52_APP_PLAZA_HOME_20261202.md)另载已实现首页和本轮五栏设计边界；G2 接手以最新回执为准，前期快照不代表当前状态。继续沿用现有 PM04 看板，第三阶段产品开发等待审阅后启动。以下保留前期快照。

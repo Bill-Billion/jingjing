@@ -1,3 +1,7 @@
+## 0.31.83-rc.1 · 第三阶段增量
+
+保留原鉴权、角色边界、异常外壳及幂等。新操作、响应结构、样例及写入版本要求见 [OpenAPI](openapi.yaml)、[合成样例](examples/pm04-phase3.json) 和 [PM04 一次交接](../docs/pm04/PM04_PHASE3_CONTRACT_HANDOFF_20261202.md)。
+
 # 0.15.0-rc.1：第二轮集中交接候选
 
 新增只读财务试算，共176操作/306结构。相对0.14.0-rc.3原175操作声明保持，6种旧结构兼容扩展、5种新增。关系可显式选V5供给比例；财务明细旧shares和新allocation二选一。新增可选marketplace_finance、business_gate，旧记录不补字段，旧关系不变含义。
