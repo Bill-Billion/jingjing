@@ -1,5 +1,8 @@
 # PM04 真实外部服务接入盘点与分工
 
+第三阶段当前入口为 [外部服务触发节点](PM04_PHASE3_EXTERNAL_GATE_20261202.md)。以下保留历史盘点，旧长期模型、语音、综合生成及 OSS 最晚采购顺序已由当前决议替代。
+
+
 盘点日期为 2026-12-01。运行基线为产品 `92322a16`、API `0.31.82-rc.1`、225 项迁移（末版 `0225`）。真机交付 `e6acd70b`。现有服务器及 App/Web CI 共四作业通过，执行提交为 `7e115dc9`。本批为接入准备，核对源码和本机材料，未登入供应商控制台、联系供应商或调用服务接口。实际开通情况以正式主体的最新控制台、签约确认与实测为准。
 
 [原九项台账](EXTERNAL_READINESS.md) · [原151项正式登记源](../testing/FULL_BUSINESS_ACCEPTANCE_20261028.json) · [S4-A历史机测总表](../pm04/qa18/S4_A_FINAL_MACHINE_COVERAGE_20261128.csv) · [Xiaomi 13真机报告](../pm04/qa18/G18_XIAOMI13_PHYSICAL_DEVICE_20261201.md) · [剩余义务更新](../pm04/qa18/POST_DEVICE_REMAINING_OBLIGATIONS_20261201.csv)
