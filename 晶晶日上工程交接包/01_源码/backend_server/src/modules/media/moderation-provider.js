@@ -48,7 +48,7 @@ function createModerationProvider(db,env={},clientFactory){
     return audioDecision(response.body,{dataId:i.data_id,taskId:i.provider_task_id,inspection:checked});
    }
   }
-  const inspection=i.media_type==='video/mp4'?await require('./moderation-video').inspectVideo(i.body,{ffprobe:config.ffprobe}):null;
+  const inspection=i.media_type==='video/mp4'?await (i.verified_local_file?require('./moderation-video').inspectFile(i.verified_local_file,{ffprobe:config.ffprobe}):require('./moderation-video').inspectVideo(i.body,{ffprobe:config.ffprobe})):null;
   if(i.provider_task_id){if(!config.video)throw error('MODERATION_FORMAT_UNSUPPORTED',409);response=await get().videoModerationResult(new SDK.VideoModerationResultRequest({service:config.video,serviceParameters:JSON.stringify({taskId:i.provider_task_id})}));if(Number(response.body?.code)===280){if(response.body?.data?.taskId&&response.body.data.taskId!==i.provider_task_id||response.body?.data?.dataId&&response.body.data.dataId!==i.data_id)throw error('MODERATION_RESULT_MISMATCH',503);return {pending:true,provider_task_id:i.provider_task_id};}return decision(response.body,{dataId:i.data_id,taskId:i.provider_task_id,video:true,hasAudio:inspection.has_audio});}
   if(i.media_type==='text/plain'){
    const content=new TextDecoder('utf-8',{fatal:true}).decode(i.body);if(!content||[...content].length>600||!config.text)throw error('MODERATION_TEXT_SCOPE_UNSUPPORTED',409);

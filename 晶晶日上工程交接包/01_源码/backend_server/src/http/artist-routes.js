@@ -6,7 +6,9 @@ const {createArtistAssetsRepository}=require('../modules/artists/assets');
 const {createArtistIdentityProvider}=require('../modules/artists/identity-provider');
 const {createSupplyAssets}=require('../modules/works/assets');
 function createArtistRouter({db,resolvePrincipal,env={},storageFactory,identityProviderFactory}){
- const router=express.Router(),repo=createArtistRepository(db,{resolvePrincipal,contractPolicy:env.ARTIST_CONTRACT_POLICY}),assets=createSupplyAssets({db,repository:createArtistAssetsRepository(db,{resolvePrincipal}),env,storageFactory}),identity=identityProviderFactory?identityProviderFactory():createArtistIdentityProvider(db,env);
+ const assetRepo=createArtistAssetsRepository(db,{resolvePrincipal});
+ const {createStorage,sendPrivate}=require('../modules/phase3/storage'),privateStorage=createStorage(db,env,storageFactory);
+ const router=express.Router(),repo=createArtistRepository(db,{resolvePrincipal,contractPolicy:env.ARTIST_CONTRACT_POLICY}),assets=createSupplyAssets({db,repository:assetRepo,env,storageFactory}),identity=identityProviderFactory?identityProviderFactory():createArtistIdentityProvider(db,env);
  const services=require('../modules/artists/services').createArtistServices(db,{resolvePrincipal,merchantPartyId:env.ARTIST_PLATFORM_MERCHANT_PARTY_ID||null,contractPolicy:env.ARTIST_CONTRACT_POLICY});
  const wrap=fn=>(req,res,next)=>Promise.resolve().then(()=>fn(req,res)).catch(next);
  const acting=(req,required=true)=>{const value=req.get('X-Acting-Party');if(!value&&required)throw error('ACTING_PARTY_REQUIRED',400);req.actingParty=value?id(value):null;return req.actingParty;};
@@ -51,7 +53,9 @@ function createArtistRouter({db,resolvePrincipal,env={},storageFactory,identityP
  }));
  router.post('/people/:person_id/assets',express.raw({type:'application/octet-stream',limit:'8mb'}),wrap(async(req,res)=>{shape(req.query,['purpose','media_type']);reply(req,res,await assets.upload(req,{person_id:person(req),party_id:acting(req),purpose:req.query.purpose,media_type:req.query.media_type,body:req.body,operation_key:key(req)}));}));
  router.get('/assets/:asset_id',wrap(async(req,res)=>{shape(req.query,[]);reply(req,res,await assets.read(req,id(req.params.asset_id),acting(req)));}));
- router.get('/assets/:asset_id/content',wrap(async(req,res)=>{shape(req.query,[]);const file=await assets.download(req,id(req.params.asset_id),acting(req));res.set({'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="'+file.metadata.id+'"','X-Content-Type-Options':'nosniff'}).end(file.body);}));
+ router.get('/assets/:asset_id/content',wrap(async(req,res)=>{shape(req.query,[]);const key=id(req.params.asset_id),party=acting(req),read=()=>assetRepo.assetAccess(req,key,party);
+ const source=await read();if(source.object_key.startsWith('private/phase3/'))return sendPrivate(req,res,privateStorage,source,read);
+ const file=await assets.download(req,key,party);res.set({'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="'+file.metadata.id+'"','X-Content-Type-Options':'nosniff'}).end(file.body);}));
  return router;
 }
 module.exports={createArtistRouter};

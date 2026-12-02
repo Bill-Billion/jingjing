@@ -36985,7 +36985,7 @@ paths:
     get:
       operationId: P3GetFoundation
       summary: Get Foundation
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: person_id
@@ -37025,7 +37025,7 @@ paths:
     put:
       operationId: P3SaveFoundation
       summary: Save Foundation
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: person_id
@@ -37083,7 +37083,7 @@ paths:
     get:
       operationId: P3ListCards
       summary: List Cards
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: person_id
@@ -37136,7 +37136,7 @@ paths:
     post:
       operationId: P3SubmitCard
       summary: Submit Card
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: person_id
@@ -37174,6 +37174,8 @@ paths:
           $ref: '#/components/responses/P3Error'
         '503':
           $ref: '#/components/responses/P3Error'
+        '412':
+          $ref: '#/components/responses/P3Error'
       requestBody:
         required: true
         content:
@@ -37184,7 +37186,7 @@ paths:
     get:
       operationId: P3GetCardForReview
       summary: Get Card For Review
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37219,7 +37221,7 @@ paths:
     post:
       operationId: P3DecideCard
       summary: Decide Card
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37271,7 +37273,7 @@ paths:
     get:
       operationId: P3GetPortraits
       summary: Get Portraits
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: person_id
@@ -37311,7 +37313,7 @@ paths:
     post:
       operationId: P3RequestPortraits
       summary: Request Portraits
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: person_id
@@ -37359,7 +37361,7 @@ paths:
     get:
       operationId: P3GetPortraitsForReview
       summary: Get Portraits For Review
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37394,7 +37396,7 @@ paths:
     post:
       operationId: P3DecidePortrait
       summary: Decide Portrait
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37446,7 +37448,7 @@ paths:
     get:
       operationId: P3ReviewQueue
       summary: Review Queue
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: query
         name: kind
@@ -37496,7 +37498,7 @@ paths:
     get:
       operationId: P3ServiceStates
       summary: Service States
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - $ref: '#/components/parameters/ActingParty'
       responses:
@@ -37525,7 +37527,7 @@ paths:
     get:
       operationId: P3AssigneeOptions
       summary: Assignee Options
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37573,7 +37575,7 @@ paths:
     get:
       operationId: P3GetHandover
       summary: Get Handover
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37607,7 +37609,7 @@ paths:
     put:
       operationId: P3SaveHandover
       summary: Save Handover
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37659,7 +37661,7 @@ paths:
     post:
       operationId: P3HandoverEvent
       summary: Handover Event
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37711,7 +37713,7 @@ paths:
     get:
       operationId: P3DownloadMaterial
       summary: Download Material
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37726,6 +37728,13 @@ paths:
           type: string
           format: uuid
       - $ref: '#/components/parameters/ActingParty'
+      - in: header
+        name: Range
+        required: false
+        description: One byte range. Authorization is checked for each request.
+        schema:
+          type: string
+          maxLength: 80
       responses:
         '200':
           description: Success
@@ -37734,9 +37743,15 @@ paths:
               $ref: '#/components/headers/RequestId'
           content:
             application/octet-stream:
-              schema:
-                type: string
-                format: binary
+              schema: {type: string, format: binary}
+            image/*:
+              schema: {type: string, format: binary}
+            video/*:
+              schema: {type: string, format: binary}
+            audio/*:
+              schema: {type: string, format: binary}
+            application/pdf:
+              schema: {type: string, format: binary}
         '400':
           $ref: '#/components/responses/P3Error'
         '401':
@@ -37756,16 +37771,95 @@ paths:
               $ref: '#/components/headers/RequestId'
           content:
             application/octet-stream:
-              schema:
-                type: string
-                format: binary
+              schema: {type: string, format: binary}
+            image/*:
+              schema: {type: string, format: binary}
+            video/*:
+              schema: {type: string, format: binary}
+            audio/*:
+              schema: {type: string, format: binary}
+            application/pdf:
+              schema: {type: string, format: binary}
+        '416':
+          $ref: '#/components/responses/P3Error'
+  /api/v1/artists/phase3/review-assets/{record_id}/{asset_id}:
+    get:
+      operationId: P3DownloadReviewAsset
+      summary: Download private asset belonging to the review record
+      x-actor-scope: ACCOUNT_OR_AUTHORIZED_REVIEWER
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      parameters:
+      - in: path
+        name: record_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: asset_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: Range
+        required: false
+        description: One byte range. Authorization is checked for each request.
+        schema:
+          type: string
+          maxLength: 80
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+            image/*:
+              schema: {type: string, format: binary}
+            video/*:
+              schema: {type: string, format: binary}
+            audio/*:
+              schema: {type: string, format: binary}
+            application/pdf:
+              schema: {type: string, format: binary}
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+        '206':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+            image/*:
+              schema: {type: string, format: binary}
+            video/*:
+              schema: {type: string, format: binary}
+            audio/*:
+              schema: {type: string, format: binary}
+            application/pdf:
+              schema: {type: string, format: binary}
         '416':
           $ref: '#/components/responses/P3Error'
   /api/v1/media/transfers:
     post:
       operationId: P3StartTransfer
       summary: Start Transfer
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - $ref: '#/components/parameters/ActingParty'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -37801,7 +37895,7 @@ paths:
     get:
       operationId: P3GetTransfer
       summary: Get Transfer
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37836,7 +37930,7 @@ paths:
     post:
       operationId: P3PreparePart
       summary: Prepare Part
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37888,7 +37982,7 @@ paths:
     post:
       operationId: P3CompleteTransfer
       summary: Complete Transfer
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37941,7 +38035,7 @@ paths:
     post:
       operationId: P3CancelTransfer
       summary: Cancel Transfer
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -38283,6 +38377,14 @@ components:
       - consent_id
       - source_note
       properties:
+        replacement:
+          description: For supplements to an existing returned record only.
+          type: object
+          additionalProperties: false
+          required: [record_id, object_version]
+          properties:
+            record_id: {type: string, format: uuid}
+            object_version: {type: integer, minimum: 1}
         photo_asset_ids:
           type: array
           items:
@@ -38527,6 +38629,15 @@ components:
           minItems: 0
           maxItems: 3
           uniqueItems: true
+        reference_assets:
+          description: Visible to an independent content reviewer only.
+          type: object
+          additionalProperties: false
+          required: [FRONT_HALF, FRONT_FULL, SIDE_HEAD]
+          properties:
+            FRONT_HALF: {type: string, format: uuid}
+            FRONT_FULL: {type: string, format: uuid}
+            SIDE_HEAD: {type: string, format: uuid}
     P3PortraitDecision:
       type: object
       additionalProperties: false
@@ -38720,7 +38831,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/P3Material'
-          minItems: 1
+          minItems: 0
           maxItems: 30
         events:
           type: array

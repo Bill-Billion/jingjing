@@ -1,7 +1,7 @@
 'use strict';
 const { descriptor, assertUsable, failure } = require('./readiness');
 const { createLogger } = require('../../infrastructure/observability');
-const methods = Object.freeze({ IdentityProvider:['verify'],PaymentProvider:['create','query','refund'],ObjectStorageProvider:['put','get','sign','remove'],
+const methods = Object.freeze({ IdentityProvider:['verify'],PaymentProvider:['create','query','refund'],ObjectStorageProvider:['put','get','sign','remove','begin','parts','signPart','complete','abort','stream','putFile'],
   ModerationProvider:['inspect'],DigitalHumanProvider:['submit','query'],ESignProvider:['create','query'],SmsProvider:['send'] });
 function createAdapter({ provider, repository, inspect, operations = {}, logger = createLogger(), timeoutMs = 15000 }) {
   const identity = descriptor(provider);
