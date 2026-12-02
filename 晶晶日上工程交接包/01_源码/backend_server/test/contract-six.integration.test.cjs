@@ -13,7 +13,7 @@ test('20261029 contract rights tools use real isolated transactions and authenti
  const evidence=async u=>S.supply.upload(u.ctx,{party_id:u.personal_party_id,purpose:'REVIEW_EVIDENCE',media_type:'text/plain',body:Buffer.from('SYNTHETIC private evidence '+u.account_id),operation_key:key()});
  const be=await evidence(buyer),oe=await evidence(outsider),re=await evidence(reviewer);
  server=require('../src/http/account-api').createAccountApi({db,secret:S.secret,supplyStorageFactory:S.storageFactory}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port+'/api/v1',fixtures=[];
- async function call(method,url,user,body,{party=null,version=null,operation=key()}={}){const r=await fetch(base+url,{method,headers:{Authorization:'Bearer '+user.token,...party?{'X-Acting-Party':party}:{},...version?{'If-Match':'"'+version+'"'}:{},...body!==undefined?{'Content-Type':'application/json','Idempotency-Key':operation}:{}},...body===undefined?{}:{body:JSON.stringify(body)}});const json=r.headers.get('content-type')?.includes('json');if(!json)return {status:r.status,bytes:Buffer.from(await r.arrayBuffer())};const value=await r.json();fixtures.push({method,path:new URL(base+url).pathname,schema:r.ok?(url.includes('/infringement/')?'InfringementResponse':url.includes('/guardians/')?'GuardianResponse':url.includes('/privacy/')?'PrivacyClosureClockResponse':'StockResponse'):'ErrorResponse',value});return {status:r.status,...value};}
+ async function call(method,url,user,body,{party=null,version=null,operation=key()}={}){const r=await fetch(base+url,{method,headers:{Authorization:'Bearer '+user.token,...party?{'X-Acting-Party':party}:{},...version?{'If-Match':'"'+version+'"'}:{},...body!==undefined?{'Content-Type':'application/json','Idempotency-Key':operation}:{}},...body===undefined?{}:{body:JSON.stringify(body)}});const json=r.headers.get('content-type')?.includes('json');if(!json)return {status:r.status,bytes:Buffer.from(await r.arrayBuffer())};const value=await r.json();fixtures.push({method,path:new URL(base+url).pathname,schema:r.ok?(url.includes('/infringement/')?'InfringementResponse':url.includes('/guardians/')?'GuardianResponse':url==='/privacy/usage/acknowledge'?'PersonalRestAcknowledgementResponse':url.startsWith('/privacy/usage')?'PersonalUsageResponse':url.includes('/privacy/')?'PrivacyClosureClockResponse':'StockResponse'):'ErrorResponse',value});return {status:r.status,...value};}
  const ok=r=>{assert.equal(r.status,200,JSON.stringify(r));return r.data;};
  const err=(r,code)=>{assert.equal(r.error?.code,code,JSON.stringify(r));};
  const rule=async(rule_key,terms)=>{const id=key(),c=createRuleContent({id,rule_key,version:'synthetic-v1',terms});await db.execute("INSERT INTO governance_rules(id,rule_key,version_label,content_json,effective_at,created_by,current_status) VALUES (?,?,?,?,?,?,'EFFECTIVE')",[id,rule_key,c.version,JSON.stringify(c),'2020-01-01 00:00:00',reviewer.account_id]);return id;};
@@ -131,7 +131,7 @@ test('20261029 contract rights tools use real isolated transactions and authenti
   // A historical synthetic payment is made before marking this account as a minor.
   const order=await S.checkout(listing);const paid=await S.payment(order);
   await db.execute("UPDATE artist_people SET age_band='MINOR' WHERE id=?",[buyer.person.id]);
-  const ruleId=await rule('guardian.protection',{guardian_protection:{version:'CONTRACT_20261029',daily_minutes:30,rest_minutes:15,single_minor:1000,daily_minor:2000,night_start:22,night_end:8,terms:'SYNTHETIC reviewed limits, not a client approved numeric default'}});
+  const ruleId=await rule('guardian.protection',{guardian_protection:{version:'CONTRACT_20261029',daily_minutes:30,rest_minutes:1,single_minor:1000,daily_minor:2000,night_start:22,night_end:8,terms:'SYNTHETIC reviewed limits, not a client approved numeric default'}});
   let link=ok(await call('POST','/guardians/links',seller,{child_account_id:buyer.account_id,relationship:'SYNTHETIC guardian',evidence_asset_ids:[S.evidence.id],rule_id:ruleId,valid_until:'2099-01-01T00:00:00.000Z'}));
   const decide=async(u,decision,ops=false,extra={})=>{link=ok(await call('POST','/guardians/'+(ops?'operations/':'')+'records/'+link.id+'/decisions',u,{decision,reason:'SYNTHETIC verified relationship',...extra},{version:link.object_version}));};
   err(await call('GET','/guardians/records/'+link.id,buyer2),'GUARDIAN_NOT_FOUND');
@@ -142,7 +142,9 @@ test('20261029 contract rights tools use real isolated transactions and authenti
   assert.equal((await call('GET','/guardians/links/'+link.id+'/information?category=PROFILE',seller)).status,200);
   assert.notEqual((await call('GET','/guardians/links/'+link.id+'/information?category=PRIVATE_STORY',seller)).status,200);
   const view=ok(await call('GET','/guardians/records/'+link.id,buyer));assert.equal(view.data.evidence_asset_ids,undefined);
-  const A=require('../src/modules/artists/context'),now=A.now;A.now=async()=> '2026-11-02T04:00:00.000Z';
+  const A=require('../src/modules/artists/context'),now=A.now;
+  let at='2026-11-02T04:00:00.000Z';
+  A.now=async()=>at;
   try{
    const poolOld=process.env.GUARDIAN_CONTENT_POOL_ENABLED;
    const op=key(),session=ok(await call('POST','/guardians/links/'+link.id+'/sessions',buyer,{}, {operation:op}));
@@ -159,12 +161,31 @@ test('20261029 contract rights tools use real isolated transactions and authenti
     err(await call('GET',poolPath,buyer2),'GUARDIAN_NOT_FOUND');
    }finally{if(poolOld===undefined)delete process.env.GUARDIAN_CONTENT_POOL_ENABLED;else process.env.GUARDIAN_CONTENT_POOL_ENABLED=poolOld;}
 
+   const usagePath='/privacy/usage',pulse=async()=>ok(await call('POST',usagePath+'/pulse',buyer,{}));
+   assert.equal(ok(await call('GET',usagePath,buyer)).rest_reminder_minutes,1);
+   assert.equal((await pulse()).day_seconds,0);
+   at='2026-11-02T04:00:30.000Z';
+   const paired=await Promise.all([pulse(),pulse()]);
+   assert(paired.every(state=>state.day_seconds===30&&!state.rest_due));
+   at='2026-11-02T04:01:00.000Z';
+   assert.equal((await pulse()).day_seconds,30);
+   assert.equal(ok(await call('POST','/guardians/links/'+link.id+'/sessions',buyer,{})).seconds_reserved,120);
+   const due=await pulse();
+   assert.equal(due.day_seconds,60);
+   assert.equal(due.rest_due,true);
+   assert.equal(ok(await call('POST',usagePath+'/acknowledge',buyer,{}, {version:due.object_version})).acknowledged,true);
+   at='2026-11-02T04:02:12.000Z';
+   ok(await call('POST','/guardians/links/'+link.id+'/sessions',buyer,{}));
+   assert.equal((await pulse()).day_seconds,60);
+   assert.equal((await pulse()).rest_due,false);
+
    err(await call('POST','/trade/quotes',buyer,{}, {party:buyer.personal_party_id}),'MINOR_REAL_SERVICE_NOT_ENABLED');
    const consent=ok(await call('POST','/guardians/links/'+link.id+'/spending-consents',seller,{amount_minor:100,purpose:'SYNTHETIC proposed purchase'}));assert.equal(consent.data.real_payment_allowed,false);
    err(await call('POST','/guardians/links/'+link.id+'/spending-consents',seller,{amount_minor:1001,purpose:'over limit'}),'MINOR_SPEND_NOT_ALLOWED');
    const usage=ok(await call('GET','/guardians/links/'+link.id+'/usage',seller));assert.equal(usage.spend_reserved_minor,100);
    link=ok(await call('PUT','/guardians/links/'+link.id+'/controls',seller,{controls:{enabled:false,daily_minutes:10,single_minor:100,daily_minor:200}},{version:link.object_version}));
    err(await call('GET','/stock/catalog',buyer),'GUARDIAN_DISABLED');
+   assert.equal(ok(await call('GET',usagePath,buyer)).enabled,false);
    assert.equal((await call('GET','/guardians/records/'+link.id,buyer)).status,200);
   }finally{A.now=now;}
   const query=ok(await call('POST','/guardians/links/'+link.id+'/privacy-requests',seller,{type:'QUERY',details:'SYNTHETIC query'}));
@@ -194,6 +215,7 @@ test('20261029 contract rights tools use real isolated transactions and authenti
   }
 
   await decide(seller,'REVOKE');
+  assert.equal(ok(await call('GET','/privacy/usage',buyer)).rest_due,false);
   err(await call('GET','/guardians/links/'+link.id+'/information?category=PROFILE',seller),'GUARDIAN_LINK_NOT_ACTIVE');
   err(await call('GET','/guardians/records/'+query.id,seller),'GUARDIAN_LINK_NOT_ACTIVE');
   for(const user of [seller,buyer]){
