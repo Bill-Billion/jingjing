@@ -235,7 +235,7 @@ def validate(runtime_fixtures=None):
             account_scoped_supply.update({'getPrivacyTransactionCopyForOperations', 'exportPrivacyDataForOperations', 'getPrivacyAccountCopyForOperations', 'getPrivacyStoryCopyForOperations', 'getPrivacyCopyOptionsForOperations'})
             account_scoped_supply.add('downloadAuditionDisputeEvidence')
             account_scoped_supply.add('searchAuditionsByDistance')
-            account_scoped_supply.update({'P3DecideCard', 'P3DecidePortrait', 'P3GetCardForReview', 'P3GetPortraitsForReview', 'P3ReviewQueue'})
+            account_scoped_supply.update({'P3DecideCard', 'P3DecidePortrait', 'P3GetCardForReview', 'P3GetPortraitsForReview', 'P3ReviewQueue', 'P3DownloadReviewAsset'})
             account_scoped_supply.update({'listCommercialMessageRisk','listAuditionMessageRisk'})
             catalog_operations={'createProductCatalogRecord', 'reviewProductCatalogRecord', 'getProductCatalogRecord', 'withdrawProductCatalogRecord', 'getPublishedProductCatalog', 'reviseProductCatalogRecord', 'listProductCatalogRecords', 'listPublishedProductCatalog'}
             account_scoped_supply.update(catalog_operations)
@@ -292,7 +292,7 @@ def validate(runtime_fixtures=None):
                 if op['operationId']=='receiveAlipayTradeNotification' and code=='200':
                     check(response['content']['text/plain']['schema'].get('const')=='success', 'Alipay acknowledgement')
                     continue
-                if op['operationId']=='P3DownloadMaterial' and code in {'200','206'}:
+                if op['operationId'] in {'P3DownloadMaterial','P3DownloadReviewAsset'} and code in {'200','206'}:
                     check(response['content']['application/octet-stream']['schema']=={'type':'string','format':'binary'},
                           'PM04 private material binary response')
                     continue

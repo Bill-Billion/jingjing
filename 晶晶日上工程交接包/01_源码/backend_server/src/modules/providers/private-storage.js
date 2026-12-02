@@ -31,7 +31,7 @@ function createPrivateStorage({env=process.env, repository, authorize=async()=>f
   }
   const inspect = () => ({implemented:true, configured:config.configured, config_revision:config.config_revision});
   const adapter = createAdapter({provider:{provider_kind:'ObjectStorageProvider',provider_code:'aliyun-oss',capability_code:'private_assets',environment:config.environment},repository,inspect,logger,
-    operations:{
+    timeoutMs:120000,operations:{
       async put({key,body,contentType}) {
         const result = await getClient().put(key,body,{mime:contentType,headers:{'x-oss-object-acl':'private','x-oss-forbid-overwrite':'true'}});
         return {key,size:body.length,sha256:createHash('sha256').update(body).digest('hex'),provider_request_id:result?.res?.headers?.['x-oss-request-id']};
@@ -44,6 +44,43 @@ function createPrivateStorage({env=process.env, repository, authorize=async()=>f
         const url=await getClient().signatureUrlV4('GET',expires,undefined,key);
         if (typeof url !== 'string' || !url.startsWith('https://')) throw failure('INVALID_PRIVATE_URL');
         return {url,expires};
+      },
+      async putFile({key,file,contentType},context) {
+        const stream=require('node:fs').createReadStream(file,{signal:context.signal});
+        const size=(await require('node:fs/promises').stat(file)).size;
+        try {
+          const result=await getClient().putStream(key,stream,{mime:contentType,contentLength:size,headers:{
+            'Content-Length':String(size),'x-oss-object-acl':'private','x-oss-forbid-overwrite':'true'}});
+          return {key,size,provider_request_id:result?.res?.headers?.['x-oss-request-id']};
+        } finally { stream.destroy(); }
+      },
+      async begin({key,contentType}) {
+        const result=await getClient().initMultipartUpload(key,{mime:contentType,headers:{'x-oss-object-acl':'private'}});
+        return result.uploadId;
+      },
+      async parts({key,uploadId}) {
+        const result=await getClient().listParts(key,uploadId,{'max-parts':1000});
+        if (String(result.isTruncated).toLowerCase()==='true') throw failure('PRIVATE_CONTENT_MISMATCH');
+        return result.parts;
+      },
+      async signPart({key,uploadId,number,size,deadline}) {
+        const issued=Date.now(),expires=Math.min(120,Math.floor((Date.parse(deadline)-issued)/1000));
+        const headers={'content-length':String(size)};
+        if (!Number.isInteger(expires)||expires<1) throw failure('INVALID_URL_EXPIRY');
+        const url=await getClient().signatureUrlV4('PUT',expires,{headers,queries:{uploadId,partNumber:number}},key,Object.keys(headers));
+        if (typeof url!=='string'||!url.startsWith('https://')) throw failure('INVALID_PRIVATE_URL');
+        return {url,headers,expires_at:new Date(issued+expires*1000).toISOString()};
+      },
+      async complete({key,uploadId,parts}) {
+        return getClient().completeMultipartUpload(key,uploadId,parts,{headers:{'x-oss-forbid-overwrite':'true'}});
+      },
+      async abort({key,uploadId}) {
+        try { await getClient().abortMultipartUpload(key,uploadId); }
+        catch (e) { if (e.code!=='NoSuchUpload') throw e; }
+      },
+      async stream({key,range}) {
+        const result=await getClient().getStream(key,{headers:range?{Range:range}:{}});
+        return {stream:result.stream,headers:result.res?.headers||{}};
       },
       async remove({key,expectedSha256}) {
         if(!expectedSha256){const result=await getClient().delete(key);return {key,provider_request_id:result?.res?.headers?.['x-oss-request-id']};}
@@ -92,6 +129,13 @@ function createPrivateStorage({env=process.env, repository, authorize=async()=>f
       if(!/^[a-f0-9]{64}$/.test(expectedSha256||''))throw failure('INVALID_CONTENT_DIGEST');
       return call('remove',{key,expectedSha256},context);
     },
+    putFile(key,file,contentType,context) { return call('putFile',{key,file,contentType},context); },
+    begin(key,contentType,context) { return call('begin',{key,contentType},context); },
+    parts(key,uploadId,context) { return call('parts',{key,uploadId},context); },
+    signPart(key,uploadId,number,size,deadline,context) { return call('signPart',{key,uploadId,number,size,deadline},context); },
+    complete(key,uploadId,parts,context) { return call('complete',{key,uploadId,parts},context); },
+    abort(key,uploadId,context) { return call('abort',{key,uploadId},context); },
+    stream(key,range,context) { return call('stream',{key,range},context); },
     publicUrl() { throw failure('PRIVATE_ASSET_HAS_NO_PUBLIC_URL'); },
   });
 }

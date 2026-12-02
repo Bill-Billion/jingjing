@@ -25,6 +25,16 @@ test('artist rights and delegated access in isolated MySQL',{skip:!process.env.J
  const from=new Date(Date.now()-60000).toISOString(),until=new Date(Date.now()+86400000*30).toISOString();
  async function verify(user,p,age='ADULT',fingerprint='a'.repeat(64)){const r=await repo.prepareIdentity(user.ctx,{person_id:p.id,party_id:user.personal_party_id,session_ref:'synthetic:'+key(),operation_key:key()});return repo.applyIdentity(r.id,{request_key:r.data.request_key,person_id:p.id,status:'VERIFIED',issuer:'synthetic-provider',subject_fingerprint:fingerprint,age_band:age,valid_until:until,evidence_ref:'synthetic:identity',liveness_verified:true,phone_verified:true});}
 
+ const p3Fixtures=[];
+ async function p3(method,url,fixture,user=artist,body,party=user.personal_party_id,requestHeaders={},endpoint=base){
+  const res=await fetch(endpoint+url,{method,headers:{Authorization:'Bearer '+user.token,
+   ...(party?{'X-Acting-Party':party}:{}),...requestHeaders,...(body===undefined?{}:{'Content-Type':'application/json'})},
+   ...(body===undefined?{}:{body:JSON.stringify(body)})});
+  if(!res.headers.get('Content-Type')?.includes('application/json'))return {response:res,bytes:Buffer.from(await res.arrayBuffer())};
+  const data=await res.json();
+  if(fixture)p3Fixtures.push({method,path:new URL(base+url).pathname,schema:res.ok?fixture:'ErrorResponse',value:data,response_status:res.status});
+  return {status:res.status,data:data.data,error:data.error};
+ }
  const trade=require('../src/modules/trade/repository').createTradeRepository(db,{resolvePrincipal}),ruleId=key(),rule=require('../src/modules/governance/content').createRuleContent({id:ruleId,rule_key:'artists.synthetic',version:'1',terms:{explicit:'synthetic service terms'}});
  await db.execute('INSERT INTO governance_rules(id,rule_key,version_label,content_json,effective_at,created_by,current_status) VALUES (?,?,?,?,?,?,?)',[ruleId,'artists.synthetic','1',JSON.stringify(rule),'2020-01-01 00:00:00',agency.account_id,'EFFECTIVE']);
  async function serviceOrder(kind,{pay=true,haloLevel=null}={}){
@@ -54,6 +64,139 @@ test('artist rights and delegated access in isolated MySQL',{skip:!process.env.J
  await t.test('one person can own multiple avatars; neither claims a long-lived model exists',async()=>{avatar=ok(await call('POST','/people/'+person.id+'/avatars',artist,{display_name:'synthetic avatar'},artist.personal_party_id,headers()));const second=ok(await call('POST','/people/'+person.id+'/avatars',artist,{display_name:'another look'},artist.personal_party_id,headers()));assert.equal(second.person_id,person.id);assert.equal(second.data.long_lived_model_status,'NOT_ENABLED');assert.equal(ok(await call('GET','/people/'+person.id)).avatars.length,2);bad(await call('GET','/people/'+person.id,stranger),'ARTIST_NOT_FOUND');});
  await t.test('private materials belong to person and cannot be fetched by another account',async()=>{material=ok(await upload('AVATAR_MATERIAL'));evidence=ok(await upload('CONSENT_EVIDENCE'));assert.equal(material.owner_party_id,artist.personal_party_id);bad(await call('GET','/assets/'+material.id,stranger),'ARTIST_NOT_FOUND');});
  await t.test('consent needs independent review; rejected and withdrawn rights cannot create versions',async()=>{consent=ok(await call('POST','/people/'+person.id+'/consents',artist,{avatar_id:avatar.id,consent:{features:['FACE','VOICE'],purposes:['PRIVATE_ARCHIVE','PUBLIC_DISPLAY'],grantee_party_id:artist.personal_party_id,territories:['CN'],valid_from:from,valid_until:until,terms:'synthetic terms only',evidence_asset_ids:[evidence.id]}},artist.personal_party_id,headers()));const variant={previous_version_id:null,display_name:'look 1',material_asset_ids:[material.id],consent_id:consent.id};bad(await call('POST','/people/'+person.id+'/variants',artist,{avatar_id:avatar.id,kind:'LOOK',variant},artist.personal_party_id,headers()),'ARTIST_CONSENT_REQUIRED');consent=ok(await review(consent));look=ok(await call('POST','/people/'+person.id+'/variants',artist,{avatar_id:avatar.id,kind:'LOOK',variant},artist.personal_party_id,headers()));bad(await call('POST','/people/'+person.id+'/variants',artist,{avatar_id:avatar.id,kind:'LOOK',variant},artist.personal_party_id,headers()),'VARIANT_PREVIOUS_VERSION_MISMATCH');});
+
+ await t.test('phase 3 real HTTP: free foundation, independent private card review, one waiting portrait group and bounded transfers',async()=>{
+  const standalone=ok(await call('POST','/people/'+person.id+'/avatars',artist,{display_name:'synthetic free headshots'},artist.personal_party_id,headers()));
+  const root='/people/'+person.id+'/avatars/'+standalone.id;
+  assert.equal(ok(await p3('GET',root+'/foundation','P3FoundationResponse')),null);
+  const store=async(type,contents)=>ok(await call('POST','/people/'+person.id+'/assets?purpose=AVATAR_MATERIAL&media_type='+type,
+   artist,Buffer.from(contents),artist.personal_party_id,{...headers(),'Content-Type':'application/octet-stream'}));
+  const face=await store('image/jpeg','synthetic photo payload'),side=await store('image/jpeg','synthetic side payload'),full=await store('image/jpeg','synthetic full payload'),voice=await store('audio/wav','synthetic voice payload');
+  const grant=ok(await review(ok(await call('POST','/people/'+person.id+'/consents',artist,{avatar_id:standalone.id,consent:{
+   features:['FACE','VOICE'],purposes:['PRIVATE_ARCHIVE','NEW_GENERATION'],grantee_party_id:artist.personal_party_id,territories:['CN'],
+   valid_from:from,valid_until:until,terms:'synthetic permitted fixture',evidence_asset_ids:[evidence.id]}},artist.personal_party_id,headers()))));
+  const makeVariant=async(kind,file)=>ok(await call('POST','/people/'+person.id+'/variants',artist,{avatar_id:standalone.id,kind,
+   variant:{previous_version_id:null,display_name:'test '+kind,material_asset_ids:[file.id],consent_id:grant.id}},artist.personal_party_id,headers()));
+  const faceVersion=await makeVariant('LOOK',face),voiceVersion=await makeVariant('VOICE',voice);
+  const request={look_version_id:faceVersion.id,voice_version_id:voiceVersion.id};
+  const first={'Idempotency-Key':key(),'If-Match':'"0"'};
+  const baseAsset=ok(await p3('PUT',root+'/foundation','P3FoundationResponse',artist,request,artist.personal_party_id,first));
+  assert.equal(baseAsset.status,'READY');
+  assert.deepEqual(ok(await p3('PUT',root+'/foundation','P3FoundationResponse',artist,request,artist.personal_party_id,first)),baseAsset);
+  assert.equal((await p3('PUT',root+'/foundation','P3FoundationResponse',artist,request,artist.personal_party_id,{...first,'Idempotency-Key':key()})).status,412);
+  assert.equal((await p3('GET',root+'/foundation','P3FoundationResponse',stranger)).status,404);
+  const card=ok(await p3('POST',root+'/card-imports','P3CardResponse',artist,
+   {photo_asset_ids:[face.id],document_asset_id:null,display_video_asset_id:null,consent_id:grant.id,source_note:'synthetic proven provenance'},
+   artist.personal_party_id,headers()));
+  assert.equal(card.status,'IN_REVIEW');
+  assert.equal(ok(await p3('GET',root+'/card-imports','P3CardPageResponse')).items[0].id,card.id);
+  const cardUrl='/phase3/card-imports/'+card.id;
+  assert.equal(ok(await p3('GET',cardUrl,'P3CardResponse',reviewer,undefined,null)).id,card.id);
+  assert.equal((await p3('GET',cardUrl,'P3CardResponse',stranger,undefined,null)).status,403);
+  assert.equal(ok(await p3('GET','/phase3/reviews?kind=CARD_IMPORT','P3ReviewQueueResponse',reviewer,undefined,null)).items[0].id,card.id);
+  const raw='/phase3/review-assets/'+card.id+'/'+face.id;
+  assert.equal((await p3('GET',raw,null,reviewer,undefined,null,{Range:'bytes=0-8'})).bytes.toString(),'synthetic');
+  assert.equal((await p3('GET',raw,null,stranger,undefined,null)).status,403);
+  const returned=ok(await p3('POST',cardUrl+'/decisions','P3CardResponse',reviewer,{decision:'RETURN',reason:'synthetic supplement needed'},null,headers(card)));
+  assert.equal(returned.status,'NEEDS_MATERIAL');
+  const resubmitted=ok(await p3('POST',root+'/card-imports','P3CardResponse',artist,
+   {...card.material,photo_asset_ids:[face.id,full.id],replacement:{record_id:card.id,object_version:returned.object_version}},artist.personal_party_id,headers()));
+  assert.equal(resubmitted.id,card.id);
+  assert.equal(resubmitted.status,'IN_REVIEW');
+  const decided=ok(await p3('POST',cardUrl+'/decisions','P3CardResponse',reviewer,{decision:'APPROVE',reason:'synthetic independent verification'},null,headers(resubmitted)));
+  assert.equal(decided.status,'APPROVED');
+  assert.equal(ok(await p3('GET',root+'/portraits','P3PortraitResponse')),null);
+  const photos={reference_assets:{FRONT_HALF:face.id,FRONT_FULL:full.id,SIDE_HEAD:side.id},consent_id:grant.id};
+  const ph=headers(),portrait=ok(await p3('POST',root+'/portraits','P3PortraitResponse',artist,photos,artist.personal_party_id,ph));
+  assert.equal(portrait.status,'WAITING_SERVICE');
+  assert.equal(portrait.slots.length,3);
+  assert.equal(ok(await p3('POST',root+'/portraits','P3PortraitResponse',artist,photos,artist.personal_party_id,ph)).id,portrait.id);
+  assert.equal(ok(await p3('GET','/phase3/portrait-groups/'+portrait.id,'P3PortraitResponse',reviewer,undefined,null)).reference_assets.SIDE_HEAD,side.id);
+  const transfers='/../media/transfers';
+  const tx=ok(await p3('POST',transfers,'P3TransferResponse',artist,{target_kind:'ARTIST',target_id:person.id,purpose:'ARTIST_PHOTO',
+    media_type:'image/jpeg',byte_size:20*1024*1024,content_sha256:'f'.repeat(64)},artist.personal_party_id,headers()));
+  assert.equal(tx.status,'WAITING_SERVICE');
+  assert.equal(ok(await p3('GET',transfers+'/'+tx.id,'P3TransferResponse')).id,tx.id);
+  assert.equal((await p3('GET',transfers+'/'+tx.id,'P3TransferResponse',stranger)).status,404);
+  assert.equal((await p3('POST',transfers+'/'+tx.id+'/parts','P3PartResponse',artist,{part_number:1},artist.personal_party_id,headers(tx))).status,409);
+  assert.equal((await p3('POST',transfers+'/'+tx.id+'/complete','P3TransferResponse',artist,{},artist.personal_party_id,headers(tx))).status,409);
+  assert.equal(ok(await p3('POST',transfers+'/'+tx.id+'/cancel','P3TransferResponse',artist,{},artist.personal_party_id,headers(tx))).status,'CANCELLED');
+  assert.deepEqual(ok(await p3('GET','/phase3/services','P3ServiceResponse')),
+   {storage:'NOT_CONFIGURED',image_generation:'NOT_CONFIGURED',content_review:'NOT_CONFIGURED'});
+  assert.equal(Number((await db.execute("SELECT COUNT(*) AS n FROM platform_jobs WHERE task_type='PHASE3_PORTRAIT'"))[0][0].n),0);
+
+  // Only this disposable worker uses injected suppliers. The HTTP instance installed above remains unconfigured.
+  const {createPortraits,createPortraitHandlers}=require('../src/modules/phase3/portraits');
+  const mock={party:artist.personal_party_id,approvedId:'synthetic-fixed-attempts',limit:3,async state(){return 'VERIFIED';},async ready(){}};
+  const available=createPortraits({db,resolvePrincipal,provider:mock});
+  const approve=await available.requestPortraits(artist.ctx,{...photos,person_id:person.id,avatar_id:standalone.id,
+   party_id:artist.personal_party_id,operation_key:ph['Idempotency-Key']});
+  assert.equal(approve.status,'IN_PROGRESS');
+  let generated=0;
+  const workerStorage={buffer:async k=>bytes.get(k),put:async(k,body,type)=>storageFactory().put({key:k,body,contentType:type})};
+  const handlers=createPortraitHandlers({db,storage:workerStorage,provider:{...mock,
+   async submit(position){generated++;return {body:Buffer.from('synthetic verified adapter result '+position),provider_request_id:'synthetic-image'};}},
+   moderation:{async run(){return {decision:'PASS',automated:true,provider_request_id:'synthetic-review'};}}});
+  const repoJobs=require('../src/infrastructure/jobs/repository').createJobRepository(db);
+  const worker=require('../src/worker/runner').createWorker({repository:repoJobs,handlers});
+  for(let n=0;n<3;n++)assert.equal(await worker.tick(),true);
+  const rw='/phase3/portrait-groups/'+portrait.id;
+  let approval=ok(await p3('GET',rw,'P3PortraitResponse',reviewer,undefined,null));
+  assert.equal(approval.status,'REVIEW');
+  assert.ok(ok(await p3('GET',root+'/portraits','P3PortraitResponse')).slots.every(s=>s.candidate_asset_id===null));
+  for(const slot of approval.slots){
+   approval=ok(await p3('POST',rw+'/decisions','P3PortraitResponse',reviewer,
+     {position:slot.position,decision:'APPROVE',reason:'synthetic signed review'},null,headers(approval)));
+  }
+  assert.equal(approval.status,'DELIVERED');
+  const delivered=ok(await p3('GET',root+'/portraits','P3PortraitResponse')).slots[0].candidate_asset_id;
+  assert.equal((await p3('GET','/assets/'+delivered+'/content')).response.status,200);
+  ok(await call('POST','/people/'+person.id+'/records/'+grant.id+'/withdrawals',artist,{reason:'synthetic scope withdrawn'},
+   artist.personal_party_id,headers(grant)));
+  assert.equal((await p3('GET','/assets/'+delivered+'/content')).status,409);
+  assert.equal(ok(await p3('GET',root+'/portraits','P3PortraitResponse')).status,'RESTRICTED');
+  assert.equal(generated,3);
+  assert.equal(Number((await db.execute("SELECT used_attempts FROM phase3_image_budget WHERE approved_budget_id=?",[mock.approvedId]))[0][0].used_attempts),3);
+  const descriptor={provider_kind:'ObjectStorageProvider',provider_code:'aliyun-oss',capability_code:'private_assets',environment:'SANDBOX'};
+  const inspection={implemented:true,configured:true,config_revision:'synthetic-multipart'};
+  const ready=require('../src/modules/providers/readiness').createReadinessRepository(db,{authorizeChange:async()=>true,verifyEvidence:async()=>true});
+  await ready.record({...descriptor,current_status:'SANDBOX_VERIFIED',config_revision:inspection.config_revision,
+   expected_version:0,evidence_ref:'synthetic:provider-fixture'},{actor_ref:'synthetic:disposable-test'});
+  const image=Buffer.from('ffd8ff00d9','hex'),hash=createHash('sha256').update(image).digest('hex');
+  let uploads=0,completions=0,received=false;
+  const fake=()=>({...storageFactory(),identity:descriptor,inspect:()=>inspection,async begin(){uploads++;return 'synthetic-upload';},
+    async parts(){return received?[{PartNumber:'1',Size:String(image.length),ETag:'"0123456789abcdef0123456789abcdef"'}]:[];},
+    async signPart(_key,_id,number,size){assert.equal(number,1);assert.equal(size,image.length);
+     return {url:'https://uploads.example.invalid/synthetic',headers:{'content-length':String(size)},expires_at:new Date(Date.now()+30000).toISOString()};},
+    async complete(obj){completions++;bytes.set(obj,image);},
+    async stream(obj){const content=bytes.get(obj);return {stream:require('node:stream').Readable.from([content]),headers:{'content-length':content.length}};}
+  });
+  const isolated=createAccountApi({db,secret,supplyEnv:{NODE_ENV:'test',PM04_PRIVATE_MULTIPART_APPROVED:'true'},supplyStorageFactory:fake}).listen(0,'127.0.0.1');
+  try{
+   await new Promise(resolve=>isolated.once('listening',resolve));
+   const endpoint='http://127.0.0.1:'+isolated.address().port+'/api/v1/artists';
+   const callTransfer=(url,schema,body,h)=>p3('POST',transfers+url,schema,artist,body,artist.personal_party_id,h,endpoint);
+   const start=headers(),spec={target_kind:'ARTIST',target_id:person.id,purpose:'ARTIST_PHOTO',media_type:'image/jpeg',byte_size:image.length,content_sha256:hash};
+   const begun=ok(await callTransfer('','P3TransferResponse',spec,start));
+   assert.equal(begun.status,'UPLOADING');
+   assert.equal(ok(await callTransfer('','P3TransferResponse',spec,start)).id,begun.id);
+   const part=ok(await callTransfer('/'+begun.id+'/parts','P3PartResponse',{part_number:1},headers(begun)));
+   assert.equal(part.method,'PUT');
+   received=true;
+   const completion=headers(begun);
+   const done=ok(await callTransfer('/'+begun.id+'/complete','P3TransferResponse',{},completion));
+   assert.equal(done.status,'COMPLETE');
+   assert.equal(done.file.integrity,'VERIFIED');
+   assert.equal(done.file.moderation,'PENDING');
+   assert.equal(ok(await callTransfer('/'+begun.id+'/complete','P3TransferResponse',{},completion)).file.record_id,done.file.record_id);
+   assert.equal(uploads,1);
+   assert.equal(completions,1);
+  }finally{
+   await new Promise(resolve=>{isolated.close(resolve);isolated.closeAllConnections();});
+  }
+  const out=process.env.JX_PHASE3_FIXTURE_OUTPUT;
+  if(out)await fs.writeFile(out,JSON.stringify({synthetic_only:true,cases:p3Fixtures}));
+ });
 
  // The same normal merchant identity is needed before service specifications, not first at delegated upload.
  const agencyIdentity=await repo.createPerson(agency.ctx,{party_id:agency.personal_party_id,display_name:'synthetic agency actor',operation_key:key()});await verify(agency,agencyIdentity,'ADULT',randomBytes(32).toString('hex'));
