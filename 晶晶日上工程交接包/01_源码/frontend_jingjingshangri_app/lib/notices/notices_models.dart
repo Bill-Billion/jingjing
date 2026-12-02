@@ -181,6 +181,9 @@ class NoticeRecord {
           ? NoticeHistorySnapshot(data['notice_acknowledgement'], data['submission']['notice_id'])
           : null;
   String get kind => raw['kind'];
+  String? get submissionNoticeTitle => originalNoticeSnapshot?.notice['title'] as String?;
+  String? get submissionCreatedAt =>
+      kind == 'SUBMISSION' && v5Date(raw['created_at']) ? raw['created_at'] as String : null;
   String get status => raw['current_status'];
   int get version => raw['object_version'];
   String get title => kind == 'NOTICE'

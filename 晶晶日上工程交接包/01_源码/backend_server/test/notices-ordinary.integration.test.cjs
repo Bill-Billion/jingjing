@@ -242,7 +242,9 @@ test('ordinary publishing and same-notice cooperation in isolated MySQL',{skip:!
   await t.test('closing ordinary notice blocks new submissions while historical quote remains unchanged',async()=>{
    const before=await trade.read(buyer.ctx,{record_id:quote.id,party_id:buyer.personal_party_id});
    assert.equal(ok(await call('GET','/notices/records/'+published.id)).current_status,'WITHDRAWN');
-   bad(await call('GET','/notices/catalog/'+published.id,seller,undefined,null),'NOTICE_NOT_OPEN');
+   const hidden=await call('GET','/notices/catalog/'+published.id,seller,undefined,null);
+   bad(hidden,'NOTICE_NOT_OPEN');
+   assert.deepEqual(hidden.error.details,[{field:'notice',reason:'WITHDRAWN'}]);
    bad(await call('POST','/notices/submissions',seller,{rule_id:rule.id,submission:{...S.submission,notice_id:published.id}},seller.personal_party_id,headers()),'NOTICE_NOT_OPEN');
    const stored=await trade.read(buyer.ctx,{record_id:quote.id,party_id:buyer.personal_party_id});
    assert.deepEqual(stored,before);
@@ -252,6 +254,7 @@ test('ordinary publishing and same-notice cooperation in isolated MySQL',{skip:!
    const make=async()=>ok(await call('POST','/notices/submissions',seller,{rule_id:rule.id,submission:{...S.submission,notice_id:n.id}},seller.personal_party_id,headers()));
    const pending=await make(),sent=ok(await approve(await make()));
    const history=[ok(await read(pending,seller)),ok(await read(sent,seller))];
+   for(const row of history)assert.match(row.created_at,/^\d{4}-\d\d-\d\dT.*Z$/);
    const count=async()=>Number((await db.execute("SELECT COUNT(*) n FROM ops_events WHERE domain='NOTICES' AND event_code='NOTICE_WITHDRAWN' AND record_id IN (?,?)",[pending.id,sent.id]))[0][0].n);
    const h=headers(n),body={reason:'Synthetic notice no longer available'};
    const closed=ok(await call('POST','/notices/records/'+n.id+'/close',buyer,body,buyer.personal_party_id,h));

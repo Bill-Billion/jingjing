@@ -4,6 +4,7 @@ import '../account/account_api.dart';
 import '../account/account_session.dart';
 import '../stock/v5_support.dart';
 import '../trade/trade_models.dart';
+import 'audition_location.dart';
 import 'auditions_models.dart';
 
 class AuditionsApi extends V5Api {
@@ -93,6 +94,61 @@ class AuditionsApi extends V5Api {
             if (invitationId == null && city?.isNotEmpty == true) 'city': city,
             if (invitationId != null) 'invitation_id': key(invitationId)
           });
+
+  Future<V5Page<({AuditionOffer offer, int distance})>> nearby({
+    required AuditionGrid origin,
+    required String city,
+    required String keyword,
+    String? cursor,
+  }) async {
+    const radius = 100, limit = 20;
+    if (city.runes.length > 100 || keyword.runes.length > 100) {
+      throw const AccountError(400, 'INVALID_DISTANCE_QUERY');
+    }
+    final epoch = session.epoch;
+    final data = await session.readAuditionDistances({
+      'origin': origin.toJson(),
+      'consent': {
+        'purpose': 'PUBLIC_AUDITION_DISTANCE',
+        'notice_version': 'audition-distance-v1',
+        'accepted': true,
+      },
+      'max_distance_km': radius,
+      if (city.isNotEmpty) 'city': city,
+      if (keyword.isNotEmpty) 'q': keyword,
+      'limit': limit,
+      if (cursor != null) 'cursor': cursor,
+    });
+    check(epoch, null);
+    final next = data['next_cursor'], returnedCity = data['city'];
+    v5Require(data.length == 7 &&
+        data['basis'] == 'DECLARED_SERVICE_AREA_GRID' &&
+        data['approximate'] == true &&
+        data['distance_unit'] == 'KM_CEILING' &&
+        data['max_distance_km'] is int &&
+        data['max_distance_km'] == radius &&
+        data.containsKey('city') &&
+        (returnedCity == null || returnedCity is String) &&
+        data.containsKey('next_cursor') &&
+        (next == null ||
+            next is String &&
+                next.isNotEmpty &&
+                next.length <= 512 &&
+                next != cursor));
+    final items = v5Rows(data['items'], max: limit).map((row) {
+      final item = v5Map(row);
+      final distance = item['distance_km'];
+      final offer = AuditionOffer(item['offer']);
+      v5Require(item.length == 2 &&
+          distance is int &&
+          distance >= 0 &&
+          distance <= radius &&
+          offer.raw['mode'] == 'OFFLINE');
+      return (offer: offer, distance: distance as int);
+    }).toList();
+    return V5Page(items, next as String?);
+  }
+
   Future<AuditionOffer> offer(String id, {String? invitationId}) async {
     key(id);
     String? cursor;

@@ -337,7 +337,9 @@ class _NoticeScreenState extends State<_NoticeScreen> {
                     onTap: () => Navigator.pop(sheetContext, kind)),
             ])));
     if (!mounted || selected == null || busy || t != ticket ||
-        epoch != widget.session.epoch || party != widget.session.partyId) return;
+        epoch != widget.session.epoch || party != widget.session.partyId) {
+      return;
+    }
     go('/notices/submit?noticeId=$noticeId&kind=$selected');
   }
 
@@ -357,7 +359,9 @@ class _NoticeScreenState extends State<_NoticeScreen> {
             ])));
     if (!mounted || selected == null || selected == recordKind || busy ||
         t != ticket || epoch != widget.session.epoch ||
-        party != widget.session.partyId) return;
+        party != widget.session.partyId) {
+      return;
+    }
     setState(() { recordKind = selected; changedKind = true; });
     await load();
   }
@@ -640,7 +644,6 @@ class _NoticeScreenState extends State<_NoticeScreen> {
               appNotice(cursor == null
                   ? '当前筛选没有仍有效的已审公开通告。'
                   : '本页没有符合条件的通告，可继续读取下一页。'),
-            tradeButton('核对资格并发布通告', () => go('/notices/new')),
             tradeButton(
                 '我的投稿与接收箱', () => go('/notices/records?kind=SUBMISSION'),
                 outline: true),
@@ -907,12 +910,20 @@ class _NoticeScreenState extends State<_NoticeScreen> {
                     const SizedBox(width: 12),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                      Text(x.title, style: const TextStyle(
+                      Text(x.submissionNoticeTitle ?? x.title, style: const TextStyle(
                           fontSize: 16, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 6),
                       if (x.kind == 'NOTICE')
                         Text('${noticeTypes[x.data['notice']['type']]} · ${x.data['notice']['city']} · 截止 ${tradeDate(x.data['notice']['valid_until'])}',
                             style: const TextStyle(fontSize: 12, color: AccountTheme.muted, height: 1.5)),
+                      if (x.kind == 'SUBMISSION') ...[
+                        if (x.submissionNoticeTitle != null)
+                          Text(x.title, style: const TextStyle(
+                              fontSize: 12, color: AccountTheme.muted)),
+                        if (x.submissionCreatedAt != null)
+                          Text('投稿时间 · ${tradeDate(x.submissionCreatedAt)}',
+                              style: const TextStyle(fontSize: 12, color: AccountTheme.muted)),
+                      ],
                       if (x.kind != 'SUBMISSION')
                         Text(noticeStates[x.status] ?? x.status,
                             style: const TextStyle(fontSize: 12, color: AccountTheme.accent)),

@@ -68,12 +68,22 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  for (final mode in ['points', 'scout']) {
-    testWidgets('独立$mode页读取本人同一本真实账本且不混入消费余额', (t) async {
+  for (final (mode, active) in [('points', false), ('scout', false), ('scout', true)]) {
+    testWidgets('独立$mode页读取本人账本且区分会员资格 $active', (t) async {
       late FakeAccountAdapter a;
       a = FakeAccountAdapter(handler: (r) {
         if (r.path == '/api/v1/wallet/summary') {
-          return envelope(walletSummary());
+          final summary = walletSummary();
+          if (active) {
+            summary['membership'] = {
+              ...summary['membership'] as Map<String, dynamic>,
+              'active': true,
+              'level': 1,
+              'valid_until': '2099-01-01T00:00:00.000Z',
+              'reason': null,
+            };
+          }
+          return envelope(summary);
         }
         if (r.path == '/api/v1/wallet/rules') {
           return envelope({
@@ -98,10 +108,15 @@ void main() {
         await reveal(t, find.text('下一成长等级'));
         await reveal(t, progress(290 / 10000));
         expect(progress(290 / 10000).hitTestable(), findsOneWidget);
-        await reveal(t, find.text('本会员年充值进度'));
+        final heading = active ? '下次续年充值进度' : '本会员年充值进度';
+        await reveal(t, find.text(heading));
         await reveal(t, progress(0));
         expect(progress(0).hitTestable(), findsOneWidget);
-        expect(find.text('尚未达到本版门槛'), findsOneWidget);
+        expect(find.text(active ? '尚未达到下次续年门槛' : '尚未达到本版门槛'), findsOneWidget);
+        if (active) {
+          expect(find.text('本期会员已生效。下方只显示尚未用于开通或续年的充值金额。'),
+              findsOneWidget);
+        }
         expect(find.text('可消费余额'), findsNothing);
       }
       expect(

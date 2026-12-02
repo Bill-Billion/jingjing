@@ -1,5 +1,17 @@
 # PM04 当前执行入口
 
+**2026-12-02 最新执行入口。** 项目负责人已授权 PM04 第三阶段。先 [最终需求冻结](PM04_PHASE3_REQUIREMENTS_FREEZE_20261202.md)，再 [双端施工计划](PM04_PHASE3_DUAL_TRACK_20261202.md)、[阶段准入](PM04_PHASE3_PLAN_20261202.md)、[工作台规格](PM04_PHASE3_WORKBENCH_20261202.md)、[验收增量](PM04_PHASE3_CHANGE_TRACE_DELTA_20261202.csv) 及 [外部服务节点](../operations/PM04_PHASE3_EXTERNAL_GATE_20261202.md)。[P3-1 契约交接](PM04_PHASE3_CONTRACT_HANDOFF_20261202.md) 固定前后端共享接口版本。旧草案的模型待选、角色/品牌/故事匹配与对标视频、UI 负责新业务设计及 OSS 最后采购已由本批决议替代。既有验收和 G2 状态保留。
+
+
+**2026-12-02 当前入口。** [G2 联合候选与定向验证](qa18/G2_JOINT_CLOSEOUT_20261202.md) · [第三阶段决议与执行草案](PM04_PHASE3_PLAN_20261202.md) · [151 项、18 组、12 链及 43 项原剩余义务映射](PM04_PHASE3_CHANGE_TRACE_20261202.csv) · [工作台及前端/UI交接](PM04_PHASE3_WORKBENCH_20261202.md) · [易用性登记](../reviews/pm04/USABILITY_BACKLOG.md) · [九类外部服务](../operations/EXTERNAL_READINESS.md)。[V5.2 前端修改记录](../reviews/pm04/V52_APP_PLAZA_HOME_20261202.md)另载已实现首页和本轮五栏设计边界；G2 接手以最新回执为准，前期快照不代表当前状态。继续沿用现有 PM04 看板，第三阶段产品开发等待审阅后启动。以下保留前期快照。
+
+
+**2026-12-01 G2：PR44 前端差量已出候选。** 定位代码待 Android 验证；FE-06 已补监护失权等端侧缺口，主动休息提醒待后端信号，联合验收未开始。[前端回执](../reviews/pm04/G2_FRONTEND_DELIVERY_20261201.md)（源码 `aef5b03e`）。UI 集中设计留第三阶段。按[第一批回执](qa18/G2_FIRST_BATCH_20261201.md)、[当前驾驶舱](PM04_DASHBOARD.md)、[前端交接](../reviews/pm04/G2_FRONTEND_HANDOFF_20261201.md)和[易用性清单](../reviews/pm04/USABILITY_BACKLOG.md)接续。
+
+G1 的原机测与测试工具记录见[机测入口](qa18/README.md)及[最终 Android 交付](qa18/S4_C_FINAL_ANDROID_DELIVERY_20261130.md)。原 151 条及正式审阅继续按原义务执行。
+
+## 以下为原PM04规划与历史起点
+
 本轮按用户要求执行：**双方先独立开发并集中交付，再固定双方准确版本安排整批联调，最后交维护者审核。** PM04 接续尚未验收的 PM03，不把发布计划当作阶段通过。2026-11-19 已核远端 PR40 仍为 OPEN/DRAFT，HEAD `0786030e88e905013c61e3d7e00c052c99301cde`。
 
 先读 [阶段计划](PM04_PLAN.md)、[需求冻结](PM04_REQUIREMENTS_FREEZE_20261118.md)，再读自己负责的 [后端指令](PM04_CORE_CODEX.md) 或 [前端指令](PM04_FRONTEND_CODEX.md)。[任务看板](PM04_DASHBOARD.md) 与 [离线驾驶舱](PM04_DASHBOARD.html) 的领取状态从 `docs/tasks/board.json#pm04_cycle_20261118` 生成；原始任务定义、原包和清单另行 [归档](../sources/pm04-20261118/README.md)。

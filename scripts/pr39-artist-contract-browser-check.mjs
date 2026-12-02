@@ -1,3 +1,4 @@
+import { verifyArtistRecordReference } from './test-fixtures/artist-record-reference.mjs'
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {spawn,execFileSync} from 'node:child_process'
@@ -17,7 +18,7 @@ async function scenario(decision){
  const client=await actor('artist'),operator=await actor('reviewer'),person='/artists/people/'+access.person_id
  async function goto(p,path){await p.goto(origin+path);await p.getByTestId('artists-refresh').waitFor();await p.waitForLoadState('networkidle')}
  async function field(p,k,v){await p.getByTestId('artists-field-'+k).fill(v)}
- async function submit(p,suffix){const wait=p.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith(suffix));const box=p.getByTestId('artists-form-confirm');if(await box.count())await box.check();await p.getByTestId('artists-form-submit').click();const r=await wait,j=await r.json();assert.equal(r.status(),200,JSON.stringify(j.error));await p.waitForLoadState('networkidle');await p.getByTestId('artists-record-id').filter({hasText:j.data.id}).waitFor({state:'attached'});return j.data}
+ async function submit(p,suffix){const wait=p.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith(suffix));const box=p.getByTestId('artists-form-confirm');if(await box.count())await box.check();await p.getByTestId('artists-form-submit').click();const r=await wait,j=await r.json();assert.equal(r.status(),200,JSON.stringify(j.error));await p.waitForLoadState('networkidle');await verifyArtistRecordReference(p,j.data.id);return j.data}
  async function classified(p,intro){for(const [key,value] of Object.entries(access.certification_materials)){await field(p,key,Array.isArray(value)?value.join('\n'):value)}await field(p,'personal_introduction',intro);await field(p,'resume','页面填写的合成履历 '+decision)}
  if(decision==='APPROVE'){
   await goto(client,person+'/services/new');await client.getByTestId('artists-field-spec_id').selectOption('free:AVATAR_CREATION');await client.getByTestId('artists-field-avatar_id').selectOption(access.avatar_id);assert.match(await client.getByTestId('artists-free-offer').innerText(),/永久免费/);let free=await submit(client,'/free-services');assert.equal(free.id,access.free_creation_id);assert.equal(free.data.price_minor,0);assert.equal(await client.getByTestId('artists-service-quote').count(),0);assert.match(await client.getByTestId('artists-service-details').innerText(),/等待人工/)

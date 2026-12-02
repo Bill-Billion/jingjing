@@ -15,7 +15,7 @@ class RestUsage {
         value['timezone'] != 'Asia/Shanghai' ||
         !integer(value['day_seconds']) ||
         !integer(value['reminder_seconds']) ||
-        !(m == 0 || m is int && m >= 15 && m <= 240) ||
+        !integer(m, 240) ||
         value['rest_due'] is! bool ||
         !(value['seconds_until_reminder'] == null ||
             integer(value['seconds_until_reminder'])) ||
@@ -106,6 +106,11 @@ class RestUsageController extends ChangeNotifier {
     visible = value;
     generation++;
     _cancel();
+    // A reminder from before a lock/background transition is not current.
+    // Re-read the server state before showing it again.
+    data = null;
+    nightVisible = false;
+    error = null;
     busy = false;
     if (value && session.isLoggedIn) unawaited(refresh());
     _publish();

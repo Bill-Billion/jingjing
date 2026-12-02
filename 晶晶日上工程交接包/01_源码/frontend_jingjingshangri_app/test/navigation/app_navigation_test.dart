@@ -17,13 +17,14 @@ Future<void> frames(WidgetTester tester) async {
 }
 
 Future<void> openApp(WidgetTester tester, AccountSession session,
-    {String route = '/', bool oldLocalToken = false}) async {
+    {String route = '/', bool oldLocalToken = false,
+    Size viewport = const Size(390, 844)}) async {
   SharedPreferences.setMockInitialValues({
     'onboarding_seen_v12_3': true,
     if (oldLocalToken) 'auth_token': 'historical-token',
     if (oldLocalToken) 'auth_user': '{"nickname":"旧版姓名"}',
   });
-  tester.view.physicalSize = const Size(390, 844);
+  tester.view.physicalSize = viewport;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   tester.binding.platformDispatcher.defaultRouteNameTestValue = route;
@@ -117,7 +118,7 @@ void main() {
   testWidgets('栏目分别保留滚动位置，重复点击不归零，详情返回仍在原栏目', (tester) async {
     final adapter = FakeAccountAdapter();
     final session = (await tester.runAsync(() => contractSession(adapter)))!;
-    await openApp(tester, session);
+    await openApp(tester, session, viewport: const Size(390, 510));
     await tester.drag(find.byType(ListView), const Offset(0, -420));
     await frames(tester);
     final homePosition = sectionScroll(tester).position.pixels;
@@ -395,10 +396,12 @@ void main() {
           '/api/v1/privacy/usage',
           '/api/v1/artists/catalog',
           '/api/v1/directory/featured-artists',
+          '/api/v1/auditions/catalog',
           '/api/v1/stock/catalog',
           '/api/v1/notices/catalog',
           '/api/v1/artists/catalog',
           '/api/v1/directory/featured-artists',
+          '/api/v1/auditions/catalog',
           '/api/v1/stock/catalog',
           '/api/v1/notices/catalog',
           '/api/v1/auditions/catalog',

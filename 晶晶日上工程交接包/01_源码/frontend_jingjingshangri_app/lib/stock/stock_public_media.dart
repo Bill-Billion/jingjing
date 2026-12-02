@@ -18,10 +18,14 @@ class StockPublicMediaView extends StatefulWidget {
       required this.session,
       required this.offer,
       this.compact = false,
+      this.editorialAspectRatio,
       this.onRefreshOffer});
   final AccountSession session;
   final StockOffer offer;
   final bool compact;
+  // A cover-only variant for the plaza. The media identity and authorization
+  // lifecycle stay identical to the standard catalogue and detail views.
+  final double? editorialAspectRatio;
   final VoidCallback? onRefreshOffer;
   @override
   State<StockPublicMediaView> createState() => _StockPublicMediaViewState();
@@ -198,14 +202,15 @@ class _StockPublicMediaViewState extends State<StockPublicMediaView> {
     _scheduleVisibility();
     final media = _media, image = _image;
     final poster = AspectRatio(
-        aspectRatio: 16 / 9,
+        aspectRatio: widget.editorialAspectRatio ?? 16 / 9,
         child: ColoredBox(
             color: AccountTheme.surface,
             child: image == null
                 ? _placeholder()
                 : Image(
                     image: image,
-                    fit: BoxFit.contain,
+                    fit: widget.editorialAspectRatio == null
+                        ? BoxFit.contain : BoxFit.cover,
                     semanticLabel: '${widget.offer.title}的已审核预览封面',
                     errorBuilder: (_, __, ___) {
                       scheduleMicrotask(() {
@@ -218,6 +223,28 @@ class _StockPublicMediaViewState extends State<StockPublicMediaView> {
                       });
                       return _placeholder();
                     })));
+    if (widget.editorialAspectRatio != null) {
+      return Stack(children: [
+        poster,
+        if (media != null)
+          Positioned(
+            top: 8,
+            right: 8,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.black87,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                child: Text(stockDuration(media.previewDurationMs),
+                    semanticsLabel: '预览时长 ${stockDuration(media.previewDurationMs)}',
+                    style: const TextStyle(color: Colors.white, fontSize: 11)),
+              ),
+            ),
+          ),
+      ]);
+    }
     return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

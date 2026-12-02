@@ -216,7 +216,7 @@ class TradeApi {
           '/api/v1/trade/payments/${record.id}/reconciliation',
           {
             'transaction_id':
-                record.data['provider'] == 'ALIPAY' ? null : transaction
+                record.data['provider'] == 'APPLE' ? transaction : null
           },
           kind: 'PAYMENT');
     }

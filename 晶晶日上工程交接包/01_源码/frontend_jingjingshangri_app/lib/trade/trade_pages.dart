@@ -548,15 +548,17 @@ class _TradeDetailState extends State<_TradeDetail> {
       mutate('建立指定节点付款记录', '/api/v1/trade/payments',
           () => api.payment(order, installment['key']),
           facts: [
-            tradeFact('节点', tradeTriggers[installment['trigger']]),
+            tradeFact('订单', order.title),
+            tradeFact('付款阶段', installmentLabel(order, installment)),
             tradeFact('本次金额', tradeMoney(installmentAmount(installment))),
+            tradeFact('付款渠道', tradeChannel(order.quote['channel'])),
             const Text(bool.fromEnvironment('CLIENT_TEST_ONLY')
                 ? '接下来选择模拟付款结果，不会真实扣款。'
                 : '此操作不会在客户端发起实际支付。')
           ]);
 
   Future<void> cancel() async {
-    final input = TextEditingController();
+    var input = '';
     final reason = await showDialog<String>(
         context: context,
         builder: (c) => AlertDialog(
@@ -564,7 +566,7 @@ class _TradeDetailState extends State<_TradeDetail> {
                     ? '取消订单并释放制作权益'
                     : '取消未付款订单'),
                 content: TextField(
-                    controller: input,
+                    onChanged: (value) => input = value,
                     maxLength: 2000,
                     maxLines: 4,
                     decoration: const InputDecoration(labelText: '请填写取消理由')),
@@ -573,10 +575,9 @@ class _TradeDetailState extends State<_TradeDetail> {
                       onPressed: () => Navigator.pop(c),
                       child: const Text('返回')),
                   FilledButton(
-                      onPressed: () => Navigator.pop(c, input.text.trim()),
+                      onPressed: () => Navigator.pop(c, input.trim()),
                       child: const Text('核对取消'))
                 ]));
-    input.dispose();
     if (!mounted || reason == null || reason.isEmpty) return;
     final r = record!;
     await mutate('确认取消订单', '/api/v1/trade/orders/${r.id}/cancellation',
@@ -729,7 +730,7 @@ class _TradeDetailState extends State<_TradeDetail> {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: AccountTheme.border)),
                 child: Material(type: MaterialType.transparency, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text(tradeTriggers[i['trigger']]!,
+                  Text(installmentLabel(r, i),
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
                   SelectableText(tradeMoney(tradeRows(i['allocations'])
@@ -756,11 +757,11 @@ class _TradeDetailState extends State<_TradeDetail> {
                 ])))
           else ...[
           tradeFact(
-              tradeTriggers[i['trigger']]!,
+              installmentLabel(r, i),
               tradeMoney(tradeRows(i['allocations'])
                   .fold(0, (a, v) => a + (v['amount_minor'] as int)))),
           ExpansionTile(
-              title: Text('${tradeTriggers[i['trigger']]} · 分项金额'),
+              title: Text('${installmentLabel(r, i)} · 分项金额'),
               children: [
                 for (final a in tradeRows(i['allocations']))
                   tradeFact(
@@ -1006,7 +1007,7 @@ class _TradeDetailState extends State<_TradeDetail> {
               ? '本测试版本使用模拟支付。选择结果后由服务器核对本笔订单，不会扣款。'
               : '当前客户端不能发起实际支付。可以建立并核对原付款记录，真实结果以服务器核对为准。未开通渠道将返回暂不可用。'),
           for (final i in tradeInstallments(r.quote)) ...[
-            Text(tradeTriggers[i['trigger']]!,
+            Text(installmentLabel(r, i),
                 style:
                     const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
@@ -1108,6 +1109,22 @@ class _TradeDetailState extends State<_TradeDetail> {
                     p.data['accepted'][stage] == p.data['current'][stage])));
   }
 
+  String installmentLabel(TradeRecord order, Map<String, dynamic> installment) {
+    final participation = order.quote['participation'];
+    if (participation is Map) {
+      final terms = tradeMap(participation['terms']);
+      for (final step in tradeRows(terms['installments'])) {
+        final milestone = step['milestone'];
+        if (step['key'] == installment['key'] &&
+            milestone is String &&
+            milestone.isNotEmpty) {
+          return milestone;
+        }
+      }
+    }
+    return tradeTriggers[installment['trigger']]!;
+  }
+
   Map<String, dynamic>? cashierInstallment(TradeRecord order) {
     for (final installment in tradeInstallments(order.quote)) {
       if (installment['key'] == widget.installmentKey) return installment;
@@ -1144,13 +1161,13 @@ class _TradeDetailState extends State<_TradeDetail> {
                 style: const TextStyle(fontSize: 32,
                     color: AccountTheme.accent, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
-            Text(tradeTriggers[installment['trigger']]!,
+            Text(installmentLabel(order, installment),
                 style: const TextStyle(fontSize: 14, color: AccountTheme.muted)),
           ])),
       _tradeReadPanel('对应原订单', [
         Text(order.title,
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-        tradeFact('订单编号', shortSupplyId(order.id)),
+        tradeReference('订单编号', order.id),
         tradeFact('合同现金总额', tradeMoney(order.amount)),
         tradeFact('当前订单记账收款', tradeMoney(financial['received_minor'])),
         tradeFact('当前订单记账退款', tradeMoney(financial['refunded_minor'])),
@@ -1175,7 +1192,10 @@ class _TradeDetailState extends State<_TradeDetail> {
                         fontWeight: FontWeight.w700))),
           ])),
       const SizedBox(height: 8),
-      appNotice('托管消费余额尚未接通，当前不能用于支付。账面余额不代表可支付金额；本页不会切换原订单渠道。'),
+      if (channel == 'CUSTODY' && isolatedCustodyCheckout)
+        appNotice('使用隔离测试余额，结果记入本机测试账本。付款失败会释放预留金额。')
+      else
+        appNotice('托管消费余额尚未接通，当前不能用于支付。账面余额不代表可支付金额；本页不会切换原订单渠道。'),
       if (original != null)
         tradeSection('本节点原付款', [
           tradeFact('付款编号', shortSupplyId(original.id)),
@@ -1202,7 +1222,7 @@ class _TradeDetailState extends State<_TradeDetail> {
             controlAffinity: ListTileControlAffinity.leading,
             title: const Text('我已核对本次金额、合同服务方与对应付款节点'),
             value: cashierConfirmed,
-            onChanged: locked || !ready || channel == 'CUSTODY'
+            onChanged: locked || !ready || (channel == 'CUSTODY' && !isolatedCustodyCheckout)
                 ? null
                 : (value) => setState(() => cashierConfirmed = value ?? false)),
     ];
@@ -1215,7 +1235,7 @@ class _TradeDetailState extends State<_TradeDetail> {
     final canCreate = installment != null &&
         order.isBuyer(api.owner()) &&
         ['OPEN', 'PARTIALLY_PAID'].contains(order.status) &&
-        order.quote['channel'] != 'CUSTODY' &&
+        (order.quote['channel'] != 'CUSTODY' || isolatedCustodyCheckout) &&
         installmentReady(order, installment['trigger']);
     final back = OutlinedButton(
         onPressed: locked ? null : () => open(order.id),
@@ -1231,7 +1251,7 @@ class _TradeDetailState extends State<_TradeDetail> {
                           : null,
               child: Text(original != null
                   ? '查看本节点原付款'
-                  : order.quote['channel'] == 'CUSTODY'
+                  : order.quote['channel'] == 'CUSTODY' && !isolatedCustodyCheckout
                       ? '托管消费尚未接通'
                       : '建立本节点付款记录'));
     return LayoutBuilder(builder: (context, constraints) {
@@ -1292,7 +1312,7 @@ class _TradeDetailState extends State<_TradeDetail> {
           appNotice('全额制作权益，无现金收款；按开工核销约定执行。'),
         for (final installment in tradeInstallments(r.quote))
           tradeFact(
-              tradeTriggers[installment['trigger']]!,
+              installmentLabel(r, installment),
               tradeMoney(tradeRows(installment['allocations'])
                   .fold(0, (sum, row) => sum + (row['amount_minor'] as int)))),
       ]),
@@ -1370,7 +1390,9 @@ class _TradeDetailState extends State<_TradeDetail> {
                   color: AccountTheme.text)),
           const Divider(),
           tradeFact('原订单', r.orderId),
-          tradeFact('付款节点', r.data['installment_key']),
+          tradeFact('付款节点',
+              tradePaymentLineLabels[r.data['installment_key']] ??
+                  r.data['installment_key']),
           const Text('付款编号 · 保留原记录用于核对',
               style: TextStyle(fontSize: 12, color: AccountTheme.muted)),
           SelectableText(r.id, style: const TextStyle(fontSize: 12))
@@ -1478,7 +1500,8 @@ class _TradeDetailState extends State<_TradeDetail> {
           tradeFact('原付款', r.data['payment_id']),
           tradeFact('金额', tradeMoney(r.amount), accent: true),
           for (final a in tradeRows(r.data['allocations']))
-            tradeFact('明细 ${a['line_id']}', tradeMoney(a['amount_minor'])),
+            tradeFact('明细 ${tradePaymentLineLabels[a['line_id']] ?? a['line_id']}',
+                tradeMoney(a['amount_minor'])),
           tradeFact('原因', r.data['reason'])
         ]),
         ...refundChannelFacts(r),

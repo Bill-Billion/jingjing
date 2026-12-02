@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show FontVariation;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -174,10 +173,6 @@ class _AppShellState extends State<AppShell> {
             () => _open('/notices/new')),
         _entry('我的通告与投稿', '逐项查看发布、投稿、合作意向和客服处理。', Icons.inbox_outlined,
             () => _open('/notices/records?kind=SUBMISSION')),
-        _entry('公开项目与角色', '查看当前公开项目与可申请角色。', Icons.movie_filter_outlined,
-            () => _open('/projects/catalogue')),
-        _entry('商业委托', '按实际资格提交或处理商单提案。', Icons.work_outline,
-            () => _open('/gigs')),
       ];
 
   Widget supplyBusinessIntro(String title, String description) => Padding(
@@ -397,23 +392,15 @@ class _AppShellState extends State<AppShell> {
             AuditionsPage(embedded: true, initialCity: _city)
           else
             ..._audition(),
-          _entry('我的预约', '处理接单、交付和退款。', Icons.event_outlined,
-              () => _open('/auditions/bookings')),
-          _entry('试镜服务与接单', '本人设置服务并管理预约。', Icons.perm_identity_outlined,
-              () => _open('/auditions/offers')),
         ],
       2 => [
           if (session.isLoggedIn)
             NoticesPage(embedded: true, initialCity: _city)
           else
             ..._notices(),
-          _entry('发布通告', '核对身份资格后填写要求。', Icons.edit_outlined,
-              () => _open('/notices/new')),
-          _entry('我的通告与投稿', '查看发布、投稿与合作意向。', Icons.inbox_outlined,
-              () => _open('/notices/records?kind=SUBMISSION')),
-          _entry('公开项目与角色', '查看当前项目与可申请角色。', Icons.movie_filter_outlined,
+          _entry('公开项目与角色', '查看当前公开项目与可申请角色。', Icons.movie_filter_outlined,
               () => _open('/projects/catalogue')),
-          _entry('商业委托', '按实际资格提交或处理提案。', Icons.work_outline,
+          _entry('商业委托', '按实际资格提交或处理商单提案。', Icons.work_outline,
               () => _open('/gigs')),
           _entry('权益兑换与抽奖', '核对实际活动规则。', Icons.redeem_outlined,
               () => _open('/redemption')),
@@ -739,7 +726,9 @@ class _PersonalWalletSummaryState extends State<_PersonalWalletSummary> {
       v5Require(result.raw['account_id'] == s.account?['id']);
       if (!mounted || t != ticket || s.epoch != epoch ||
           s.partyId != party || !s.isLoggedIn ||
-          !s.isOwner || s.party?['kind'] != 'PERSON') return;
+          !s.isOwner || s.party?['kind'] != 'PERSON') {
+        return;
+      }
       setState(() { summary = result; busy = false; });
     } catch (_) {
       if (!mounted || t != ticket || s.epoch != epoch || s.partyId != party) return;

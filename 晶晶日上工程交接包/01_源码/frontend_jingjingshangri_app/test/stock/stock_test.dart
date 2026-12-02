@@ -51,7 +51,11 @@ Map<String, dynamic> stockPurchase(
       'listing_id': stockId,
       'buyer_party_id': personId,
       'object_version': version,
-      'order_status': status == 'ACTIVE' ? 'PAID' : 'OPEN',
+      'order_status': switch (status) {
+        'ACTIVE' => 'PAID',
+        'REVOKED' => 'REFUNDED',
+        _ => 'OPEN',
+      },
       'contract_sha256': 'c' * 64,
       'data': {
         'status': status,
@@ -122,8 +126,9 @@ void main() {
           'next_cursor': null
         });
       }
-      if (r.path == '/api/v1/stock/seller-eligibility')
+      if (r.path == '/api/v1/stock/seller-eligibility') {
         return envelope(eligibility());
+      }
       if (r.path == '/api/v1/stock/participant-options') {
         return envelope({
           'items': [
@@ -416,12 +421,11 @@ void main() {
             (r) => r.path.endsWith('/read') || r.path.endsWith('/receipt')),
         isEmpty);
   });
-  for (final paid in [false, true]) {
-    testWidgets('已购页面付款=$paid 不预取私有内容，实际读取失败不开放收件', (t) async {
+  for (final status in ['AWAITING_PAYMENT', 'ACTIVE', 'REVOKED']) {
+    testWidgets('已购页面 $status 不预取私有内容，失败或撤权不开放收件', (t) async {
       final a = FakeAccountAdapter(handler: (r) {
         if (r.path.endsWith('/purchases/$orderId')) {
-          return envelope(
-              stockPurchase(status: paid ? 'ACTIVE' : 'AWAITING_PAYMENT'));
+          return envelope(stockPurchase(status: status));
         }
         if (r.path.endsWith('/content')) {
           return envelope({'code': 'PRIVATE_CONTENT_MISMATCH'},
@@ -438,7 +442,8 @@ void main() {
           child: MaterialApp(home: StockPage(mode: 'purchase', id: orderId))));
       await frames(t);
       expect(a.requests.where((r) => r.path.endsWith('/content')), isEmpty);
-      if (paid) {
+      if (status == 'ACTIVE') {
+        expect(find.text('尚未播放已购影片'), findsOneWidget);
         await reveal(t, find.text('受控播放已购作品'));
         await t.tap(find.text('受控播放已购作品'));
         await frames(t);
@@ -457,6 +462,11 @@ void main() {
             isNull);
       } else {
         expect(find.text('受控播放已购作品'), findsNothing);
+        expect(find.text('下载本次私有文件'), findsNothing);
+        if (status == 'REVOKED') {
+          expect(find.text('作品许可已撤回'), findsOneWidget);
+          expect(find.text('作品权限待核对'), findsNothing);
+        }
       }
       expect(
           a.requests.where(

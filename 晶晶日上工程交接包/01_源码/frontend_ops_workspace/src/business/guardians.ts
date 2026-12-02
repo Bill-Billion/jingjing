@@ -3,7 +3,7 @@ const evidence=()=>({...ids('evidence_asset_ids','本人的监护或审核依据
 const decisions=(decision:string,label:string)=>op(decision.toLowerCase(),label,'/guardians/records/:record_id/decisions',[fixed('decision','本次决定',decision),reason()],'none',true,['records'])
 export const guardians:Domain={key:'guardians',title:'监护管理与未成年退款',journal:'FAMILY PROTECTION',intro:'由监护人申请、孩子本人确认，再由独立人员核验；按原记录分别查看限制、信息处理和退款结果。',note:'只用获准的合成资料验证。实际儿童采集、建模、经营和收费关闭；消费同意不解锁付款。内容目录只提供独立审核的适龄预览。',sections:[
  {key:'records',label:'我的关系与申请',path:'/guardians/records',detail:'/guardians/records/:record_id',party:'none'},
- {key:'usage',label:'使用与休息提醒',path:'/guardians/links/:link_id/usage',party:'none'},
+ {key:'usage',label:'预留时段与休息规则',path:'/guardians/links/:link_id/usage',party:'none'},
  {key:'content',label:'已审核适龄预览',path:'/guardians/links/:link_id/content',party:'none',files:[{label:'查看本项适龄预览',path:'/guardians/links/:link_id/content/:listing_id/preview',party:'none',type:'video/mp4'}]},
  {key:'information',label:'监护人查询必要资料',path:'/guardians/links/:link_id/information',party:'none',query:[select('category','查询类别',[['PROFILE','账号展示资料'],['ARTIST_MATERIALS','素材目录'],['CONTENT','内容目录'],['TRANSACTIONS','原订单索引']])]},
  {key:'operations',label:'运营独立审核',path:'/guardians/operations/records',detail:'/guardians/operations/records/:record_id',party:'none'}],operations:[

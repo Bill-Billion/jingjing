@@ -45,9 +45,10 @@ class _RestReminderState extends State<RestReminder>
           child: Consumer<RestUsageController>(
               builder: (_, c, child) => Column(children: [
                     Expanded(child: child!),
-                    if (c.data?.due == true ||
-                        c.pending != null ||
-                        c.nightVisible)
+                    if (c.visible &&
+                        (c.data?.due == true ||
+                            c.pending != null ||
+                            c.nightVisible))
                       Material(
                           color: AccountTheme.canvas,
                           child: SafeArea(

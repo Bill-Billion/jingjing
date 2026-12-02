@@ -209,6 +209,7 @@ String communityError(Object error) {
         'REDEMPTION_STOCK_UNAVAILABLE': '该权益库存不足或已停止兑换，请刷新目录。',
         'LOTTERY_NOTICE_PERIOD': '奖池规则正在公示，尚未开放抽奖，请刷新查看开放时间。',
         'LOTTERY_NOTICE_EXCEEDS_PERIOD': '公示期超过活动结束时间，请工作人员调整活动窗口。',
+        'LOTTERY_STOCK_NOT_READY': '奖品库存不足或暂不可用。本次未扣分，请刷新后再核对。',
         'LOTTERY_STOCK_INSUFFICIENT': '奖品库存不足，本次未扣分，请刷新后再核对。',
         'REVIEW_FULFILLED_ORDER_REQUIRED':
             '这笔订单尚未同时满足正式付款、实际履约、无争议和双方独立要求，请先核对原订单。',
@@ -725,12 +726,16 @@ Widget communitySection(String title, List<Widget> children) => Container(
       const SizedBox(height: 14),
       ...children
     ])));
-Widget communityFact(String label, Object? value) => Padding(
+Widget communityFact(String label, Object? value) => Semantics(
+    container: true,
+    label: '$label: ${communityText(value)}',
+    excludeSemantics: true,
+    child: Padding(
     padding: const EdgeInsets.only(bottom: 10),
     child: Wrap(spacing: 12, runSpacing: 4, children: [
       Text(label, style: const TextStyle(color: AccountTheme.muted)),
       SelectableText(communityText(value), style: const TextStyle(height: 1.5))
-    ]));
+    ])));
 Widget communityField(TextEditingController c, String label,
         {int lines = 1, TextInputType? keyboard, bool enabled = true}) =>
     Padding(

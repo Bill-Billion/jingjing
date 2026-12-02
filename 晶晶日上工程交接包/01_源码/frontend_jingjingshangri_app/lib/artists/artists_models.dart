@@ -236,10 +236,11 @@ class ArtistAvatar {
 }
 
 class ArtistDetail {
-  ArtistDetail(this.person, this.avatars, this.halo);
+  ArtistDetail(this.person, this.avatars, this.halo, {this.allowedActions});
   final ArtistPerson person;
   final List<ArtistAvatar> avatars;
   final int halo;
+  final Set<String>? allowedActions;
   static ArtistDetail parse(dynamic v, String id) {
     final d = artistMap(v), person = ArtistPerson.parse(d['person']);
     artistRequire(person.id == id &&
@@ -250,7 +251,15 @@ class ArtistDetail {
         .map((x) => ArtistAvatar.parse(x, person))
         .toList();
     artistRequire(rows.map((x) => x.id).toSet().length == rows.length);
-    return ArtistDetail(person, rows, d['halo_level']);
+    Set<String>? actions;
+    if (d.containsKey('allowed_actions')) {
+      final values = artistList(d['allowed_actions']);
+      artistRequire(values.length <= artistActions.length &&
+          values.every((v) => v is String && artistActions.containsKey(v)) &&
+          values.toSet().length == values.length);
+      actions = Set<String>.unmodifiable(values.cast<String>());
+    }
+    return ArtistDetail(person, rows, d['halo_level'], allowedActions: actions);
   }
 }
 
@@ -568,6 +577,16 @@ class ArtistPage<T> {
   final List<T> items;
   final String? cursor;
 }
+
+String publicArtistReadError(AccountError error) => switch (error.code) {
+      'ARTIST_CONSENT_REQUIRED' => '公开授权已失效，这份资料暂不可查看。',
+      _ => switch (error.status) {
+          404 || 410 => '这份资料当前未公开，可能已下架。',
+          0 => '网络连接失败，请检查网络后重试。',
+          >= 500 => '暂时无法加载公开资料，请稍后重试。',
+          _ => artistError(error),
+        },
+    };
 
 String artistError(AccountError e, {bool writing = false}) => switch (e.code) {
       'CONTEXT_CHANGED' => '办事身份已变化，请重新打开本页。',

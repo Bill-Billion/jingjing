@@ -13,7 +13,42 @@ function createGuardianRepository(db,{resolvePrincipal=async()=>null}={}){
  const api={
  async invite(ctx,i){shape(i,['child_account_id','relationship','evidence_asset_ids','rule_id','valid_until','operation_key']);label(i.relationship,1000);require('../trade/policy').instant(i.valid_until);return db.withTransaction(async tx=>{const a=await actor(tx,ctx);await C.account(tx,id(i.child_account_id));if(i.child_account_id===a.id||(await C.person(tx,a.id)).age_band!=='ADULT'||(await C.person(tx,i.child_account_id)).age_band!=='MINOR'||i.valid_until<=await A.now(tx))throw error('GUARDIAN_IDENTITY_MISMATCH',409);await ownAssets(tx,a,i.evidence_asset_ids);const rule=await C.rule(tx,i.rule_id);return dto(await command(tx,a,'INVITE',i,async()=>{if(await A.one(tx,"SELECT id FROM guardian_records WHERE child_account_id=? AND kind='LINK' AND current_status IN ('INVITED','IN_REVIEW','ACTIVE','SUSPENDED') AND JSON_UNQUOTE(JSON_EXTRACT(data_json,'$.valid_until'))>? FOR UPDATE",[i.child_account_id,await A.now(tx)]))throw error('GUARDIAN_LINK_ALREADY_PENDING',409);return insert(tx,a,'LINK',a.id,i.child_account_id,null,'INVITED',{relationship:i.relationship,evidence_asset_ids:i.evidence_asset_ids,rule,valid_until:i.valid_until,child_accepted:false,age_band:null,controls:null,review:null});}),'GUARDIAN');});},
  async read(ctx,i){return db.withTransaction(async tx=>{const a=await actor(tx,ctx),r=await C.load(tx,i.record_id),side=await access(tx,a,r,i);if(side!=='OPERATOR'&&r.kind!=='LINK')await C.active(tx,r);if(side==='GUARDIAN'&&r.kind==='LINK'&&r.current_status==='ACTIVE')await C.active(tx,r);const result=dto(r,side);if(r.kind==='REFUND'&&r.data.refund_id){const f=await A.one(tx,"SELECT current_status FROM trade_records WHERE id=? AND kind='REFUND'",[r.data.refund_id]);result.data.actual_refund_status=f?.current_status||'NOT_CONFIRMED';}if(r.kind==='INFORMATION'){const p=await A.one(tx,'SELECT current_status,response_due_on FROM privacy_requests WHERE id=?',[r.data.privacy_request_id]);result.data.actual_privacy_status=p?.current_status||'NOT_CONFIRMED';result.data.response_due_on=p?.response_due_on||null;}return result;});},
- async list(ctx,i){if(i.after)id(i.after);if(!Number.isInteger(i.limit)||i.limit<1||i.limit>100)throw error('INVALID_LIMIT',400);return db.withTransaction(async tx=>{const a=await actor(tx,ctx);if(i.operations)await operator(tx,a);const rows=(await tx.execute('SELECT * FROM guardian_records WHERE id>? '+(i.operations?'':'AND (guardian_account_id=? OR child_account_id=?) ')+'ORDER BY id LIMIT ?',[i.after||'',...(i.operations?[]:[a.id,a.id]),i.limit+1]))[0],items=[];for(const raw of rows.slice(0,i.limit)){const r=C.checked(raw);try{const side=await access(tx,a,r,i);items.push({id:r.id,kind:r.kind,current_status:r.current_status,object_version:r.object_version,parent_id:r.parent_id});}catch(e){if(e.status!==403&&e.status!==404)throw e;}}return {items,next_cursor:rows.length>i.limit?rows[i.limit-1].id:null};});},
+ async list(ctx,i){
+  if(i.after)id(i.after);
+  if(!Number.isInteger(i.limit)||i.limit<1||i.limit>100)throw error('INVALID_LIMIT',400);
+  return db.withTransaction(async tx=>{
+   const a=await actor(tx,ctx);
+   if(i.operations)await operator(tx,a);
+   const items=[],windowSize=Math.max(i.limit+1,50);
+   const scope=i.operations?'':`AND (r.guardian_account_id=? OR r.child_account_id=?)
+    AND (r.kind='LINK' OR EXISTS (
+     SELECT 1 FROM guardian_records link
+     WHERE link.id=r.parent_id AND link.kind='LINK' AND link.current_status='ACTIVE'
+    )) `;
+   let after=i.after||'';
+   while(items.length<=i.limit){
+    const [rows]=await tx.execute(
+     'SELECT r.* FROM guardian_records r WHERE r.id>? '+scope+'ORDER BY r.id LIMIT ?',
+     [after,...(i.operations?[]:[a.id,a.id]),windowSize]);
+    for(const raw of rows){
+     const r=C.checked(raw);
+     try{
+      const side=await access(tx,a,r,i);
+      // Keep the relationship history visible and recheck access to its private records.
+      if(side!=='OPERATOR'&&r.kind!=='LINK')await C.active(tx,r);
+      items.push({id:r.id,kind:r.kind,current_status:r.current_status,object_version:r.object_version,parent_id:r.parent_id});
+      if(items.length>i.limit)break;
+     }catch(e){
+      if(e.status!==403&&e.status!==404&&e.code!=='GUARDIAN_VERIFIED_IDENTITY_REQUIRED')throw e;
+     }
+    }
+    if(rows.length<windowSize)break;
+    after=rows[rows.length-1].id;
+   }
+   // Cursors refer only to rows already visible to the caller.
+   return {items:items.slice(0,i.limit),next_cursor:items.length>i.limit?items[i.limit-1].id:null};
+  });
+ },
  async decide(ctx,i){shape(i,['record_id','operations','expected_version','decision','age_band','identity_checked','relationship_checked','reason','operation_key']);label(i.reason,2000);return db.withTransaction(async tx=>{const a=await actor(tx,ctx),r=await C.load(tx,i.record_id),side=await access(tx,a,r,i);return dto(await command(tx,a,'DECIDE',i,async()=>{A.match(r,i.expected_version);let status=r.current_status,d=structuredClone(r.data);
  if(r.kind==='LINK'&&side==='CHILD'&&status==='INVITED'&&['ACCEPT','REJECT'].includes(i.decision)){d.child_accepted=i.decision==='ACCEPT';status=d.child_accepted?'IN_REVIEW':'REJECTED';}
  else if(r.kind==='LINK'&&side==='OPERATOR'&&status==='IN_REVIEW'&&['APPROVE','REJECT'].includes(i.decision)){if(i.decision==='APPROVE'){if(i.identity_checked!==true||i.relationship_checked!==true||!['UNDER_14','AGE_14_17'].includes(i.age_band))throw error('GUARDIAN_VERIFICATION_REQUIRED',409);await C.rule(tx,d.rule.rule_id);if((await C.person(tx,r.child_account_id)).age_band!=='MINOR'||(await C.person(tx,r.guardian_account_id)).age_band!=='ADULT'||d.valid_until<=await A.now(tx))throw error('GUARDIAN_IDENTITY_MISMATCH',409);d.age_band=i.age_band;d.controls={enabled:true,daily_minutes:d.rule.terms.daily_minutes,single_minor:d.rule.terms.single_minor,daily_minor:d.rule.terms.daily_minor};}status=i.decision==='APPROVE'?'ACTIVE':'REJECTED';d.review={by:a.id,reason:i.reason,at:await A.now(tx)};}

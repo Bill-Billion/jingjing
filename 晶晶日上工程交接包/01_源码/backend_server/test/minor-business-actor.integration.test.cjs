@@ -54,6 +54,14 @@ test('known minor business actor cannot bypass age restriction by acting for an 
    assert.equal((await call('GET','/me',undefined,null)).status,200);
    const r=await call('GET','/stock/listings/'+listed.id);assert.equal(r.status,200,JSON.stringify(r));assert.equal(r.data.id,listed.id);
   });
+  await t.test('known minor without a guardian link cannot browse general public catalogues',async()=>{
+   for(const url of ['/discovery/search?kind=STOCK','/directory/organizations','/directory/featured-artists','/artists/catalog','/stock/catalog','/auditions/catalog','/notices/catalog']){
+    const r=await call('GET',url,undefined,null);
+    assert.equal(r.status,403,JSON.stringify(r));
+    assert.equal(r.error.code,'MINOR_OPERATION_RESTRICTED');
+   }
+   assert.equal((await call('GET','/discovery/cities',undefined,null)).status,200);
+  });
   await t.test('direct recharge audition draw and vote requests are age-blocked before business dispatch',async()=>{
    // These prove HTTP dispatch rejection, not complete checkout flows for each product.
    for(const url of ['/wallet/recharges','/auditions/bookings','/redemption/draws','/engagement/votes']){
@@ -75,6 +83,7 @@ test('known minor business actor cannot bypass age restriction by acting for an 
   });
   await t.test('trusted adult correction restores valid business without rewriting prior listing',async()=>{
    const identityResult=await call('POST','/artists/people/'+person.id+'/identity',{session_ref:'synthetic:correction'},outsider.personal_party_id);assert.equal(identityResult.status,200,JSON.stringify(identityResult));assert.equal(identityResult.data.current_status,'VERIFIED');
+   assert.equal((await call('GET','/discovery/search?kind=STOCK',undefined,null)).status,200);
    const r=await call('POST','/stock/listings',input,org.party_id,op);assert.equal(r.status,200,JSON.stringify(r));assert.equal(r.data.id,listed.id);assert.equal(r.data.content_sha256,listed.content_sha256);
   });
   await fs.mkdir(path.resolve(__dirname,'../../../../.local'),{recursive:true});await fs.writeFile(path.resolve(__dirname,'../../../../.local/minor-business-actor-http.json'),JSON.stringify({synthetic_only:true,cases:fixtures},null,2)+'\n');

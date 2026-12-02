@@ -51,6 +51,42 @@ Future<void> choose(WidgetTester t, String label) async {
 }
 
 void main() {
+  testWidgets('侵权时间线显示中文动作和本地时间，并隐藏未知动作编码',
+      (t) async {
+    const time = '2026-11-30T07:00:01.123Z';
+    final a = FakeAccountAdapter(handler: (r) {
+      if (r.path == '/api/v1/infringement/cases/$invitationId') {
+        return envelope({
+          'id': invitationId,
+          'current_status': 'NOTICE_DELIVERED',
+          'object_version': 3,
+          'notice': <String, Object?>{},
+          'deliveries': <String, Object?>{},
+          'restriction_active': true,
+          'history': [
+            for (final action in [
+              'FREEZE', 'DELIVER_NOTICE', 'ACK_DELIVERY', 'COUNTER',
+              'NEW_INTERNAL_CODE',
+            ])
+              {'action': action, 'at': time, 'message': '技术字段'},
+          ],
+        });
+      }
+      return FakeAccountAdapter().defaultReply(r);
+    });
+    final s = (await t.runAsync(() => communitySession(a)))!;
+    await host(
+        t, s, const ContractSixPage(kind: 'infringement', id: invitationId));
+    await reveal(t, find.text('限制内容使用'));
+    for (final label in ['限制内容使用', '通知已送达', '确认收悉', '提交反通知', '案件进度更新']) {
+      expect(find.text(label), findsWidgets);
+    }
+    expect(find.textContaining('(UTC'), findsWidgets);
+    expect(find.text(time), findsNothing);
+    expect(find.text('NEW_INTERNAL_CODE'), findsNothing);
+    expect(find.text('技术字段'), findsNothing);
+  });
+
   test(
       'guardian DTO does not require unrelated digest but rejects missing family identity',
       () {
@@ -209,6 +245,69 @@ void main() {
     });
     expect(s.isDomainDenied('/api/v1/guardians/'), false);
   });
+  testWidgets('open guardian content drops the preview on current authorization loss',
+      (t) async {
+    var reads = 0;
+    final a = FakeAccountAdapter(handler: (r) {
+      if (r.path.endsWith('/records/$invitationId')) return envelope(link());
+      if (r.path.endsWith('/links/$invitationId/content')) {
+        if (++reads > 1) {
+          return envelope({'code': 'GUARDIAN_USAGE_SESSION_REQUIRED'},
+              status: 403, error: true);
+        }
+        return envelope({
+          'rule_id': orgId,
+          'items': [
+            {
+              'listing_id': personId,
+              'title': '合成适龄素材',
+              'preview_only': true,
+            }
+          ],
+          'real_purchases_enabled': false,
+          'next_cursor': null,
+        });
+      }
+      return FakeAccountAdapter().defaultReply(r);
+    });
+    final s = (await t.runAsync(() => communitySession(a)))!;
+    await host(
+        t, s, const ContractSixPage(kind: 'guardians', id: invitationId));
+    final loadContent = find.text('读取已审核适龄预览');
+    await reveal(t, loadContent);
+    await t.tap(loadContent);
+    await frames(t);
+    await reveal(t, find.text('查看本项适龄预览'));
+    expect(find.text('查看本项适龄预览'), findsOneWidget);
+    expect(find.text('保存本项适龄预览'), findsNothing);
+    await t.pump(const Duration(seconds: 15));
+    await frames(t);
+    expect(reads, 2);
+    expect(find.text('查看本项适龄预览'), findsNothing);
+    expect(find.text('合成适龄素材'), findsNothing);
+    expect(s.isDomainDenied('/api/v1/guardians/'), isFalse);
+    expect(a.requests.where((r) => r.method != 'GET' &&
+        r.path.startsWith('/api/v1/guardians/')), isEmpty);
+  });
+
+  test('expired protected preview is scoped and preserves unrelated access',
+      () async {
+    final a = FakeAccountAdapter(handler: (r) {
+      if (r.path.endsWith('/preview')) {
+        return envelope({'code': 'GUARDIAN_USAGE_SESSION_REQUIRED'},
+            status: 403, error: true);
+      }
+      return FakeAccountAdapter().defaultReply(r);
+    });
+    final s = await communitySession(a);
+    await expectLater(
+        CommunityApi(s, 'guardians')
+            .bytes('links/$invitationId/content/$personId/preview', account: true),
+        throwsA(isA<AccountError>()));
+    expect(s.isDomainDenied('/api/v1/guardians/'), isFalse);
+    expect(s.supplyAccessDenied, isFalse);
+  });
+
   testWidgets('late family response cannot repopulate a changed identity',
       (t) async {
     final pending = Completer<Map<String, dynamic>>();

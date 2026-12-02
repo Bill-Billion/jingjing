@@ -251,7 +251,9 @@ class _WalletScreenState extends State<_WalletScreen> {
         children: [
           tradeHeading(widget.mode == 'scout' ? '进阶星探' : widget.mode == 'points' ? '我的晶钻' : title,
               eyebrow: switch (widget.mode) {
-                'summary' => '当前托管渠道暂未接通',
+                'summary' => isolatedCustodyCheckout
+                    ? '本机隔离测试账本'
+                    : '当前托管渠道暂未接通',
                 'points' => '消费成长 / 权益使用',
                 'recharge' => '充值到你的消费余额',
                 'records' => '每一笔，都有来处',
@@ -282,7 +284,9 @@ class _WalletScreenState extends State<_WalletScreen> {
               const Text('充值余额不可提现、不可转让；与艺人经营收入分开。',
                   style: TextStyle(color: AccountTheme.muted, height: 1.6)),
               tradeFact('账面余额', v5Money(s.raw['recorded_balance_minor'])),
-              appNotice('充值托管与余额付款服务尚未接通。这里按服务器展示真实账本。')
+              appNotice(isolatedCustodyCheckout
+                  ? '这里显示隔离测试余额。可用于本机测试订单，退款退回原模拟充值来源。'
+                  : '充值托管与余额付款服务尚未接通。这里按服务器展示真实账本。')
             ]),
             tradeSection('充值记录预览', [
               const Text('按需读取，最多 5 页（100 条），按真实申请时间排序；旧记录无申请时间时采用实际入账时间。待核实不代表到账。'),
@@ -402,7 +406,7 @@ class _WalletScreenState extends State<_WalletScreen> {
                   const SizedBox(height: 8),
                   Text(s.membership['valid_until'] == null
                       ? _reason(s.membership['reason'], '请核对当前会员年资格')
-                      : '会员有效至 ${tradeDate(s.membership['valid_until'])}',
+                      : '会员有效至 ${zonedTradeDate(s.membership['valid_until'])}',
                       style: const TextStyle(color: Color(0xFFDDDFDA), fontSize: 12)),
                   const SizedBox(height: 8),
                   Text('本人 · ${widget.session.party?['display_name'] ?? '当前个人身份'}',
@@ -419,18 +423,18 @@ class _WalletScreenState extends State<_WalletScreen> {
                 tilePadding: EdgeInsets.zero,
                 title: const Text('查看会员年与实际资格'),
                 children: [
-              tradeFact(
+              _membershipFact(
                   '当前有效会员', s.membership['active'] == true ? '有效' : '未生效或已到期'),
-              tradeFact('当前有效等级', s.membership['level']),
-              tradeFact('已达到成长等级', s.membership['attained_level']),
-              tradeFact(
+              _membershipFact('当前有效等级', s.membership['level']),
+              _membershipFact('已达到成长等级', s.membership['attained_level']),
+              _membershipFact(
                   '会员年有效至',
                   s.membership['valid_until'] == null
                       ? '尚无有效会员年'
-                      : tradeDate(s.membership['valid_until'])),
-              tradeFact(
+                      : zonedTradeDate(s.membership['valid_until'])),
+              _membershipFact(
                   '续年累计充值进度', v5Money(s.membership['renewal_credit_minor'])),
-              tradeFact('资格原因', _reason(s.membership['reason'], '实际资格有效')),
+              _membershipFact('资格原因', _reason(s.membership['reason'], '实际资格有效')),
               if (s.membership['level_six_review_required'] == true)
                 appNotice('成长门槛已达到六级所需条件，仍须另行独立资质审核。')
             ]),
@@ -653,6 +657,14 @@ class _WalletScreenState extends State<_WalletScreen> {
         ]);
   }
 
+  // SelectableText on Flutter Web can expose an empty disabled textarea.
+  // Keep the visible/selectable value and give this fact one complete spoken label.
+  Widget _membershipFact(String label, Object? value) => Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: '$label: ${value ?? '—'}',
+      child: tradeFact(label, value));
+
   List<Widget> _rechargeEstimate(String? text, WalletSummary s) {
     int amount;
     try {
@@ -684,6 +696,7 @@ class _WalletScreenState extends State<_WalletScreen> {
     final next = levels.where((n) => n > growth).firstOrNull;
     final renewal = s.membership['renewal_credit_minor'] as int;
     final threshold = rule.rule['topup_threshold_minor'] as int;
+    final active = s.membership['active'] == true;
     return [
       tradeSection('下一成长等级', [
         if (next == null)
@@ -699,7 +712,9 @@ class _WalletScreenState extends State<_WalletScreen> {
               style: const TextStyle(fontSize: 13, color: AccountTheme.muted)),
         ],
       ]),
-      tradeSection('本会员年充值进度', [
+      tradeSection(active ? '下次续年充值进度' : '本会员年充值进度', [
+        if (active)
+          const Text('本期会员已生效。下方只显示尚未用于开通或续年的充值金额。'),
         Text('${v5Money(renewal)} / ${v5Money(threshold)}',
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
         const SizedBox(height: 12),
@@ -707,9 +722,14 @@ class _WalletScreenState extends State<_WalletScreen> {
             value: (renewal / threshold).clamp(0, 1).toDouble()),
         const SizedBox(height: 10),
         tradeFact('本规则会员年充值门槛', v5Money(threshold)),
-        tradeFact('距本规则充值门槛', v5Money(renewal >= threshold ? 0 : threshold - renewal)),
+        tradeFact(active ? '距下次续年门槛' : '距本规则充值门槛',
+            v5Money(renewal >= threshold ? 0 : threshold - renewal)),
         Text(
-            renewal >= threshold ? '已达本版门槛' : '尚未达到本版门槛',
+            renewal >= threshold
+                ? '已达本版门槛'
+                : active
+                    ? '尚未达到下次续年门槛'
+                    : '尚未达到本版门槛',
             style: const TextStyle(fontSize: 13, color: AccountTheme.muted)),
         const SizedBox(height: 10),
         const Text('会员资格以服务器核实为准。充值本身不发晶钻，也不增加消费成长。',

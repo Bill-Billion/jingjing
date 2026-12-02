@@ -1,5 +1,6 @@
 import '../rights/rights_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../account/account_session.dart';
 import '../account/account_theme.dart';
@@ -206,8 +207,20 @@ Widget tradeButton(String label, VoidCallback? action,
         child: outline
             ? OutlinedButton(onPressed: action, child: Text(label))
             : FilledButton(onPressed: action, child: Text(label)));
+Widget tradeReference(String label, String id) => Row(
+      children: [
+        Expanded(child: tradeFact(label, shortSupplyId(id))),
+        IconButton(
+          tooltip: '复制$label',
+          icon: const Icon(Icons.copy_outlined, size: 18),
+          onPressed: () => Clipboard.setData(ClipboardData(text: id)),
+        ),
+      ],
+    );
+
 Future<bool> tradeConfirm(
-        BuildContext context, String title, List<Widget> facts) =>
+        BuildContext context, String title, List<Widget> facts,
+        {String backLabel = '返回核对', String confirmLabel = '确认办理'}) =>
     showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
@@ -220,13 +233,27 @@ Future<bool> tradeConfirm(
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c, false),
-                      child: const Text('返回核对')),
+                      child: Text(backLabel)),
                   FilledButton(
                       onPressed: () => Navigator.pop(c, true),
-                      child: const Text('确认办理'))
+                      child: Text(confirmLabel))
                 ])).then((v) => v == true);
+// The native joint package uses the explicit loopback gateway. Ordinary builds
+// keep the unconnected custody channel unavailable.
+const isolatedCustodyCheckout = bool.fromEnvironment('CLIENT_TEST_ONLY') &&
+    String.fromEnvironment('JX_ACCOUNT_API_URL') == 'http://127.0.0.1:54418';
+
 String tradeDate(dynamic v) =>
     DateTime.tryParse('$v')?.toLocal().toString().split('.').first ?? '$v';
+
+String zonedTradeDate(dynamic value) {
+  final local = DateTime.tryParse('$value')?.toLocal();
+  if (local == null) return '$value';
+  final offset = local.timeZoneOffset.inMinutes;
+  final hours = (offset.abs() ~/ 60).toString().padLeft(2, '0');
+  final minutes = (offset.abs() % 60).toString().padLeft(2, '0');
+  return "${tradeDate(local)} (UTC${offset < 0 ? '-' : '+'}$hours:$minutes)";
+}
 
 List<Widget> tradeSpecificationFacts(Map<String, dynamic> spec) {
   if (spec['stock_license'] is Map) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../rights/rights_widgets.dart';
 import '../rights/rights_models.dart' show commercialUses;
 import 'dart:typed_data';
@@ -75,8 +76,10 @@ class _StockScreenState extends State<_StockScreen> {
   StockOffer? offer;
   StockListing? listing;
   StockPurchase? purchase;
+  Timer? purchaseLicenseTimer;
   String? cursor, error, notice;
   String channel = 'ALIPAY';
+  bool get channelUnavailable => channel == 'CUSTODY' && !isolatedCustodyCheckout;
   bool busy = false,
       opened = false,
       notified = false,
@@ -122,7 +125,37 @@ class _StockScreenState extends State<_StockScreen> {
   void dispose() {
     ticket++;
     city.dispose();
+    purchaseLicenseTimer?.cancel();
     super.dispose();
+  }
+
+  void setPurchase(StockPurchase? value) {
+    purchase = value;
+    schedulePurchaseLicenseRefresh();
+  }
+
+  void schedulePurchaseLicenseRefresh() {
+    purchaseLicenseTimer?.cancel();
+    final license = purchase?.license.data;
+    if (license == null || license['scope'] != 'COMMERCIAL_LIMITED') return;
+    final now = DateTime.now().toUtc();
+    final from = DateTime.parse(license['valid_from']);
+    final until = DateTime.parse(license['valid_until']);
+    final boundary = now.isBefore(from) ? from : until;
+    if (!now.isBefore(boundary)) return;
+    // Stay within browser timer limits for multi-year commercial licenses.
+    const maxDelay = Duration(days: 1);
+    final delay = boundary.difference(now);
+    purchaseLicenseTimer = Timer(delay > maxDelay ? maxDelay : delay, () {
+      if (!mounted) return;
+      setState(() {
+        if (purchase?.usable != true) {
+          opened = false;
+          notified = false;
+        }
+      });
+      schedulePurchaseLicenseRefresh();
+    });
   }
 
   Future<void> load({bool more = false}) async {
@@ -142,7 +175,7 @@ class _StockScreenState extends State<_StockScreen> {
         cursor = null;
         offer = null;
         listing = null;
-        purchase = null;
+        setPurchase(null);
         opened = false;
         notified = false;
         licenseRead = false;
@@ -184,7 +217,7 @@ class _StockScreenState extends State<_StockScreen> {
           final r = await api.purchase(widget.id ?? '');
           if (!mounted || t != ticket) return;
           api.check(epoch, p);
-          purchase = r;
+          setPurchase(r);
         default:
           throw const AccountError(400, 'INVALID_PATH');
       }
@@ -208,7 +241,7 @@ class _StockScreenState extends State<_StockScreen> {
     final o = offer;
     if (o == null) return;
     final original = api.pending('/checkout');
-    if (original == null && (!licenseRead || channel == 'CUSTODY')) return;
+    if (original == null && (!licenseRead || channelUnavailable)) return;
     final epoch = widget.session.epoch, party = widget.session.partyId;
     if (original == null &&
         !await v5Confirm(
@@ -227,7 +260,7 @@ class _StockScreenState extends State<_StockScreen> {
       return;
     }
     if (!mounted || busy) return;
-    if (original == null && (!licenseRead || channel == 'CUSTODY')) return;
+    if (original == null && (!licenseRead || channelUnavailable)) return;
     setState(() {
       busy = true;
       error = null;
@@ -285,7 +318,7 @@ class _StockScreenState extends State<_StockScreen> {
           opened: opened, onMarkReadPhase: (writing) => markingRead = writing);
       if (!mounted) return;
       setState(() {
-        purchase = r;
+        setPurchase(r);
         notified = true;
         notice = '本次实际交付通知已标记本人已读；尚未开始收件计时。';
       });
@@ -322,7 +355,7 @@ class _StockScreenState extends State<_StockScreen> {
       final r = await api.action(current, action, {}, retry: pending != null);
       if (!mounted) return;
       setState(() {
-        purchase = r;
+        setPurchase(r);
         notice = action == 'receipt' ? '收件已记录，期限以服务器时间为准。' : '本次明确确认已由服务器记录。';
       });
     } on AccountError catch (e) {
@@ -330,7 +363,7 @@ class _StockScreenState extends State<_StockScreen> {
         setState(() {
           error = v5Error(e, writing: true);
           if (e.status == 412) {
-            purchase = null;
+            setPurchase(null);
             opened = false;
             notified = false;
           }
@@ -435,7 +468,7 @@ class _StockScreenState extends State<_StockScreen> {
                   key: ValueKey('stock-save:${o.id}'),
                   session: widget.session, kind: 'STOCK', targetId: o.id,
                   purchaseAction: FilledButton(
-                      onPressed: busy || (!licenseRead || channel == 'CUSTODY') && api.pending('/checkout') == null
+                      onPressed: busy || (!licenseRead || channelUnavailable) && api.pending('/checkout') == null
                           ? null : checkout,
                       child: Text(api.pending('/checkout') == null
                           ? '立即购买' : '恢复原购买请求'))),
@@ -629,12 +662,15 @@ class _StockScreenState extends State<_StockScreen> {
                   DropdownMenuItem(
                       value: 'APPLE', child: Text('Apple（须真实商店产品已审）')),
                   DropdownMenuItem(
-                      value: 'CUSTODY', enabled: false, child: Text('消费者余额（资金服务未接通）'))
+                      value: 'CUSTODY', enabled: isolatedCustodyCheckout,
+                      child: Text(isolatedCustodyCheckout ? '模拟消费者余额' : '消费者余额（资金服务未接通）'))
                 ],
                 onChanged: busy || api.pending('/checkout') != null
                     ? null
                     : (v) {
-                      if (v != null && v != 'CUSTODY') setState(() => channel = v);
+                      if (v != null && (v != 'CUSTODY' || isolatedCustodyCheckout)) {
+                        setState(() => channel = v);
+                      }
                     }),
             const SizedBox(height: 16),
             appNotice('确认只建立原订单。是否付款及许可是否生效，以原订单实际核实结果为准；不开私人联系卡。'),
@@ -875,7 +911,9 @@ class _StockScreenState extends State<_StockScreen> {
             StockPurchaseSummary(purchase: p),
             Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(p.usable ? '当前许可可读取作品' : '作品权限待核对',
+                child: Text(p.status == 'REVOKED'
+                    ? '作品许可已撤回'
+                    : p.usable ? '当前许可可读取作品' : '作品权限待核对',
                     style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
             const Text('原付款成功不等于永久可用。播放与保存以当前许可、有效期及售后结果为准；本页不是制作验收。',
                 style: TextStyle(fontSize: 12, color: AccountTheme.muted, height: 1.6)),
@@ -906,19 +944,24 @@ class _StockScreenState extends State<_StockScreen> {
                   },
                   fileName: '${p.orderId}.mp4',
                   allowSave: true,
+                  isPreview: false,
                   load: () => api.bytes('/purchases/${p.orderId}/content'),
                   onOpened: () async {
                     if (!mounted || mediaTicket != ticket ||
                         mediaEpoch != widget.session.epoch ||
                         mediaParty != widget.session.partyId ||
-                        purchase?.orderId != p.orderId) return;
+                        purchase?.orderId != p.orderId) {
+                      return;
+                    }
                     final current = await api.purchase(p.orderId);
                     if (!mounted || mediaTicket != ticket ||
                         mediaEpoch != widget.session.epoch ||
                         mediaParty != widget.session.partyId ||
-                        purchase?.orderId != p.orderId) return;
+                        purchase?.orderId != p.orderId) {
+                      return;
+                    }
                     setState(() {
-                      purchase = current;
+                      setPurchase(current);
                       opened = true;
                     });
                   }),

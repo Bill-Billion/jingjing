@@ -21,6 +21,8 @@ void main() {
         '/privacy/requests?view=requests');
     expect(loginDestination('/stock/purchase?orderId=$personId'),
         '/stock/purchase?orderId=$personId');
+    expect(loginDestination('/artists/public?listingId=$personId'),
+        '/artists/public?listingId=$personId');
     for (final route in [
       null,
       '',

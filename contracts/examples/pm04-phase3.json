@@ -1,0 +1,680 @@
+{
+  "synthetic_only": true,
+  "cases": [
+    {
+      "name": "empty foundation",
+      "operation_id": "P3GetFoundation",
+      "status": 200,
+      "response": {
+        "meta": {
+          "request_id": "00000000-0000-4000-8000-000000000001",
+          "actor": {
+            "account_id": "00000000-0000-4000-8000-000000000002"
+          },
+          "acting_party": "00000000-0000-4000-8000-000000000003"
+        },
+        "data": null
+      }
+    },
+    {
+      "name": "versioned static assets",
+      "operation_id": "P3SaveFoundation",
+      "request_body": {
+        "look_version_id": "00000000-0000-4000-8000-000000000006",
+        "voice_version_id": "00000000-0000-4000-8000-000000000007"
+      },
+      "status": 200,
+      "response": {
+        "meta": {
+          "request_id": "00000000-0000-4000-8000-000000000001",
+          "actor": {
+            "account_id": "00000000-0000-4000-8000-000000000002"
+          },
+          "acting_party": "00000000-0000-4000-8000-000000000003"
+        },
+        "data": {
+          "person_id": "00000000-0000-4000-8000-000000000004",
+          "avatar_id": "00000000-0000-4000-8000-000000000005",
+          "look_version_id": "00000000-0000-4000-8000-000000000006",
+          "voice_version_id": "00000000-0000-4000-8000-000000000007",
+          "object_version": 1,
+          "status": "READY"
+        }
+      }
+    },
+    {
+      "name": "no image request for imported card",
+      "operation_id": "P3SubmitCard",
+      "request_body": {
+        "photo_asset_ids": [
+          "00000000-0000-4000-8000-000000000008"
+        ],
+        "document_asset_id": null,
+        "display_video_asset_id": null,
+        "consent_id": "00000000-0000-4000-8000-000000000009",
+        "source_note": "Synthetic imported original card"
+      },
+      "status": 200,
+      "response": {
+        "meta": {
+          "request_id": "00000000-0000-4000-8000-000000000001",
+          "actor": {
+            "account_id": "00000000-0000-4000-8000-000000000002"
+          },
+          "acting_party": "00000000-0000-4000-8000-000000000003"
+        },
+        "data": {
+          "person_id": "00000000-0000-4000-8000-000000000004",
+          "avatar_id": "00000000-0000-4000-8000-000000000005",
+          "id": "00000000-0000-4000-8000-000000000010",
+          "status": "IN_REVIEW",
+          "material": {
+            "photo_asset_ids": [
+              "00000000-0000-4000-8000-000000000008"
+            ],
+            "document_asset_id": null,
+            "display_video_asset_id": null,
+            "consent_id": "00000000-0000-4000-8000-000000000009",
+            "source_note": "Synthetic imported original card"
+          },
+          "object_version": 1,
+          "review_note": null
+        }
+      }
+    },
+    {
+      "name": "provider configuration pending",
+      "operation_id": "P3RequestPortraits",
+      "request_body": {
+        "reference_assets": {
+          "FRONT_HALF": "00000000-0000-4000-8000-000000000021",
+          "FRONT_FULL": "00000000-0000-4000-8000-000000000022",
+          "SIDE_HEAD": "00000000-0000-4000-8000-000000000023"
+        },
+        "consent_id": "00000000-0000-4000-8000-000000000024"
+      },
+      "status": 200,
+      "response": {
+        "meta": {
+          "request_id": "00000000-0000-4000-8000-000000000001",
+          "actor": {
+            "account_id": "00000000-0000-4000-8000-000000000002"
+          },
+          "acting_party": "00000000-0000-4000-8000-000000000003"
+        },
+        "data": {
+          "person_id": "00000000-0000-4000-8000-000000000004",
+          "avatar_id": "00000000-0000-4000-8000-000000000005",
+          "id": "00000000-0000-4000-8000-000000000011",
+          "object_version": 1,
+          "status": "WAITING_SERVICE",
+          "template_revision": "STUDIO_V1",
+          "source_version": 1,
+          "max_attempts_per_position": 2,
+          "slots": [
+            {
+              "position": "FRONT_HALF",
+              "attempts": [],
+              "candidate_asset_id": null,
+              "state": "WAITING_SERVICE"
+            },
+            {
+              "position": "FRONT_FULL",
+              "attempts": [],
+              "candidate_asset_id": null,
+              "state": "WAITING_SERVICE"
+            },
+            {
+              "position": "SIDE_HEAD",
+              "attempts": [],
+              "candidate_asset_id": null,
+              "state": "WAITING_SERVICE"
+            }
+          ],
+          "allowed_actions": []
+        }
+      }
+    },
+    {
+      "name": "original unknown attempt remains queryable",
+      "operation_id": "P3GetPortraits",
+      "status": 200,
+      "response": {
+        "meta": {
+          "request_id": "00000000-0000-4000-8000-000000000001",
+          "actor": {
+            "account_id": "00000000-0000-4000-8000-000000000002"
+          },
+          "acting_party": "00000000-0000-4000-8000-000000000003"
+        },
+        "data": {
+          "person_id": "00000000-0000-4000-8000-000000000004",
+          "avatar_id": "00000000-0000-4000-8000-000000000005",
+          "id": "00000000-0000-4000-8000-000000000011",
+          "object_version": 1,
+          "status": "IN_PROGRESS",
+          "template_revision": "STUDIO_V1",
+          "source_version": 1,
+          "max_attempts_per_position": 2,
+          "slots": [
+            {
+              "position": "FRONT_HALF",
+              "attempts": [
+                {
+                  "number": 1,
+                  "status": "UNKNOWN",
+                  "candidate_asset_id": null,
+                  "error_code": "PROVIDER_OUTCOME_UNKNOWN"
+                }
+              ],
+              "candidate_asset_id": null,
+              "state": "UNKNOWN"
+            },
+            {
+              "position": "FRONT_FULL",
+              "attempts": [
+                {
+                  "number": 1,
+                  "status": "APPROVED",
+                  "candidate_asset_id": "00000000-0000-4000-8000-000000000027",
+                  "error_code": null
+                }
+              ],
+              "candidate_asset_id": "00000000-0000-4000-8000-000000000027",
+              "state": "APPROVED"
+            },
+            {
+              "position": "SIDE_HEAD",
+              "attempts": [
+                {
+                  "number": 1,
+                  "status": "QUEUED",
+                  "candidate_asset_id": null,
+                  "error_code": null
+                }
+              ],
+              "candidate_asset_id": null,
+              "state": "QUEUED"
+            }
+          ],
+          "allowed_actions": []
+        }
+      }
+    },
+    {
+      "name": "one operational regeneration",
+      "operation_id": "P3DecidePortrait",
+      "request_body": {
+        "position": "FRONT_HALF",
+        "decision": "REGENERATE",
+        "reason": "Synthetic confirmed failure"
+      },
+      "status": 200,
+      "response": {
+        "meta": {
+          "request_id": "00000000-0000-4000-8000-000000000001",
+          "actor": {
+            "account_id": "00000000-0000-4000-8000-000000000002"
+          },
+          "acting_party": "00000000-0000-4000-8000-000000000003"
+        },
+        "data": {
+          "person_id": "00000000-0000-4000-8000-000000000004",
+          "avatar_id": "00000000-0000-4000-8000-000000000005",
+          "id": "00000000-0000-4000-8000-000000000011",
+          "object_version": 1,
+          "status": "IN_PROGRESS",
+          "template_revision": "STUDIO_V1",
+          "source_version": 1,
+          "max_attempts_per_position": 2,
+          "slots": [
+            {
+              "position": "FRONT_HALF",
+              "attempts": [
+                {
+                  "number": 1,
+                  "status": "QUEUED",
+                  "candidate_asset_id": null,
+                  "error_code": null
+                },
+                {
+                  "number": 2,
+                  "status": "QUEUED",
+                  "candidate_asset_id": null,
+                  "error_code": null
+                }
+              ],
+              "candidate_asset_id": null,
+              "state": "QUEUED"
+            },
+            {
+              "position": "FRONT_FULL",
+              "attempts": [
+                {
+                  "number": 1,
+                  "status": "APPROVED",
+                  "candidate_asset_id": "00000000-0000-4000-8000-000000000027",
+                  "error_code": null
+                }
+              ],
+              "candidate_asset_id": "00000000-0000-4000-8000-000000000027",
+              "state": "APPROVED"
+            },
+            {
+              "position": "SIDE_HEAD",
+              "attempts": [
+                {
+                  "number": 1,
+                  "status": "APPROVED",
+                  "candidate_asset_id": "00000000-0000-4000-8000-000000000028",
+                  "error_code": null
+                }
+              ],
+              "candidate_asset_id": "00000000-0000-4000-8000-000000000028",
+              "state": "APPROVED"
+            }
+          ],
+          "allowed_actions": []
+        }
+      }
+    },
+    {
+      "name": "full group after all three approved",
+      "operation_id": "P3GetPortraits",
+      "status": 200,
+      "response": {
+        "meta": {
+          "request_id": "00000000-0000-4000-8000-000000000001",
+          "actor": {
+            "account_id": "00000000-0000-4000-8000-000000000002"
+          },
+          "acting_party": "00000000-0000-4000-8000-000000000003"
+        },
+        "data": {
+          "person_id": "00000000-0000-4000-8000-000000000004",
+          "avatar_id": "00000000-0000-4000-8000-000000000005",
+          "id": "00000000-0000-4000-8000-000000000011",
+          "object_version": 1,
+          "status": "DELIVERED",
+          "template_revision": "STUDIO_V1",
+          "source_version": 1,
+          "max_attempts_per_position": 2,
+          "slots": [
+            {
+              "position": "FRONT_HALF",
+              "attempts": [
+                {
+                  "number": 1,
+                  "status": "APPROVED",
+                  "candidate_asset_id": "00000000-0000-4000-8000-000000000026",
+                  "error_code": null
+                }
+              ],
+              "candidate_asset_id": "00000000-0000-4000-8000-000000000026",
+              "state": "APPROVED"
+            },
+            {
+              "position": "FRONT_FULL",
+              "attempts": [
+                {
+                  "number": 1,
+                  "status": "APPROVED",
+                  "candidate_asset_id": "00000000-0000-4000-8000-000000000027",
+                  "error_code": null
+                }
+              ],
+              "candidate_asset_id": "00000000-0000-4000-8000-000000000027",
+              "state": "APPROVED"
+            },
+            {
+              "position": "SIDE_HEAD",
+              "attempts": [
+                {
+                  "number": 1,
+                  "status": "APPROVED",
+                  "candidate_asset_id": "00000000-0000-4000-8000-000000000028",
+                  "error_code": null
+                }
+              ],
+              "candidate_asset_id": "00000000-0000-4000-8000-000000000028",
+              "state": "APPROVED"
+            }
+          ],
+          "allowed_actions": []
+        }
+      }
+    },
+    {
+      "name": "DIRECT",
+      "operation_id": "P3SaveHandover",
+      "request_body": {
+        "mode": "DIRECT",
+        "materials": [
+          {
+            "asset_id": "00000000-0000-4000-8000-000000000029",
+            "consent_id": "00000000-0000-4000-8000-000000000030",
+            "variant_id": "00000000-0000-4000-8000-000000000031",
+            "title": "Authorized wardrobe reference"
+          }
+        ],
+        "external_team_label": null
+      },
+      "status": 200,
+      "response": {
+        "meta": {
+          "request_id": "00000000-0000-4000-8000-000000000001",
+          "actor": {
+            "account_id": "00000000-0000-4000-8000-000000000002"
+          },
+          "acting_party": "00000000-0000-4000-8000-000000000003"
+        },
+        "data": {
+          "mode": "DIRECT",
+          "materials": [
+            {
+              "asset_id": "00000000-0000-4000-8000-000000000029",
+              "consent_id": "00000000-0000-4000-8000-000000000030",
+              "variant_id": "00000000-0000-4000-8000-000000000031",
+              "title": "Authorized wardrobe reference"
+            }
+          ],
+          "external_team_label": null,
+          "project_id": "00000000-0000-4000-8000-000000000032",
+          "order_id": "00000000-0000-4000-8000-000000000033",
+          "object_version": 1,
+          "events": [],
+          "allowed_actions": [
+            "REQUEST_SUPPLEMENT"
+          ]
+        }
+      }
+    },
+    {
+      "name": "OPERATOR_ASSISTED",
+      "operation_id": "P3SaveHandover",
+      "request_body": {
+        "mode": "OPERATOR_ASSISTED",
+        "materials": [
+          {
+            "asset_id": "00000000-0000-4000-8000-000000000029",
+            "consent_id": "00000000-0000-4000-8000-000000000030",
+            "variant_id": "00000000-0000-4000-8000-000000000031",
+            "title": "Authorized wardrobe reference"
+          }
+        ],
+        "external_team_label": "Synthetic outside studio"
+      },
+      "status": 200,
+      "response": {
+        "meta": {
+          "request_id": "00000000-0000-4000-8000-000000000001",
+          "actor": {
+            "account_id": "00000000-0000-4000-8000-000000000002"
+          },
+          "acting_party": "00000000-0000-4000-8000-000000000003"
+        },
+        "data": {
+          "mode": "OPERATOR_ASSISTED",
+          "materials": [
+            {
+              "asset_id": "00000000-0000-4000-8000-000000000029",
+              "consent_id": "00000000-0000-4000-8000-000000000030",
+              "variant_id": "00000000-0000-4000-8000-000000000031",
+              "title": "Authorized wardrobe reference"
+            }
+          ],
+          "external_team_label": "Synthetic outside studio",
+          "project_id": "00000000-0000-4000-8000-000000000032",
+          "order_id": "00000000-0000-4000-8000-000000000033",
+          "object_version": 1,
+          "events": [],
+          "allowed_actions": [
+            "ASSISTED_DISPATCH"
+          ]
+        }
+      }
+    },
+    {
+      "name": "version conflict",
+      "operation_id": "P3SaveHandover",
+      "request_body": {
+        "mode": "OPERATOR_ASSISTED",
+        "materials": [
+          {
+            "asset_id": "00000000-0000-4000-8000-000000000029",
+            "consent_id": "00000000-0000-4000-8000-000000000030",
+            "variant_id": "00000000-0000-4000-8000-000000000031",
+            "title": "Authorized wardrobe reference"
+          }
+        ],
+        "external_team_label": "Synthetic outside studio"
+      },
+      "status": 412,
+      "response": {
+        "error": {
+          "code": "VERSION_CONFLICT",
+          "message": "VERSION_CONFLICT",
+          "retryable": false,
+          "details": []
+        },
+        "meta": {
+          "request_id": "00000000-0000-4000-8000-000000000001",
+          "actor": {
+            "account_id": "00000000-0000-4000-8000-000000000002"
+          },
+          "acting_party": "00000000-0000-4000-8000-000000000003"
+        }
+      }
+    },
+    {
+      "name": "withdrawn access",
+      "operation_id": "P3GetHandover",
+      "status": 403,
+      "response": {
+        "error": {
+          "code": "PRODUCTION_PARTY_FORBIDDEN",
+          "message": "PRODUCTION_PARTY_FORBIDDEN",
+          "retryable": false,
+          "details": []
+        },
+        "meta": {
+          "request_id": "00000000-0000-4000-8000-000000000001",
+          "actor": {
+            "account_id": "00000000-0000-4000-8000-000000000002"
+          },
+          "acting_party": "00000000-0000-4000-8000-000000000003"
+        }
+      }
+    },
+    {
+      "name": "empty workbench",
+      "operation_id": "P3ReviewQueue",
+      "status": 200,
+      "response": {
+        "meta": {
+          "request_id": "00000000-0000-4000-8000-000000000001",
+          "actor": {
+            "account_id": "00000000-0000-4000-8000-000000000002"
+          },
+          "acting_party": "00000000-0000-4000-8000-000000000003"
+        },
+        "data": {
+          "items": [],
+          "next_cursor": null
+        }
+      }
+    },
+    {
+      "name": "storage prerequisites pending",
+      "operation_id": "P3StartTransfer",
+      "request_body": {
+        "target_kind": "PRODUCTION",
+        "target_id": "00000000-0000-4000-8000-000000000032",
+        "purpose": "PROJECT_FINAL",
+        "media_type": "video/mp4",
+        "byte_size": 52428801,
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "status": 200,
+      "response": {
+        "meta": {
+          "request_id": "00000000-0000-4000-8000-000000000001",
+          "actor": {
+            "account_id": "00000000-0000-4000-8000-000000000002"
+          },
+          "acting_party": "00000000-0000-4000-8000-000000000003"
+        },
+        "data": {
+          "id": "00000000-0000-4000-8000-000000000034",
+          "object_version": 1,
+          "status": "WAITING_SERVICE",
+          "part_size": 8388608,
+          "received_parts": [],
+          "expires_at": "2026-12-02T10:00:00.000Z",
+          "file": null,
+          "reason_code": "PROVIDER_NOT_CONFIGURED"
+        }
+      }
+    },
+    {
+      "name": "resume private transfer",
+      "operation_id": "P3GetTransfer",
+      "status": 200,
+      "response": {
+        "meta": {
+          "request_id": "00000000-0000-4000-8000-000000000001",
+          "actor": {
+            "account_id": "00000000-0000-4000-8000-000000000002"
+          },
+          "acting_party": "00000000-0000-4000-8000-000000000003"
+        },
+        "data": {
+          "id": "00000000-0000-4000-8000-000000000034",
+          "object_version": 1,
+          "status": "UPLOADING",
+          "part_size": 8388608,
+          "received_parts": [
+            {
+              "part_number": 1,
+              "byte_size": 8388608
+            }
+          ],
+          "expires_at": "2026-12-02T10:00:00.000Z",
+          "file": null,
+          "reason_code": null
+        }
+      }
+    },
+    {
+      "name": "only completed verified bytes create a file",
+      "operation_id": "P3CompleteTransfer",
+      "request_body": {},
+      "status": 200,
+      "response": {
+        "meta": {
+          "request_id": "00000000-0000-4000-8000-000000000001",
+          "actor": {
+            "account_id": "00000000-0000-4000-8000-000000000002"
+          },
+          "acting_party": "00000000-0000-4000-8000-000000000003"
+        },
+        "data": {
+          "id": "00000000-0000-4000-8000-000000000034",
+          "object_version": 1,
+          "status": "COMPLETE",
+          "part_size": 8388608,
+          "received_parts": [],
+          "expires_at": "2026-12-02T10:00:00.000Z",
+          "file": {
+            "record_id": "00000000-0000-4000-8000-000000000035",
+            "target_kind": "PRODUCTION",
+            "integrity": "VERIFIED",
+            "moderation": "PENDING"
+          },
+          "reason_code": null
+        }
+      }
+    },
+    {
+      "name": "empty imports",
+      "operation_id": "P3ListCards",
+      "status": 200,
+      "response": {
+        "meta": {
+          "request_id": "00000000-0000-4000-8000-000000000001",
+          "actor": {
+            "account_id": "00000000-0000-4000-8000-000000000002"
+          },
+          "acting_party": "00000000-0000-4000-8000-000000000003"
+        },
+        "data": {
+          "items": [],
+          "next_cursor": null
+        }
+      }
+    },
+    {
+      "name": "eligible assignee list",
+      "operation_id": "P3AssigneeOptions",
+      "status": 200,
+      "response": {
+        "meta": {
+          "request_id": "00000000-0000-4000-8000-000000000001",
+          "actor": {
+            "account_id": "00000000-0000-4000-8000-000000000002"
+          },
+          "acting_party": "00000000-0000-4000-8000-000000000003"
+        },
+        "data": {
+          "items": [],
+          "next_cursor": null
+        }
+      }
+    },
+    {
+      "name": "services pending verification",
+      "operation_id": "P3ServiceStates",
+      "status": 200,
+      "response": {
+        "meta": {
+          "request_id": "00000000-0000-4000-8000-000000000001",
+          "actor": {
+            "account_id": "00000000-0000-4000-8000-000000000002"
+          },
+          "acting_party": "00000000-0000-4000-8000-000000000003"
+        },
+        "data": {
+          "storage": "NOT_CONFIGURED",
+          "image_generation": "WAITING_APPROVAL",
+          "content_review": "NOT_CONFIGURED"
+        }
+      }
+    },
+    {
+      "name": "short-lived private part",
+      "operation_id": "P3PreparePart",
+      "status": 200,
+      "response": {
+        "meta": {
+          "request_id": "00000000-0000-4000-8000-000000000001",
+          "actor": {
+            "account_id": "00000000-0000-4000-8000-000000000002"
+          },
+          "acting_party": "00000000-0000-4000-8000-000000000003"
+        },
+        "data": {
+          "part_number": 1,
+          "url": "https://private.example.invalid/part",
+          "method": "PUT",
+          "headers": {
+            "Content-Length": "8388608"
+          },
+          "expires_at": "2026-12-02T10:00:00Z"
+        }
+      },
+      "request_body": {
+        "part_number": 1
+      }
+    }
+  ]
+}

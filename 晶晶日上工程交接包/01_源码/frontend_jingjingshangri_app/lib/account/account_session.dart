@@ -19,6 +19,8 @@ bool _scopedContractDenial(String path, AccountError error) =>
           'MINOR_CONTENT_POOL_NOT_ENABLED',
           'UNDER_14_PROCESSING_DISABLED',
           'GUARDIAN_LINK_NOT_ACTIVE',
+          'GUARDIAN_NOT_FOUND',
+          'GUARDIAN_CONTENT_NOT_FOUND',
         }.contains(error.code) ||
     RegExp(r'^/api/v1/auditions/bookings/[0-9a-fA-F-]{36}/delivery-options$')
             .hasMatch(path) &&
@@ -34,7 +36,8 @@ bool _scopedContractDenial(String path, AccountError error) =>
 /// New account state stays in memory. No tokens or private account lists are
 /// written to the legacy preferences; app restart requires phone verification.
 class AccountSession extends ChangeNotifier {
-  AccountSession({AccountApi? api}) : api = api ?? AccountApi();
+  AccountSession({AccountApi? api})
+      : api = api ?? AccountApi(persistTrade: true);
   final AccountApi api;
   String? _token;
   String? authNotice;
@@ -331,6 +334,8 @@ class AccountSession extends ChangeNotifier {
     final result = await api.request('POST', '/api/v1/auth/sessions',
         body: {'phone': phone, 'challenge_id': challengeId, 'code': code});
     _check(started);
+    await api.prepareTradeRecovery(result['account']['id'] as String);
+    _check(started);
     _clear();
     authNotice = null;
     _token = result['access_token'] as String;
@@ -345,6 +350,7 @@ class AccountSession extends ChangeNotifier {
     _clear(); // Hide all private data immediately, even while offline.
     authNotice = '已退出本机，正在通知服务器结束会话。';
     notifyListeners();
+    await api.clearTradeRecovery();
     await retryLogout();
   }
 
@@ -441,6 +447,7 @@ class AccountSession extends ChangeNotifier {
     }
     try {
       final result = await api.request(method, path,
+          accountId: account?['id'] as String?,
           token: _token,
           party: actingParty,
           body: body,
@@ -484,9 +491,14 @@ class AccountSession extends ChangeNotifier {
           path == '/api/v1/wallet/summary' &&
           error.status == 404 &&
           error.code == 'WALLET_NOT_FOUND';
+      final youthCatalogue = method == 'GET' &&
+          isYouthCatalogueDenial(error) &&
+          RegExp(r'^/api/v1/(discovery/(search|matches|recommended-matches|recommendations)|directory/(organizations|featured-artists)|(artists|stock|auditions|notices)/catalog)(/|$)')
+              .hasMatch(path);
       if ([403, 404].contains(error.status) &&
           started == _epoch &&
           !unopenedWallet &&
+          !youthCatalogue &&
           !_publicDirectoryMissing(path, error) &&
           !_scopedContractDenial(path, error)) {
         for (final prefix in additionalBusinessPrefixes) {
@@ -498,6 +510,7 @@ class AccountSession extends ChangeNotifier {
       }
       if ([403, 404].contains(error.status) &&
           path.startsWith('/api/v1/artists/') &&
+          !youthCatalogue &&
           started == _epoch) {
         denyArtists();
       }
@@ -581,9 +594,10 @@ class AccountSession extends ChangeNotifier {
         query: {'operation': spec[1]});
     _check(started);
     void require(bool ok) {
-      if (!ok)
+      if (!ok) {
         throw const AccountError(200, 'UNEXPECTED_RESPONSE_SHAPE',
             uncertain: true);
+      }
     }
 
     require(receipt['operation'] == spec[1] && receipt['operation_key'] == key);
@@ -625,6 +639,11 @@ class AccountSession extends ChangeNotifier {
   Future<Map<String, dynamic>> read(String path,
           {String? actingParty, Map<String, dynamic>? query}) =>
       _request('GET', path, actingParty: actingParty, query: query);
+
+  Future<Map<String, dynamic>> readAuditionDistances(
+          Map<String, dynamic> body) =>
+      _request('POST', auditionDistanceSearchPath, body: body);
+
   Future<Map<String, dynamic>> write(
     String method,
     String path, {
@@ -686,7 +705,7 @@ class AccountSession extends ChangeNotifier {
         } else if (path.startsWith('/api/v1/production/') &&
             [403, 404].contains(e.status)) {
           denyProduction();
-        } else if (e.status == 403) {
+        } else if (e.status == 403 && !_scopedContractDenial(path, e)) {
           denySupply();
         }
       }

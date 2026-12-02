@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'auditions_visual.dart';
 import '../contract_six/contract_six_models.dart';
 import 'dart:convert';
@@ -10,6 +11,7 @@ import '../account/account_theme.dart';
 import '../stock/v5_support.dart';
 import '../stock/v5_media.dart';
 import '../trade/trade_widgets.dart';
+import 'audition_location.dart';
 import 'auditions_api.dart';
 import 'auditions_models.dart';
 import 'auditions_actions.dart';
@@ -86,8 +88,8 @@ List<Widget> auditionAppointmentFacts(Map<String, dynamic> d) => [
       tradeFact('城市', d['city']),
       tradeFact('场地', d['venue']),
       tradeFact('地址', d['address']),
-      tradeFact('开始', tradeDate(d['starts_at'])),
-      tradeFact('结束', tradeDate(d['ends_at'])),
+      tradeFact('开始', zonedTradeDate(d['starts_at'])),
+      tradeFact('结束', zonedTradeDate(d['ends_at'])),
       tradeFact('实际用途', d['purpose'])
     ];
 
@@ -108,7 +110,8 @@ class _AuditionsScreen extends StatefulWidget {
   State<_AuditionsScreen> createState() => _AuditionsScreenState();
 }
 
-class _AuditionsScreenState extends State<_AuditionsScreen> {
+class _AuditionsScreenState extends State<_AuditionsScreen>
+    with WidgetsBindingObserver {
   late final api = AuditionsApi(widget.session);
   final city = TextEditingController(),
       offers = <AuditionOffer>[],
@@ -124,10 +127,33 @@ class _AuditionsScreenState extends State<_AuditionsScreen> {
   bool independentCity = false;
   String queryCity = '';
   int ticket = 0, messageForm = 0;
+  final nearbyKeyword = TextEditingController();
+  final distances = <String, int>{};
+  final nearbyCursors = <String>{};
+  AuditionGrid? nearbyGrid;
+  String queryKeyword = '';
+  String? locationNotice;
+  bool locating = false, nearbyDirty = false, reloadManualOnResume = false;
+  bool youthCatalogue = false;
+  int locationAttempt = 0;
+
+  bool get canUseNearby =>
+      AuditionLocation.supported &&
+      widget.mode == 'catalog' &&
+      widget.invitationId == null;
+
+  bool get foreground {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
+  }
+
+  bool get routeActive => ModalRoute.of(context)?.isCurrent != false;
+
   @override
   void initState() {
     super.initState();
     city.text = widget.initialCity;
+    if (canUseNearby) WidgetsBinding.instance.addObserver(this);
     load();
   }
 
@@ -141,6 +167,112 @@ class _AuditionsScreenState extends State<_AuditionsScreen> {
       city.text = widget.initialCity.trim();
       load();
     }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
+      if (nearbyGrid != null) {
+        stopNearby(message: '附近查找已结束，可按城市继续查找。');
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      if (reloadManualOnResume) {
+        reloadManualOnResume = false;
+        unawaited(load());
+      } else if (nearbyGrid != null) {
+        unawaited(recheckNearby());
+      }
+    }
+  }
+
+  Future<void> recheckNearby() async {
+    final grid = nearbyGrid;
+    if (grid != null &&
+        !await AuditionLocation.available() &&
+        mounted &&
+        identical(nearbyGrid, grid)) {
+      stopNearby(message: '定位权限或服务不可用，已恢复按城市查找。');
+    }
+  }
+
+  void clearNearbyResults() {
+    cursor = null;
+    offers.clear();
+    distances.clear();
+    nearbyCursors.clear();
+  }
+
+  void editNearbyFilter() {
+    if (nearbyGrid == null) return;
+    ticket++;
+    clearNearbyResults();
+    busy = false;
+    nearbyDirty = true;
+    error = null;
+  }
+
+  void stopNearby({String? message}) {
+    locationAttempt++;
+    ticket++;
+    if (locating) unawaited(AuditionLocation.cancel());
+    setState(() {
+      locating = false;
+      nearbyGrid = null;
+      nearbyDirty = false;
+      locationNotice = message;
+      nearbyKeyword.clear();
+      queryKeyword = '';
+      busy = false;
+      clearNearbyResults();
+    });
+    if (foreground) {
+      unawaited(load());
+    } else {
+      reloadManualOnResume = true;
+    }
+  }
+
+  Future<void> startNearby() async {
+    final epoch = widget.session.epoch;
+    final attempt = ++locationAttempt;
+    bool current() =>
+        mounted && locationAttempt == attempt && widget.session.epoch == epoch;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('使用粗略位置查找附近试镜？'),
+        content: const Text(
+            '仅在本页查找附近试镜时获取一次前台粗略位置。位置会先在设备上转为 0.01 度格点，'
+            '仅用格点查询公开线下试镜声明的服务区域。你也可以继续按城市查找。'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('继续按城市查找')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('同意并查找')),
+        ],
+      ),
+    );
+    if (!current() || accepted != true || !foreground || !routeActive) return;
+    setState(() {
+      locating = true;
+      locationNotice = null;
+    });
+    final grid = await AuditionLocation.acquire();
+    if (!current()) return;
+    if (grid == null || !foreground || !routeActive) {
+      setState(() {
+        locating = false;
+        locationNotice = '未取得粗略位置，可继续按城市查找。';
+      });
+      return;
+    }
+    setState(() {
+      locating = false;
+      nearbyGrid = grid;
+    });
+    await load();
   }
 
   Widget cityScope() =>
@@ -160,7 +292,11 @@ class _AuditionsScreenState extends State<_AuditionsScreen> {
   @override
   void dispose() {
     ticket++;
+    locationAttempt++;
+    WidgetsBinding.instance.removeObserver(this);
+    if (locating) unawaited(AuditionLocation.cancel());
     city.dispose();
+    nearbyKeyword.dispose();
     opened.clear();
     contacts = null;
     itinerary = null;
@@ -207,14 +343,19 @@ class _AuditionsScreenState extends State<_AuditionsScreen> {
     final t = ++ticket,
         epoch = widget.session.epoch,
         p = widget.session.partyId;
+    final grid = nearbyGrid;
+    bool current() =>
+        mounted && t == ticket && widget.session.epoch == epoch;
     setState(() {
       busy = true;
       error = null;
+      youthCatalogue = false;
       if (!more) {
         queryCity = city.text.trim();
-        offers.clear();
+        queryKeyword = nearbyKeyword.text.trim();
+        nearbyDirty = false;
+        clearNearbyResults();
         records.clear();
-        cursor = null;
         contacts = null;
         itinerary = null;
         if (widget.mode == 'booking') supplements.clear();
@@ -227,6 +368,34 @@ class _AuditionsScreenState extends State<_AuditionsScreen> {
     try {
       switch (widget.mode) {
         case 'catalog':
+          if (grid != null) {
+            final available = foreground && await AuditionLocation.available();
+            if (!current()) return;
+            if (!available || !foreground || !routeActive) {
+              stopNearby(message: '定位权限或服务不可用，已恢复按城市查找。');
+              return;
+            }
+            final next = await api.nearby(
+                origin: grid,
+                city: queryCity,
+                keyword: queryKeyword,
+                cursor: more ? cursor : null);
+            if (!current()) return;
+            final stillAvailable =
+                foreground && await AuditionLocation.available();
+            if (!current()) return;
+            if (!stillAvailable || !foreground) {
+              stopNearby(message: '定位权限或服务不可用，已恢复按城市查找。');
+              return;
+            }
+            if (next.cursor != null) v5Require(nearbyCursors.add(next.cursor!));
+            for (final row in next.items) {
+              if (!distances.containsKey(row.offer.id)) offers.add(row.offer);
+              distances[row.offer.id] = row.distance;
+            }
+            cursor = next.cursor;
+            break;
+          }
           final r = await api.catalog(
               cursor: more ? cursor : null,
               city: queryCity,
@@ -292,11 +461,25 @@ class _AuditionsScreenState extends State<_AuditionsScreen> {
           widget.mode == 'catalog' && widget.invitationId == null ? null : p);
       if (mounted && t == ticket) setState(() {});
     } on AccountError catch (e) {
-      if (mounted && t == ticket && widget.session.epoch == epoch &&
-          widget.session.partyId == p) setState(() => error = v5Error(e));
+      if (current() && widget.session.partyId == p) {
+        if (grid != null && e.code == 'INVALID_CURSOR' && more) {
+          await load();
+        } else if (grid != null) {
+          stopNearby(message: '附近查找暂不可用，已恢复按城市查找。');
+        } else {
+          setState(() {
+            youthCatalogue = widget.mode == 'catalog' &&
+                widget.invitationId == null &&
+                isYouthCatalogueDenial(e);
+            error = youthCatalogue ? youthCatalogueNotice : v5Error(e);
+          });
+        }
+      }
     } finally {
       if (mounted && t == ticket && widget.session.epoch == epoch &&
-          widget.session.partyId == p) setState(() => busy = false);
+          widget.session.partyId == p) {
+        setState(() => busy = false);
+      }
     }
   }
 
@@ -429,15 +612,23 @@ class _AuditionsScreenState extends State<_AuditionsScreen> {
                 ? '只展示当前可公开预约的已审方案；价格可由艺人选择不公开。'
                 : '这里只读取本次已接受定向邀约匹配的真实方案。'),
             if (widget.invitationId == null) ...[
+              if (youthCatalogue)
+                tradeButton('查看监护管理', () => go('/contract-six/guardians'),
+                    outline: true),
               cityScope(),
               LayoutBuilder(builder: (context, constraints) {
                 final input = TextField(
                     controller: city,
-                    enabled: !busy,
-                    onChanged: (_) => setState(() => independentCity = true),
+                    enabled: !busy || nearbyGrid != null,
+                    onChanged: (_) => setState(() {
+                      independentCity = true;
+                      editNearbyFilter();
+                    }),
                     decoration: const InputDecoration(labelText: '城市筛选'));
                 final search = OutlinedButton(
-                    onPressed: busy ? null : () => load(),
+                    onPressed: nearbyGrid != null || locating
+                        ? () => stopNearby()
+                        : busy ? null : () => load(),
                     child: const Text('按城市查找'));
                 if (constraints.maxWidth < 320 ||
                     MediaQuery.textScalerOf(context).scale(14) > 20) {
@@ -447,11 +638,28 @@ class _AuditionsScreenState extends State<_AuditionsScreen> {
                 return Row(children: [Expanded(child: input),
                     const SizedBox(width: 12), search]);
               }),
+              if (canUseNearby && !youthCatalogue) ...[
+                if (locationNotice != null) appNotice(locationNotice!),
+                if (nearbyGrid == null)
+                  tradeButton(locating ? '正在获取粗略位置…' : '查找附近试镜',
+                      locating ? null : startNearby, outline: true)
+                else ...[
+                  const Text('附近试镜 · 100 公里内的公开线下方案'),
+                  TextField(
+                      controller: nearbyKeyword,
+                      maxLength: 100,
+                      decoration: const InputDecoration(labelText: '附近试镜关键词'),
+                      onChanged: (_) => setState(editNearbyFilter)),
+                  tradeButton('更新附近结果', busy ? null : () => load(),
+                      outline: true),
+                ],
+              ],
             ],
             for (final x in offers) _catalogOffer(x),
-            if (!busy && error == null && offers.isEmpty) appNotice('当前筛选没有仍可约的有效方案。'),
-            tradeButton('我的试镜进度', () => go('/auditions/bookings'),
-                outline: true),
+            if (!busy && error == null && offers.isEmpty && !nearbyDirty)
+              appNotice(nearbyGrid != null && cursor != null
+                  ? '本页暂无匹配方案，可以继续查找下一页。'
+                  : '当前筛选没有仍可约的有效方案。'),
             tradeButton('本人发布与接单方案', () => go('/auditions/offers'),
                 outline: true),
           ],
@@ -568,6 +776,9 @@ class _AuditionsScreenState extends State<_AuditionsScreen> {
                 height: 1.25, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
             Text(location, style: const TextStyle(fontSize: 12, height: 1.6)),
+            if (distances[offer.id] case final distance?)
+              Text('距声明服务区域约 $distance 公里',
+                  style: const TextStyle(fontSize: 12, height: 1.6)),
             const SizedBox(height: 10),
             Text(offer.raw['mode'] == 'OFFLINE' ? '线下正规场地试镜' : '线上材料试镜',
                 style: const TextStyle(fontSize: 12, color: AccountTheme.muted)),
@@ -638,7 +849,7 @@ class _AuditionsScreenState extends State<_AuditionsScreen> {
               V5Field('slot', '选择真实可约时段', choices: {
                 for (var i = 0; i < o.slots.length; i++)
                   'slot_$i':
-                      '${tradeDate(o.slots[i]['starts_at'])} 至 ${tradeDate(o.slots[i]['ends_at'])}'
+                      '${zonedTradeDate(o.slots[i]['starts_at'])} 至 ${zonedTradeDate(o.slots[i]['ends_at'])}'
               }),
               const V5Field('starts_at', '本次开始时间', type: 'datetime'),
               const V5Field('ends_at', '本次结束时间', type: 'datetime'),

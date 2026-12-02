@@ -56,17 +56,18 @@ test('notification read and guardian copies through isolated MySQL HTTP',{skip:!
   }finally{A.now=original;}
  });
  await t.test('personal reminder copy reports only stored state, has no read side effects or invented history',async()=>{
-  assert.equal(ok(await get('PERSONAL_USAGE_STATE')).items.length,0);
+  const adult={user:S.buyer2,req:other}, readPersonal=()=>get('PERSONAL_USAGE_STATE',adult);
+  assert.equal(ok(await readPersonal()).items.length,0);
   const prefs={personalization:false,marketing:false,rest_reminder_minutes:15};
-  await privacy.savePreferences(S.buyer.ctx,{preferences:prefs,expected_version:0,operation_key:key()});
-  await privacy.usagePulse(S.buyer.ctx);
-  const before=(await db.execute('SELECT * FROM privacy_usage_state WHERE account_id=?',[S.buyer.account_id]))[0][0];
-  const row=ok(await get('PERSONAL_USAGE_STATE')).items[0];assert.equal(row.record_kind,'CURRENT_STORED_STATE_NOT_SESSION_HISTORY');assert.equal(row.object_version,before.object_version);assert.equal(row.day_seconds,0);
-  assert.equal(ok(await get('PERSONAL_USAGE_STATE',{user:S.buyer2,req:other})).items.length,0);
-  assert.deepEqual((await db.execute('SELECT * FROM privacy_usage_state WHERE account_id=?',[S.buyer.account_id]))[0][0],before);
-  await privacy.savePreferences(S.buyer.ctx,{preferences:{...prefs,rest_reminder_minutes:0},expected_version:1,operation_key:key()});
-  const reset=ok(await get('PERSONAL_USAGE_STATE')).items[0];assert.equal(reset.last_at,null);assert.equal(reset.reminder_seconds,0);assert.ok(reset.object_version>row.object_version);
-  await db.execute("UPDATE privacy_usage_state SET data_sha256=REPEAT('0',64) WHERE account_id=?",[S.buyer.account_id]);assert.equal((await get('PERSONAL_USAGE_STATE')).status,503);
+  await privacy.savePreferences(S.buyer2.ctx,{preferences:prefs,expected_version:0,operation_key:key()});
+  await privacy.usagePulse(S.buyer2.ctx);
+  const before=(await db.execute('SELECT * FROM privacy_usage_state WHERE account_id=?',[S.buyer2.account_id]))[0][0];
+  const row=ok(await readPersonal()).items[0];assert.equal(row.record_kind,'CURRENT_STORED_STATE_NOT_SESSION_HISTORY');assert.equal(row.object_version,before.object_version);assert.equal(row.day_seconds,0);
+  assert.equal(ok(await get('PERSONAL_USAGE_STATE')).items.length,0);
+  assert.deepEqual((await db.execute('SELECT * FROM privacy_usage_state WHERE account_id=?',[S.buyer2.account_id]))[0][0],before);
+  await privacy.savePreferences(S.buyer2.ctx,{preferences:{...prefs,rest_reminder_minutes:0},expected_version:1,operation_key:key()});
+  const reset=ok(await readPersonal()).items[0];assert.equal(reset.last_at,null);assert.equal(reset.reminder_seconds,0);assert.ok(reset.object_version>row.object_version);
+  await db.execute("UPDATE privacy_usage_state SET data_sha256=REPEAT('0',64) WHERE account_id=?",[S.buyer2.account_id]);assert.equal((await readPersonal()).status,503);
  });
  await t.test('pagination request scope and account switching do not cross authorization',async()=>{const ids=[];let cursor;do{const p=ok(await get('GUARDIAN_CASES',{...asGuardian,cursor,limit:1}));ids.push(...p.items.map(x=>x.id));cursor=p.next_cursor;}while(cursor);assert.equal(new Set(ids).size,3);for(const section of Object.keys(require('../src/modules/privacy/guardian-copy').sections)){assert.equal((await get(section,{user:S.buyer2})).status,404);assert.equal((await get(section,{...asGuardian,req:wrong})).status,409);assert.equal((await get(section,{...asGuardian,req:erase})).status,409);assert.equal((await get(section,{party:org.party_id})).status,400);assert.equal((await get(section,{cursor:'bad'})).status,400);assert.equal((await get(section,{limit:101})).status,400);}});
  await t.test('identity remains valid until its exact same-day expiry',async()=>{const A=require('../src/modules/artists/context'),original=A.now,saved=(await db.execute('SELECT identity_valid_until FROM artist_people WHERE id=?',[S.seller.person.id]))[0][0].identity_valid_until;try{await db.execute("UPDATE artist_people SET identity_valid_until='2026-11-09 05:00:00.000' WHERE id=?",[S.seller.person.id]);A.now=async()=> '2026-11-09T04:00:00.000Z';assert.equal(ok(await get('GUARDIAN_CONTROLS',asGuardian)).items[0].detail_access,'AVAILABLE');A.now=async()=> '2026-11-09T05:00:00.000Z';assert.equal(ok(await get('GUARDIAN_CONTROLS',asGuardian)).items[0].data,null);}finally{A.now=original;await db.execute('UPDATE artist_people SET identity_valid_until=? WHERE id=?',[saved,S.seller.person.id]);}});

@@ -1,0 +1,530 @@
+{
+  "stage": "PM04 G18 Xiaomi 13 physical device verification",
+  "source": {
+    "product": "92322a1679f2f4d5d7c1b3b0b73fc450cf7c3db9",
+    "ci_revision": "7e115dc92790ef3acc441aab6ce94740ac0e8efa",
+    "previous_delivery": "f06c1fc16e9a5e010670c795c5412a023c73263b",
+    "api": "0.31.82-rc.1",
+    "migrations": 225,
+    "migration_last": "0225",
+    "ci_reused": {
+      "server": "46381217115",
+      "app_web": "46381222921",
+      "jobs_success": 4
+    },
+    "product_changes": false,
+    "apk_rebuilt": false
+  },
+  "device": {
+    "api": "36",
+    "manufacturer": "Xiaomi",
+    "device": "fuxi",
+    "density": "Physical density: 440",
+    "apk_sha256": "34f8e7da92148c12a50823bc4256226df47d6892f9ef1766cbef3e6c37952be9",
+    "os": "16",
+    "display": "Physical size: 1080x2400",
+    "model": "2211133C",
+    "abis": "arm64-v8a,armeabi-v7a,armeabi"
+  },
+  "installation": {
+    "verified_installed_abi": "arm64-v8a",
+    "apk_sha256": "34f8e7da92148c12a50823bc4256226df47d6892f9ef1766cbef3e6c37952be9",
+    "signature": "APK Signature Scheme v2",
+    "signing_certificate_sha256": "d93d4598353fe731261db0f7d37a63656f4141fc2ad483b54b449eeb3a081d93",
+    "normal_entry_and_sms": true,
+    "installed_bytes_match": true
+  },
+  "start": "2026-12-01T12:22:25.039946+08:00",
+  "end": "2026-12-01T13:05:07.005697+08:00",
+  "minutes": 42.7,
+  "limit_minutes": 60,
+  "checklist": [
+    {
+      "label": "安装与运行",
+      "status": "PASS_SCOPE",
+      "details": "arm64 安装、验签、正常入口和合成短信登录已实测。"
+    },
+    {
+      "label": "屏幕与操作",
+      "status": "PASS_SCOPE",
+      "details": "原屏 1080×2400、130% 字号、滚动、软键盘及 Android 返回均实际操作。返回显示未提交提醒，回到表单后输入仍在。"
+    },
+    {
+      "label": "硬件与权限",
+      "status": "PARTIAL",
+      "details": "系统文件选择、明确选择合成照片和取消选取通过。冻结包声明相机权限，常用测试入口使用文件选择器。麦克风和定位权限未声明，三类硬件的允许和拒绝动作保留。"
+    },
+    {
+      "label": "媒体与文件",
+      "status": "PARTIAL",
+      "details": "实体机播放器显示视频画面。照片上传与 MySQL 字节校验通过，系统保存的视频与原文件 SHA-256 相同。含 AAC 的预览可打开，扬声器声音本轮缺乏确认。"
+    },
+    {
+      "label": "网络与生命周期",
+      "status": "PASS_SCOPE",
+      "details": "后台回前台保留页面，本 App USB 转发断开时提示错误，恢复后同订单许可重读成功。实际锁屏解锁恢复原未提交表单，随后冷启回正常登录界面。"
+    },
+    {
+      "label": "身份安全",
+      "status": "PASS_SCOPE",
+      "details": "退出正常会话并以另一合成账号登录，重开原私有结算返回 404，旧内容已清空。"
+    },
+    {
+      "label": "关键页面",
+      "status": "PASS_SCOPE",
+      "details": "实际打开授权、付款、许可绑定确认、肖像撤权、侵权时间线和订单收入。许可名称仍显示通用标题，另有待评审项。"
+    },
+    {
+      "label": "操作体验抽查",
+      "status": "PASS_SCOPE",
+      "details": "已实际操作滚动、弹窗、字体、键盘及返回。人工听感与主观易用性仍待核。"
+    }
+  ],
+  "checklist_counts": {
+    "pass_scope": 6,
+    "partial": 2
+  },
+  "g18": "PARTIAL",
+  "original_groups": {
+    "pass_scope": 17,
+    "partial": 1
+  },
+  "original_business_chains": {
+    "pass_scope": 12
+  },
+  "formal_acceptance": {
+    "pass": 19,
+    "partial": 124,
+    "not_run": 8
+  },
+  "photo_picker": {
+    "actual_system_picker": "Xiaomi file picker",
+    "cancel_with_system_back": true,
+    "cancel_uploaded_nothing": true,
+    "native_keyboard_opened": true,
+    "system_back_shows_unsaved_exit_confirmation": true,
+    "return_keeps_typed_fixture": true
+  },
+  "permission_manifest": [
+    "android.permission.INTERNET",
+    "android.permission.CAMERA",
+    "android.permission.READ_EXTERNAL_STORAGE",
+    "android.permission.WRITE_EXTERNAL_STORAGE",
+    "android.permission.READ_MEDIA_IMAGES",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.WAKE_LOCK",
+    "com.jingjingshangri.jingjingshangri_app.pm03joint.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+  ],
+  "runtime_permissions_and_cleanup": {
+    "scope": "Only the QA package was inspected",
+    "android_runtime_permissions": {
+      "CAMERA": false,
+      "READ_MEDIA_IMAGES": false,
+      "RECORD_AUDIO": null,
+      "ACCESS_FINE_LOCATION": null,
+      "ACCESS_COARSE_LOCATION": null
+    },
+    "verified_abi": "arm64-v8a"
+  },
+  "played_and_system_saved": {
+    "same_stock_order": "ac9a4ffe-976f-46c9-a1b4-f66fc7199e3e",
+    "device_sha256": "aa5680914cf5cf08d268913a27b9eef59a665566f10ee33979e2c76520f67fb0",
+    "actual_app_frames_visible": true
+  },
+  "audio": {
+    "preview_listing": "264d8fc2-030a-40ae-8f95-6452071b3260",
+    "preview_sha256": "962b7d8c393cd77a7d5589299f20d608505222ee10cf1abe5aa3b66cc50d22d0",
+    "player_opened": true,
+    "device_audio_playback_active": false,
+    "actual_sound_quality_reviewed_by_human": false
+  },
+  "network": {
+    "background_resume": true,
+    "usb_reverse_removed": true,
+    "offline_permission_read_failed": true,
+    "after_restore": true,
+    "offline_observed_labels": [
+      "暂时无法读取，请检查网络后重新读取本页。重读不会重复提交业务。"
+    ],
+    "raw_locator_did_not_reach_play_button": true,
+    "recovered_order": "ac9a4ffe-976f-46c9-a1b4-f66fc7199e3e",
+    "observed_after_restore": {
+      "time": "2026-12-01T04:38:30.665Z",
+      "surface": "android-or-host",
+      "method": "GET",
+      "path": "/api/v1/stock/purchases/ac9a4ffe-976f-46c9-a1b4-f66fc7199e3e",
+      "status": 200,
+      "request_id": "737ae454-f603-420d-af3f-789b6e8c3a86"
+    }
+  },
+  "lock": {
+    "started_at": "2026-12-01T12:58:03+08:00",
+    "went_to_sleep": true,
+    "keyguard_showing": true,
+    "returned_after_unlock": true,
+    "synthetic_form_input_preserved": true,
+    "checked_at": "2026-12-01T13:03:58.668920+08:00"
+  },
+  "restart": {
+    "actual_forced_stop_restart": true,
+    "normal_entry_visible": true,
+    "no_previous_unsaved_form_on_restart": true,
+    "normal_login_gate_visible": true,
+    "activity_manager": [
+      "Status: ok",
+      "LaunchState: COLD",
+      "TotalTime: 1739",
+      "WaitTime: 1742"
+    ]
+  },
+  "identity": {
+    "result": "PASS",
+    "role_before": "stock_seller",
+    "role_after": "auditions_buyer",
+    "record": "0810c162-0e39-4cd0-be48-33a6161a7a43",
+    "before": {
+      "time": "2026-12-01T04:50:22.742Z",
+      "surface": "android-or-host",
+      "method": "GET",
+      "path": "/api/v1/finance/records/0810c162-0e39-4cd0-be48-33a6161a7a43",
+      "status": 200,
+      "request_id": "802b72aa-eb45-46bc-a0cb-11ee5c0bed15"
+    },
+    "logout": {
+      "time": "2026-12-01T04:53:49.900Z",
+      "surface": "android-or-host",
+      "method": "DELETE",
+      "path": "/api/v1/auth/sessions/current",
+      "status": 200,
+      "request_id": "e3bba5fe-4ed8-4faa-9b8f-0822566f88f5"
+    },
+    "normal_other_login": {
+      "time": "2026-12-01T04:54:04.225Z",
+      "surface": "android-or-host",
+      "method": "POST",
+      "path": "/api/v1/auth/sessions",
+      "status": 200,
+      "request_id": "61d710f1-6161-456e-8ed9-9ba7fdafa10e"
+    },
+    "denied": {
+      "time": "2026-12-01T04:54:04.381Z",
+      "surface": "android-or-host",
+      "method": "GET",
+      "path": "/api/v1/finance/records/0810c162-0e39-4cd0-be48-33a6161a7a43",
+      "status": 404,
+      "request_id": "d4eea796-873c-4182-9702-922f2b10df4f"
+    },
+    "private_content_cleared": true,
+    "reentry_uses_cold_activity_return_route": true
+  },
+  "db_checks": {
+    "synthetic_only": true,
+    "uploaded_jpeg_sha256": "ecd2cba1ab41703c0d8f42d09bd5af55bffde0d1a9277239ace1f6ad7dcafcee",
+    "uploaded_jpeg_bytes": 3195,
+    "verified_upload_ids": [
+      "14184d78-8701-4263-b4d4-b6d418189411"
+    ],
+    "license_grant_named_in_its_own_payload": true,
+    "license_binding_count": 0,
+    "payment_created_count": 0,
+    "payment_order_status": "OPEN",
+    "verified_original_order_net_minor": 100,
+    "verified_original_order_journal_count": 1
+  },
+  "key_pages": {
+    "data": {
+      "consent": {
+        "synthetic_preview_only": true,
+        "submitted": false,
+        "default_visible": [
+          "确认本次授权",
+          "提交后进入审核。请先确认下面的授权范围。",
+          "授权人",
+          "本人 · synthetic person",
+          "授权形象",
+          "synthetic audition avatar",
+          "使用方",
+          "隔离MCN机构",
+          "授权内容",
+          "形象 / 脸部",
+          "使用用途",
+          "具体项目制作",
+          "使用地区",
+          "中国",
+          "开始时间",
+          "2026-12-01 12:45:00 (UTC+08:00)",
+          "截止时间",
+          "2026-12-10 12:45:00 (UTC+08:00)",
+          "本次授权不包含声音使用或公开展示。",
+          "提交后可在授权记录中查看进度及撤回。",
+          "Collapsed",
+          "查看完整授权内容, Collapsed",
+          "返回修改",
+          "确认并提交",
+          "Dismiss"
+        ],
+        "large_font_factor": 1.3,
+        "large_font_controls": [
+          "确认本次授权",
+          "授权形象",
+          "synthetic audition avatar",
+          "使用方",
+          "隔离MCN机构",
+          "授权内容",
+          "形象 / 脸部",
+          "使用用途",
+          "具体项目制作",
+          "使用地区",
+          "中国",
+          "开始时间",
+          "2026-12-01 12:45:00 (UTC+08:00)",
+          "截止时间",
+          "2026-12-10 12:45:00 (UTC+08:00)",
+          "本次授权不包含声音使用或公开展示。",
+          "提交后可在授权记录中查看进度及撤回。",
+          "Collapsed",
+          "查看完整授权内容, Collapsed",
+          "返回修改",
+          "确认并提交",
+          "Dismiss"
+        ],
+        "original_font_restored": true
+      },
+      "payment": {
+        "record": "6dbaf4c3-a4ec-449d-a342-3ed14445e921",
+        "amount_minor": 3000,
+        "labels": [
+          "建立指定节点付款记录",
+          "订单",
+          "测试定制短片 · 家庭记忆",
+          "付款阶段",
+          "确认订单后付款",
+          "本次金额",
+          "¥30.00",
+          "付款渠道",
+          "支付宝",
+          "接下来选择模拟付款结果，不会真实扣款。",
+          "返回核对",
+          "确认办理",
+          "Dismiss"
+        ],
+        "payment_posted": false
+      },
+      "portrait": {
+        "listing": "e45a5590-e3e6-4184-a815-f79297403b83",
+        "labels": [
+          "Back",
+          "艺人公开资料",
+          "公开授权已失效，这份资料暂不可查看。",
+          "重新读取公开资料"
+        ]
+      },
+      "infringement": {
+        "record": "68527b43-b3d9-41fb-b86a-05c3ff7c29be",
+        "labels": [
+          "Back",
+          "侵权通知与反通知",
+          "获准反通知材料\n获准原依据编号",
+          "记录: a2999c00-c7cb-42e5-8867-b98122c0eb91",
+          "站内送达: 2026-12-01T04:30:49.968Z",
+          "对方明确已读: 尚无已读回执",
+          "读取获准依据 a2999c00…eb91",
+          "本案处理结论",
+          "记录时间: 2026-12-01T04:30:49.978Z",
+          "basis: 仅隔离合成用例",
+          "实际原因: 仅隔离合成用例",
+          "明确结论: RESTORE",
+          "独立复核人: f22a3e3a-cf33-4997-b51c-c5da3b477724",
+          "处理进度",
+          "提交侵权通知: 2026-12-01 12:30:49 (UTC+08:00)",
+          "限制内容使用: 2026-12-01 12:30:49 (UTC+08:00)",
+          "通知已送达: 2026-12-01 12:30:49 (UTC+08:00)",
+          "确认收悉: 2026-12-01 12:30:49 (UTC+08:00)",
+          "提交反通知: 2026-12-01 12:30:49 (UTC+08:00)",
+          "反通知已送达: 2026-12-01 12:30:49 (UTC+08:00)",
+          "提出处理建议: 2026-12-01 12:30:49 (UTC+08:00)"
+        ]
+      },
+      "finance": {
+        "agreement": "0810c162-0e39-4cd0-be48-33a6161a7a43",
+        "labels": [
+          "Back",
+          "我的收入",
+          "本人结算约定 / 独立记账\n我的收入",
+          "本人金额\n仅展示当前约定下本人的结算金额。\n本方保留收入\n¥0.00\n本人应得\n仅当前结算约定，不合并其他业务\n已核实调整\n原始调整明细请查看本约定流水；不将所有调整称为退款\n这是本方保留的份额，无需向本方另行付款。",
+          "¥0.00",
+          "¥0.00",
+          "当前约定",
+          "复制约定",
+          "收益流水",
+          "申请收益收款"
+        ],
+        "stock_income_only": true
+      }
+    },
+    "license": {
+      "grant": "65438c60-2a78-4944-bda5-88ac0066d5b6",
+      "project": "e3eb6315-3d5c-4324-9aa1-14af0510ae86",
+      "native_preview_detected": true,
+      "generic_label_instead_of_catalog_title": true,
+      "returned_without_binding": true
+    }
+  },
+  "request_summary": {
+    "login": {
+      "count": 16,
+      "latest": {
+        "time": "2026-12-01T04:56:28.890Z",
+        "surface": "android-or-host",
+        "method": "POST",
+        "path": "/api/v1/auth/sessions",
+        "status": 200,
+        "request_id": "3f78e122-01bc-42d0-ac17-69c1f8524a12"
+      }
+    },
+    "file_upload": {
+      "count": 1,
+      "latest": {
+        "time": "2026-12-01T04:47:44.740Z",
+        "surface": "android-or-host",
+        "method": "POST",
+        "path": "/api/v1/artists/people/cfb9a064-0adf-447f-acbe-0bb2630dc1c2/assets",
+        "status": 200,
+        "request_id": "a1723ac3-73e4-4d2a-81b2-dfc168c46b3c"
+      }
+    },
+    "file_download": {
+      "count": 2,
+      "latest": {
+        "time": "2026-12-01T04:35:04.974Z",
+        "surface": "android-or-host",
+        "method": "GET",
+        "path": "/api/v1/stock/purchases/ac9a4ffe-976f-46c9-a1b4-f66fc7199e3e/content",
+        "status": 200,
+        "request_id": "22f758ca-0575-440e-9381-d3027f838c63"
+      }
+    },
+    "paid_order_read": {
+      "count": 4,
+      "latest": {
+        "time": "2026-12-01T04:38:30.665Z",
+        "surface": "android-or-host",
+        "method": "GET",
+        "path": "/api/v1/stock/purchases/ac9a4ffe-976f-46c9-a1b4-f66fc7199e3e",
+        "status": 200,
+        "request_id": "737ae454-f603-420d-af3f-789b6e8c3a86"
+      }
+    },
+    "finance_authorized": {
+      "count": 2,
+      "latest": {
+        "time": "2026-12-01T04:56:06.459Z",
+        "surface": "android-or-host",
+        "method": "GET",
+        "path": "/api/v1/finance/records/0810c162-0e39-4cd0-be48-33a6161a7a43",
+        "status": 200,
+        "request_id": "3a0cdfc4-8916-42b9-b62c-924cc09ae3f5"
+      }
+    },
+    "mock_sms_rate_limits": {
+      "count": 2,
+      "latest": {
+        "time": "2026-12-01T04:43:57.212Z",
+        "surface": "android-or-host",
+        "method": "POST",
+        "path": "/api/v1/auth/sms-challenges",
+        "status": 429,
+        "request_id": "4eab5c67-9a95-4df6-878d-dfa45c3288e3"
+      }
+    }
+  },
+  "screenshots_held_locally": {
+    "01-normal-sms-login.png": {
+      "sha256": "c3ec72440acb52842c68d6d9268f5f1b7099641fcad15262239e170cd8f203d2",
+      "bytes": 192087
+    },
+    "02-license-confirm.png": {
+      "sha256": "7014d19a38a32c5f91bbdcbe287f37d9fb73ef9992cf76cfb410c0b6c9e4f489",
+      "bytes": 238683
+    },
+    "03-stock-playing.png": {
+      "sha256": "3ae4839840ee32f73b4875e1ba8f0c26b87e7bd1223cfd5ea7a0807e24a91713",
+      "bytes": 321179
+    },
+    "04-stock-saved.png": {
+      "sha256": "5b95d4ddad561d3a6ae4e79c0c02715f77372bd22751893a6a51360763f1d6c7",
+      "bytes": 299693
+    },
+    "05-offline-stock.png": {
+      "sha256": "e90bac6d63c2f4d735801a2f8d3e9262543dff58dd4212de6a6d30cacfeb0d33",
+      "bytes": 106465
+    },
+    "06-stock-reconnected.png": {
+      "sha256": "5469b84b97b46b1adb5bde370330d930c36603edf00dcd0ac4e83189df64a8b5",
+      "bytes": 242116
+    },
+    "07-tone-video.png": {
+      "sha256": "abb5307b7bee341ca0a0a7112f55b30bbbb3b0e90ddfe0d92c37411911e9a36a",
+      "bytes": 281755
+    },
+    "08-payment-confirm.png": {
+      "sha256": "bf6417502e9b7c1c079756365dd12c8b76edc8dc8abdc9a05856f6973ec6fb56",
+      "bytes": 229622
+    },
+    "09-portrait-withdrawn.png": {
+      "sha256": "7befd6a21fd911bce1f1da4baa1442329f5eebb9d20e69576fd7c135015a0ebe",
+      "bytes": 66869
+    },
+    "10-infringement-history.png": {
+      "sha256": "1a753dbada9b56529d96c91f75bfa189dd4eedecf0dab5312afd3db48c47901f",
+      "bytes": 304519
+    },
+    "11-finance-income.png": {
+      "sha256": "5f67fec07813a579086ed1f2cfd368be50223431d6abce32f7b9ac509320c227",
+      "bytes": 184925
+    },
+    "12-picker-cancel-keyboard.png": {
+      "sha256": "7ee56987087a62595d6148f78448bcf776065b6b6406b0dee19cecc985f120c2",
+      "bytes": 191969
+    },
+    "13-consent-confirm.png": {
+      "sha256": "d0b2cf2524d51a929c3570c764dbada8bdfb5c8d64e83265cc7c2571e94102a5",
+      "bytes": 256286
+    },
+    "14-consent-large-top.png": {
+      "sha256": "d97a36d36e3681a038158b0aea12eb136a3545ac09e14fcd559c126c5a1703ae",
+      "bytes": 255383
+    },
+    "15-consent-large-bottom.png": {
+      "sha256": "14b1a077becd7083001ff33aa1ddbffec867d9d34c50fff8fdb8b783ef36bfc9",
+      "bytes": 255603
+    },
+    "16-account-switch-denied.png": {
+      "sha256": "d1fe8d230a20747777fdbc6e33a043140f34c0dfa07fe134c347804147ed4dc3",
+      "bytes": 91644
+    },
+    "17-lock-resume.png": {
+      "sha256": "f68f543512d72728c45a5b13fc85b99a53021623bfdb81baeed0cc510feb02aa",
+      "bytes": 212611
+    },
+    "18-cold-restart.png": {
+      "sha256": "2b965bfb4068895290dc6176ad45aaeea34a49e2ec3b87ab4522018bc58b55d6",
+      "bytes": 125588
+    }
+  },
+  "shutdown": {
+    "removed_exact_synthetic_files": [
+      "jx-pm04-xiaomi13-bars.jpg",
+      "ac9a4ffe-976f-46c9-a1b4-f66fc7199e3e.mp4"
+    ],
+    "host_adb_reinitialized_when_no_devices_listed": true,
+    "stay_awake_restored": true,
+    "backend_gateway_stopped": true,
+    "at": "2026-12-01T13:05:07.0056975+08:00",
+    "qa_app_kept_installed": true,
+    "font_scale_restored": true,
+    "adb_reverse_removed": true,
+    "original_device_reconnected": true,
+    "synthetic_files_requiring_review": []
+  }
+}

@@ -87,8 +87,10 @@ class _CheckoutState extends State<_Checkout> {
     }
     if (!await tradeConfirm(
             context, recovering ? '恢复原参演订单请求' : '按原参演约定建立付款订单', [
+          if (project != null) tradeFact('参演项目', project!.data['title']),
           tradeFact('本次现金金额', tradeMoney(amount)),
-          const Text('约定须由各方确认，服务器重新核对本次合同指纹；建立订单不代表付款或演出许可生效。'),
+          tradeFact('付款渠道', tradeChannel(channel)),
+          const Text('确认后生成参演订单。付款和演出许可生效须分别完成。'),
         ]) ||
         !mounted) {
       return;

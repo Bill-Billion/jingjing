@@ -67,6 +67,38 @@ Map<String, dynamic> noticeRecord({int version = 4, String status = 'SENT'}) =>
       'expired': false
     };
 void main() {
+  test('投稿保留原通告标题及原时间，旧记录缺字段时仍可读取', () {
+    final raw = noticeRecord();
+    final old = NoticeRecord(raw, personId);
+    expect(old.submissionNoticeTitle, isNull);
+    expect(old.submissionCreatedAt, isNull);
+    raw['created_at'] = '2026-11-28T08:00:00Z';
+    raw['data']['notice_snapshot'] = {
+      'notice_id': noticeId,
+      'object_version': 2,
+      'revision_id': null,
+      'notice_sha256': 'a' * 64,
+      'notice': noticeData('DRAMA'),
+    };
+    final current = NoticeRecord(raw, personId);
+    expect(current.submissionNoticeTitle, '合成通告');
+    expect(current.submissionCreatedAt, '2026-11-28T08:00:00Z');
+  });
+
+  test('只有确认已撤回时显示撤回提示，提前签到显示约定时间提示', () {
+    expect(v5Error(const AccountError(409, 'NOTICE_NOT_OPEN')),
+        '该通告当前暂不可查看或投稿');
+    final details = safeAccountErrorDetails([
+      {'field': 'notice', 'reason': 'WITHDRAWN'},
+      {'field': 'notice', 'reason': 'internal message'},
+    ]);
+    expect(details, hasLength(1));
+    expect(v5Error(AccountError(409, 'NOTICE_NOT_OPEN', details: details)),
+        '该通告已撤回，暂不可查看或投稿');
+    expect(v5Error(const AccountError(409, 'AUDITION_APPOINTMENT_NOT_STARTED')),
+        '尚未到预约时间，请在约定时间后签到');
+  });
+
   for (final context in ['initial', 'input', 'pending']) {
     testWidgets('C07只替换无数据无本地输入无pending的首次读取：$context', (t) async {
       final waiting = Completer<void>();

@@ -14,6 +14,8 @@ const tradeKinds = {
   'SPEC': '服务规格'
 };
 
+const tradePaymentLineLabels = {'stock': '现货影片'};
+
 /// Labels apply only to transaction snapshots. Arbitrary business-defined
 /// fields still display verbatim, and values are never rewritten.
 const tradeContractLabels = {
@@ -905,6 +907,8 @@ Map<String, int> tradeRefundRemaining(
 String tradeError(Object e, {bool writing = false}) {
   if (e is! AccountError) return '返回内容无法识别，请重新读取。';
   const contractErrors = {
+    'PARTICIPATION_MILESTONE_REQUIRED': '本期约定的履约节点尚未确认，未建立付款记录。请回原参演约定核对。',
+    'WALLET_BALANCE_INSUFFICIENT': '可消费余额不足，本次未扣款。请核对消费钱包后再回原订单办理。',
     'CONSUMER_MONTHLY_LIMIT_EXCEEDED':
         '本次操作超过你设置的月度额度，请到个人月度限额核对占用和待确认金额；不要重复付款。',
     'CONSUMER_LIMIT_COOLING_PERIOD': '提高额度还需要等待，请刷新并核对最早可确认时间。',

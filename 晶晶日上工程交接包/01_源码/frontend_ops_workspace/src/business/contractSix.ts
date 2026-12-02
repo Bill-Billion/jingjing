@@ -2,6 +2,37 @@ import { ApiError } from '@/api/client'
 import { rowData, type BusinessData } from '@/api/modules/business'
 
 export const contract20261029='CONTRACT_20261029'
+
+const infringementActions = new Map([
+  ['SUBMITTED', '提交侵权通知'],
+  ['SUPPLEMENT', '补充材料'],
+  ['REQUEST_INFO', '要求补充材料'],
+  ['FREEZE', '限制内容使用'],
+  ['REJECT', '退回侵权通知'],
+  ['DELIVER_NOTICE', '通知已送达'],
+  ['DELIVER_COUNTER', '反通知已送达'],
+  ['ACK_DELIVERY', '确认收悉'],
+  ['COUNTER', '提交反通知'],
+  ['WITHDRAW', '申请撤回通知'],
+  ['PROPOSE', '提出处理建议'],
+  ['REVIEW', '独立复核'],
+])
+const infringementTime = new Intl.DateTimeFormat('zh-CN', {
+  year:'numeric', month:'long', day:'numeric', hour:'2-digit', minute:'2-digit',
+  hourCycle:'h23', timeZoneName:'short',
+})
+
+export function infringementDetails(record: BusinessData): BusinessData {
+  if (!Array.isArray(record.history)) return record
+  const history = record.history.map((entry) => {
+    const event = entry && typeof entry === 'object' ? entry as BusinessData : {}
+    const timestamp = typeof event.at === 'string' ? Date.parse(event.at) : Number.NaN
+    const action = infringementActions.get(String(event.action)) ?? '案件进度更新'
+    const at = Number.isFinite(timestamp) ? infringementTime.format(timestamp) : '时间待确认'
+    return {action, at, ...(typeof event.message === 'string' ? {message:event.message} : {})}
+  })
+  return {...record, history}
+}
 export function acceptanceSummary(record:BusinessData,kind:'stock'|'auditions') {
  const d=rowData(record),terms=(d.license||record.license||d.rules||record.rules||{}) as BusinessData
  const modern=terms.acceptance_policy===contract20261029

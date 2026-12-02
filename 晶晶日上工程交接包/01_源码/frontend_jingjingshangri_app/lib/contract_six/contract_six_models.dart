@@ -147,6 +147,22 @@ const sixStates = <String, String>{
 };
 String sixState(Object? value) => sixStates[value] ?? communityState(value);
 
+String infringementHistoryAction(Object? action) => switch (action) {
+      'SUBMITTED' => '提交侵权通知',
+      'SUPPLEMENT' => '补充材料',
+      'REQUEST_INFO' => '要求补充材料',
+      'FREEZE' => '限制内容使用',
+      'REJECT' => '退回侵权通知',
+      'DELIVER_NOTICE' => '通知已送达',
+      'DELIVER_COUNTER' => '反通知已送达',
+      'ACK_DELIVERY' => '确认收悉',
+      'COUNTER' => '提交反通知',
+      'WITHDRAW' => '申请撤回通知',
+      'PROPOSE' => '提出处理建议',
+      'REVIEW' => '独立复核',
+      _ => '案件进度更新',
+    };
+
 const sixBusinessErrors = <String, String>{
   'GUARDIAN_DISABLED': '监护人已关闭使用，请返回核对关系。',
   'MINOR_NIGHT_RESTRICTED': '北京时间22点至次日8点不可使用；不会自动申请新时段。',
@@ -158,6 +174,8 @@ const sixBusinessErrors = <String, String>{
   'GUARDIAN_CONTENT_RULE_REQUIRED': '尚无独立审核的适龄内容名单。',
   'GUARDIAN_VERIFICATION_REQUIRED': '关系还需身份、关系及年龄独立核验。',
   'GUARDIAN_LINK_NOT_ACTIVE': '关系未生效、已过期、撤销或有异议。',
+  'GUARDIAN_NOT_FOUND': '当前账号无法读取本监护记录。',
+  'GUARDIAN_CONTENT_NOT_FOUND': '该项目已不在当前可查看的适龄预览中。',
   'UNDER_14_PROCESSING_DISABLED': '未满14岁的实际处理仍关闭。',
   'SELF_REVIEW_FORBIDDEN': '需由未参与录入和本业务的独立人员复核。',
   'INDEPENDENT_RIGHTS_REVIEW_REQUIRED': '冻结者或提议人不能复核本案结论。',
