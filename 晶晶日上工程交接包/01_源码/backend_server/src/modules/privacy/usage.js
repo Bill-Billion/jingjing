@@ -7,7 +7,11 @@ async function guardianReminder(tx,accountId,at){
  const raw=await A.one(tx,"SELECT * FROM guardian_records WHERE kind='LINK' AND child_account_id=? ORDER BY created_at DESC,id DESC LIMIT 1",[accountId]);
  if(!raw)return null;
  const link=guardian.checked(raw);
- try{await guardian.active(tx,link);}
+ try{
+  // A trusted correction to adulthood puts personal settings back in charge.
+  if((await guardian.person(tx,accountId)).age_band==='ADULT')return null;
+  await guardian.active(tx,link);
+ }
  catch(e){
   if(['GUARDIAN_LINK_NOT_ACTIVE','GUARDIAN_ACCOUNT_NOT_AVAILABLE','GUARDIAN_VERIFIED_IDENTITY_REQUIRED'].includes(e.code))return {minutes:0,until:null};
   throw e;

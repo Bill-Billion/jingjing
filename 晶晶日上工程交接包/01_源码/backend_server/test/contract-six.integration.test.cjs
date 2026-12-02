@@ -216,6 +216,13 @@ test('20261029 contract rights tools use real isolated transactions and authenti
 
   await decide(seller,'REVOKE');
   assert.equal(ok(await call('GET','/privacy/usage',buyer)).rest_due,false);
+  const privacy=require('../src/modules/privacy/repository').createPrivacyRepository(db,{resolvePrincipal:S.resolvePrincipal});
+  await privacy.savePreferences(buyer.ctx,{preferences:{personalization:false,marketing:false,rest_reminder_minutes:15},expected_version:0,operation_key:key()});
+  assert.equal(ok(await call('GET','/privacy/usage',buyer)).enabled,false);
+  await db.execute("UPDATE artist_people SET age_band='ADULT' WHERE id=?",[buyer.person.id]);
+  try{
+   assert.equal(ok(await call('POST','/privacy/usage/pulse',buyer,{})).rest_reminder_minutes,15);
+  }finally{await db.execute("UPDATE artist_people SET age_band='MINOR' WHERE id=?",[buyer.person.id]);}
   err(await call('GET','/guardians/links/'+link.id+'/information?category=PROFILE',seller),'GUARDIAN_LINK_NOT_ACTIVE');
   err(await call('GET','/guardians/records/'+query.id,seller),'GUARDIAN_LINK_NOT_ACTIVE');
   for(const user of [seller,buyer]){
