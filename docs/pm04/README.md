@@ -1,6 +1,6 @@
 # PM04 当前执行入口
 
-**2026-12-02 当前入口。** [G2 联合候选与定向验证](qa18/G2_JOINT_CLOSEOUT_20261202.md) · [第三阶段决议与执行草案](PM04_PHASE3_PLAN_20261202.md) · [151 项、18 组、12 链及 43 项原剩余义务映射](PM04_PHASE3_CHANGE_TRACE_20261202.csv) · [工作台及前端/UI交接](PM04_PHASE3_WORKBENCH_20261202.md) · [易用性登记](../reviews/pm04/USABILITY_BACKLOG.md) · [九类外部服务](../operations/EXTERNAL_READINESS.md)。继续沿用现有 PM04 看板，第三阶段等待审阅后启动。以下保留前期快照。
+**2026-12-02 当前入口。** [G2 联合候选与定向验证](qa18/G2_JOINT_CLOSEOUT_20261202.md) · [第三阶段决议与执行草案](PM04_PHASE3_PLAN_20261202.md) · [151 项、18 组、12 链及 43 项原剩余义务映射](PM04_PHASE3_CHANGE_TRACE_20261202.csv) · [工作台及前端/UI交接](PM04_PHASE3_WORKBENCH_20261202.md) · [易用性登记](../reviews/pm04/USABILITY_BACKLOG.md) · [九类外部服务](../operations/EXTERNAL_READINESS.md)。[V5.2 前端修改记录](../reviews/pm04/V52_APP_PLAZA_HOME_20261202.md)另载已实现首页和本轮五栏设计边界；G2 接手以最新回执为准，前期快照不代表当前状态。继续沿用现有 PM04 看板，第三阶段产品开发等待审阅后启动。以下保留前期快照。
 
 
 **2026-12-01 G2：PR44 前端差量已出候选。** 定位代码待 Android 验证；FE-06 已补监护失权等端侧缺口，主动休息提醒待后端信号，联合验收未开始。[前端回执](../reviews/pm04/G2_FRONTEND_DELIVERY_20261201.md)（源码 `aef5b03e`）。UI 集中设计留第三阶段。按[第一批回执](qa18/G2_FIRST_BATCH_20261201.md)、[当前驾驶舱](PM04_DASHBOARD.md)、[前端交接](../reviews/pm04/G2_FRONTEND_HANDOFF_20261201.md)和[易用性清单](../reviews/pm04/USABILITY_BACKLOG.md)接续。
