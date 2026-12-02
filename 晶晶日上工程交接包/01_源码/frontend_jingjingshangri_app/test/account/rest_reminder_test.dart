@@ -57,9 +57,19 @@ void main() {
   });
   test('服务器统计格式错误拒绝，不能伪造0', () {
     expect(RestUsage(usage()).due, true);
+    expect(
+      RestUsage({
+        ...usage(),
+        'rest_reminder_minutes': 1,
+        'day_seconds': 60,
+        'reminder_seconds': 60
+      }).due,
+      true,
+    );
     for (final patch in [
       {'day_seconds': -1},
-      {'rest_reminder_minutes': 1},
+      {'rest_reminder_minutes': -1},
+      {'rest_reminder_minutes': 241},
       {'heartbeat_seconds': 10},
       {'measurement': 'EXACT_SCREEN'}
     ]) {

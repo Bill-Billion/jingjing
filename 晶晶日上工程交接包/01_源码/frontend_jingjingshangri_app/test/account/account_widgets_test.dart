@@ -542,13 +542,13 @@ void main() {
     await pump(tester, session, const MainScaffold(initialTab: 4));
     await tester.tap(find.byKey(const Key('app-tab-0')));
     await frames(tester);
-    final story = find.widgetWithText(FilledButton, '写下故事');
+    final story = find.widgetWithText(InkWell, '把你的故事拍成电影');
     await tester.scrollUntilVisible(story, 250,
         scrollable: find.byType(Scrollable).first);
     await Scrollable.ensureVisible(tester.element(story), alignment: .5);
     await tester.pump();
     expect(story.hitTestable(), findsOneWidget);
-    expect(tester.widget<FilledButton>(story).onPressed, isNotNull);
+    expect(tester.widget<InkWell>(story).onTap, isNotNull);
     expect(
         find.descendant(
             of: find.byType(NavigationBar), matching: find.text('试镜')),

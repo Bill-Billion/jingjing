@@ -304,6 +304,7 @@ void main() {
         unorderedEquals([
           '/api/v1/artists/catalog',
           '/api/v1/directory/featured-artists',
+          '/api/v1/auditions/catalog',
           '/api/v1/stock/catalog',
           '/api/v1/notices/catalog',
         ]));
