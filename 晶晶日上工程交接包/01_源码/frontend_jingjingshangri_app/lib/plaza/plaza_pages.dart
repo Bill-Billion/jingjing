@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../account/account_session.dart';
 import '../account/account_theme.dart';
+import '../auditions/auditions_models.dart';
+import '../stock/stock_models.dart';
+import '../stock/stock_public_media.dart';
+import '../stock/v5_support.dart' show v5Money;
 import '../discovery/public_discovery.dart';
 import '../engagement/community_support.dart' show communityMap, communityError;
 import '../artists/artists_pages.dart'
@@ -126,113 +130,91 @@ class _PlazaPageState extends State<PlazaPage> {
     if (mounted && widget.active) unawaited(data.load());
   }
 
-  Widget _header() => LayoutBuilder(builder: (context, box) {
-        final narrow = box.maxWidth < 330 ||
-            MediaQuery.textScalerOf(context).scale(14) > 18;
-        final title = const Text('晶晶日上',
-            style: TextStyle(
-                fontFamily: AccountTheme.serif,
-                fontSize: 28,
-                fontWeight: FontWeight.w900,
-                height: 1.3));
-        final tools = <Widget>[
-          TextButton(
-              key: const ValueKey('plaza-city'),
-              onPressed: _chooseCity,
-              style: TextButton.styleFrom(
-                  foregroundColor: AccountTheme.text,
-                  padding: const EdgeInsets.symmetric(horizontal: 4)),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: narrow ? 180 : 70),
-                    child: Text(plazaCityLabel(data.city),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13))),
-                const Icon(EditorialIcons.arrowDown, size: 14),
-              ])),
-          IconButton(
-              tooltip: '搜索',
-              onPressed: () => widget.onOpen(_cityRoute('/search', data.city)),
-              icon: const Icon(EditorialIcons.search, size: 24)),
-          IconButton(
-              tooltip: '账号与身份',
-              onPressed: () => widget.onOpen('/account'),
-              icon: const Icon(EditorialIcons.user, size: 24)),
-        ];
-        return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 12, 6),
-            child: narrow
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                        title,
-                        Wrap(spacing: 8, runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: tools)
-                      ])
-                : Row(children: [Expanded(child: title), ...tools]));
-      });
+  static const _v52Canvas = Color(0xFF0B0D0E);
+  static const _v52Surface = Color(0xFF15191A);
+  static const _v52Mint = Color(0xFF3FE0A8);
+  static const _v52Muted = Color(0xFFAAB4B6);
+  static const _v52Border = Color(0xFF273031);
 
-  Widget _channels() => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(children: [
-        for (final (index, label) in ['精选', '艺人', '视频', '同城'].indexed)
-          Expanded(
+  Widget _header() => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 10, 2),
+      child: LayoutBuilder(builder: (context, box) {
+        final navigation = Row(children: [
+          for (final (index, label) in ['精选', '艺人', '视频'].indexed)
+            Expanded(
               child: Semantics(
-                  selected: channel == index,
-                  child: InkWell(
-                      key: ValueKey('plaza-channel-$index'),
-                      onTap: () => setState(() => channel = index),
-                      child: Container(
-                          constraints: const BoxConstraints(minHeight: 48),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                              border: Border(
-                                  bottom: BorderSide(
-                                      color: channel == index
-                                          ? AccountTheme.vermilion
-                                          : AccountTheme.border,
-                                      width: channel == index ? 2 : .6))),
-                          child: Text(label,
-                              style: TextStyle(
-                                  fontFamily: channel == index
-                                      ? AccountTheme.serif
-                                      : AccountTheme.sans,
-                                  fontSize: 16,
-                                  fontWeight: channel == index
-                                      ? FontWeight.w700
-                                      : FontWeight.w400))))))
-      ]));
+                selected: index == channel,
+                child: InkWell(
+                  key: ValueKey('plaza-channel-$index'),
+                  onTap: () => setState(() => channel = index),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      border: Border(bottom: BorderSide(
+                        color: channel == index ? _v52Mint : Colors.transparent,
+                        width: 2,
+                      )),
+                    ),
+                    child: Text(label, textAlign: TextAlign.center, style: TextStyle(
+                      fontWeight: channel == index ? FontWeight.w700 : FontWeight.w400,
+                      color: channel == index ? AccountTheme.text : _v52Muted,
+                    )),
+                  ),
+                ),
+              ),
+            ),
+        ]);
+        final tools = Row(mainAxisSize: MainAxisSize.min, children: [
+          TextButton(
+            key: const ValueKey('plaza-city'),
+            onPressed: _chooseCity,
+            style: TextButton.styleFrom(
+              foregroundColor: _v52Muted,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 76),
+                child: Text(plazaCityLabel(data.city), maxLines: 1,
+                    overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+              ),
+              const Icon(EditorialIcons.arrowDown, size: 13),
+            ]),
+          ),
+          IconButton(tooltip: '搜索',
+              onPressed: () => widget.onOpen(_cityRoute('/search', data.city)),
+              icon: const Icon(EditorialIcons.search, size: 20)),
+        ]);
+        final stacked = box.maxWidth < 279 || MediaQuery.textScalerOf(context).scale(14) > 20;
+        return stacked
+            ? Column(children: [navigation, Align(alignment: Alignment.centerRight, child: tools)])
+            : Row(children: [
+                ConstrainedBox(constraints: const BoxConstraints(maxWidth: 214),
+                    child: SizedBox(width: (box.maxWidth - 130).clamp(0, 214).toDouble(),
+                        child: navigation)),
+                const Spacer(),
+                tools,
+              ]);
+      }));
 
-  Widget _quickTools() => Padding(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
-      child: Row(children: [
-        for (final item in <(String, IconData, VoidCallback)>[
-          (
-            '艺人榜',
-            EditorialIcons.histogram,
-            () => widget.onOpen('/engagement?view=rankings')
-          ),
-          (
-            '找机构',
-            EditorialIcons.officeBuilding,
-            () => widget.onOpen(_cityRoute('/directory', data.city))
-          ),
-          ('全部', EditorialIcons.grid, _openAll),
-        ])
-          Expanded(
-              child: InkWell(
-                  onTap: item.$3,
-                  child: Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(item.$2, size: 24),
-                        const SizedBox(height: 9),
-                        Text(item.$1, textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 12)),
-                      ]))))
-      ]));
+  Widget _moreTools() => Padding(
+        padding: const EdgeInsets.only(top: 16, bottom: 20),
+        child: Wrap(
+          spacing: 8, runSpacing: 4,
+          children: [
+            TextButton(onPressed: () => setState(() => channel = 3),
+                key: const ValueKey('plaza-channel-3'), child: const Text('同城')),
+            TextButton(onPressed: () => widget.onOpen('/engagement?view=rankings'),
+                child: const Text('艺人榜')),
+            TextButton(onPressed: () => widget.onOpen(_cityRoute('/directory', data.city)),
+                child: const Text('找机构')),
+            TextButton(onPressed: _openAll, child: const Text('全部')),
+            TextButton(onPressed: () => widget.onOpen('/customization'),
+                child: const Text('我的故事与草稿')),
+          ],
+        ),
+      );
 
   Widget _heading(String title,
           {String? link, VoidCallback? onTap, double top = 20}) =>
@@ -659,6 +641,204 @@ class _PlazaPageState extends State<PlazaPage> {
             : Row(children: [Expanded(child: title), button]);
       }));
 
+  Future<void> _openWork(StockOffer offer) async {
+    await widget.onOpen('/stock/video?listingId=${offer.id}');
+    if (mounted && widget.active) await data.loadWorks();
+  }
+
+  Widget _editorialHeading(String title, String action, VoidCallback onTap) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 7),
+        child: Row(children: [
+          Expanded(child: Semantics(header: true, child: Text(title,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)))),
+          Flexible(child: TextButton(onPressed: onTap,
+              style: TextButton.styleFrom(foregroundColor: _v52Muted),
+              child: Text(action, textAlign: TextAlign.end, style: const TextStyle(fontSize: 12)))),
+        ]),
+      );
+
+  Widget _film(StockOffer offer, {bool hero = false}) => Material(
+        color: _v52Surface,
+        borderRadius: BorderRadius.circular(hero ? 20 : 12),
+        clipBehavior: Clip.antiAlias,
+        child: Semantics(
+          button: true,
+          label: '${hero ? '查看影片预览' : '查看作品'}：${offer.title}',
+          child: InkWell(
+            key: ValueKey('plaza-v52-film-${offer.id}'),
+            onTap: () => _openWork(offer),
+            child: Stack(
+              alignment: Alignment.bottomLeft,
+              children: [
+                StockPublicMediaView(
+                  key: ValueKey((offer.id, offer.version, offer.hash)),
+                  session: widget.session, offer: offer,
+                  editorialAspectRatio: hero ? 1.70 : 2.35,
+                ),
+                Positioned.fill(child: IgnorePointer(child: const DecoratedBox(
+                  decoration: BoxDecoration(gradient: LinearGradient(
+                    begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                    stops: [.36, 1], colors: [Colors.transparent, Colors.black87],
+                  )),
+                ))),
+                if (hero) Positioned(top: 12, left: 12, child: DecoratedBox(
+                  decoration: BoxDecoration(color: _v52Mint,
+                      borderRadius: BorderRadius.circular(24)),
+                  child: const Padding(padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      child: Text('今日放映', style: TextStyle(color: _v52Canvas, fontSize: 12,
+                          fontWeight: FontWeight.w700))),
+                )),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(hero ? 14 : 8, hero ? 40 : 12,
+                      hero ? 14 : 8, hero ? 12 : 7),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Expanded(child: Text(offer.title, maxLines: 2,
+                        overflow: TextOverflow.ellipsis, style: TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.w700,
+                          fontSize: hero ? 22 : 12, height: 1.3,
+                        ))),
+                    if (hero) ...[
+                      const SizedBox(width: 8),
+                      const SizedBox(width: 44, height: 44,
+                        child: DecoratedBox(decoration: BoxDecoration(
+                            color: Color(0xFFF1F4F3), shape: BoxShape.circle),
+                            child: Icon(Icons.play_arrow_rounded, color: _v52Canvas, size: 28))),
+                    ],
+                  ]),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  Widget _auditionCard(AuditionOffer offer) {
+    final now = DateTime.now();
+    final starts = offer.slots
+        .map((s) => DateTime.parse(s['starts_at'] as String))
+        .where((time) => time.isAfter(now)).toList()
+      ..sort();
+    final next = starts.firstOrNull?.toLocal();
+    final slot = next == null
+        ? '请核对档期'
+        : '${next.month}月${next.day}日 · 公开时段';
+    final price = offer.raw['unit_minor'] as int?;
+    final city = (offer.raw['city'] as String).trim();
+    final listing = data.artists.items.where((candidate) =>
+        candidate['audition_public'] == true &&
+        candidate['person_id'] == offer.raw['person_id'] &&
+        candidate['avatar_id'] == offer.raw['avatar_id']).firstOrNull;
+    final name = listing?['display_name'] as String?;
+    final tags = (listing?['tags'] as List?)?.whereType<String>();
+    final tag = tags?.firstOrNull;
+    final level = listing?['halo_level'] as int?;
+    return Material(
+      color: _v52Canvas,
+      child: InkWell(
+        key: ValueKey('plaza-v52-audition-${offer.id}'),
+        onTap: () async {
+          await widget.onOpen('/auditions/book?offerId=${offer.id}');
+          if (mounted && widget.active) await data.loadAuditions();
+        },
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Stack(
+              alignment: Alignment.bottomLeft,
+              children: [
+                if (listing != null)
+                  ArtistPublicPortrait(
+                    key: ValueKey((data.artists.revision, listing['listing_id'])),
+                    session: widget.session, listing: listing, aspectRatio: 1.90,
+                  )
+                else
+                  const AspectRatio(
+                    aspectRatio: 1.90,
+                    child: ColoredBox(
+                      color: _v52Surface,
+                      child: Center(child: Icon(Icons.person_outline, color: _v52Muted)),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.all(7),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: const Color(0xF012201D),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: _v52Border),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      child: Text(slot, style: const TextStyle(color: _v52Mint, fontSize: 11)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(name == null || name.trim().isEmpty ? offer.title : name,
+              maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+          Text([if (city.isNotEmpty) plazaCityLabel(city),
+                if (tag != null && tag.isNotEmpty) tag,
+                if (level != null && level > 0) 'L$level',
+                if (tag == null) offer.raw['mode'] == 'OFFLINE' ? '线下试镜' : '线上材料试镜'
+              ].join(' · '), style: const TextStyle(color: _v52Muted, fontSize: 11)),
+          Text(price == null ? '价格未公开' : '${v5Money(price)} · 一口价',
+              style: const TextStyle(color: _v52Mint, fontSize: 13)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _editorialStory() => Material(
+        color: const Color(0xFF0F1C18),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xFF235746)),
+        ),
+        child: InkWell(
+          onTap: () => widget.onOpen('/customization/new'),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('把你的故事拍成电影', style: TextStyle(fontWeight: FontWeight.w700)),
+                SizedBox(height: 4),
+                Text('官方定制 · 真人团队承制 · 分阶段确认',
+                    style: TextStyle(color: _v52Muted, fontSize: 11)),
+              ])),
+              SizedBox(width: 8),
+              Text('了解 →', style: TextStyle(color: _v52Mint, fontSize: 12)),
+            ]),
+          ),
+        ),
+      );
+
+  List<Widget> _editorialHome() {
+    final works = data.works.items, auditions = data.auditions.items;
+    return [
+      if (works.isNotEmpty) _film(works.first, hero: true),
+      _editorialHeading('正在开放试镜', '全部试镜 →',
+          () => widget.onOpen(_cityRoute('/auditions/catalog', data.city))),
+      ..._feedState(data.auditions, '试镜', '当前城市暂无公开试镜',
+          data.loadAuditions, () => data.loadAuditions(more: true)),
+      if (auditions.isNotEmpty)
+        _grid(auditions.take(2).toList(), 2, 10, _auditionCard),
+      _editorialHeading('今日作品', '视频频道 →', () => setState(() => channel = 2)),
+      ..._feedState(data.works, '作品', '暂无公开作品', data.loadWorks,
+          () => data.loadWorks(more: true)),
+      if (works.length > 1)
+        _grid(works.skip(1).take(2).toList(), 2, 10, (offer) => _film(offer)),
+      const SizedBox(height: 12),
+      _editorialStory(),
+      _moreTools(),
+    ];
+  }
+
   Widget _login() {
     final destination = switch (channel) {
       1 => _cityRoute('/artists/catalog', data.city, tag: data.tag),
@@ -676,14 +856,14 @@ class _PlazaPageState extends State<PlazaPage> {
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
       animation: data,
-      builder: (context, _) => ListView(
+      builder: (context, _) => Material(
+          color: _v52Canvas,
+          child: ListView(
               key: PageStorageKey('plaza-channel-$channel'),
               primary: false,
               padding: EdgeInsets.zero,
               children: [
                 _header(),
-                _channels(),
-                if (channel == 0) _quickTools(),
                 Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                     child: Column(
@@ -697,6 +877,7 @@ class _PlazaPageState extends State<PlazaPage> {
                             const SizedBox(height: 24),
                             _login(),
                             _story(),
+                            _moreTools(),
                           ] else
                             ...switch (channel) {
                               1 => [
@@ -709,18 +890,11 @@ class _PlazaPageState extends State<PlazaPage> {
                                   const Divider(height: 32),
                                   _story()
                                 ],
-                              3 => [..._notices(), const SizedBox(height: 24)],
-                              _ => [
-                                  _stars(),
-                                  ..._artists(compact: true),
-                                  const Divider(height: 32),
-                                  ..._works(compact: true),
-                                  ..._notices(compact: true),
-                                  _story(),
-                                ]
+                              3 => [..._notices(), _moreTools()],
+                              _ => _editorialHome(),
                             },
                         ])),
-              ]));
+              ])));
 
   @override
   void dispose() {
