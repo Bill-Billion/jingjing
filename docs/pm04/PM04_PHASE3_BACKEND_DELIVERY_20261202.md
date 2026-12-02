@@ -21,6 +21,13 @@
 
 现场重现入口为 backend_server 目录下的 `node --test test/artists.integration.test.cjs test/production.integration.test.cjs test/production-media.integration.test.cjs test/cast-rights.integration.test.cjs`，沿用 `JX_MYSQL_TEST_ENV_FILE` 与原 `JX_TEST_FFMPEG`、`JX_TEST_FFPROBE`、`JX_TEST_FONT`。测试只连接 loopback 并创建独立库；生成响应可用 `JX_PHASE3_FIXTURE_OUTPUT` 指向本机受控目录。
 
+## CI 有限收口与统一审查事项
+
+- 原候选 `172afc7e` 的[接口格式与权限作业](https://github.com/Bill-Billion/jingjing/actions/runs/46858317435/job/143380593076)因正式验收总登记的 `release.contract_version` 为 `0.31.82-rc.1` 失败。现已同步为 OpenAPI 的 `0.31.83-rc.1`。原 151 项记录逐项一致，登记、进度、工作队列、需求追溯以及 24 项验收检查反例均通过。
+- 同次运行的[数据库、后台任务和服务器作业](https://github.com/Bill-Billion/jingjing/actions/runs/46858317435/job/143380593628)于北京时间 18:25 失败。回归为 2,417 通过、1 失败、1 跳过，后续 HTTP 契约批校验跳过。唯一失败为 `customization-handoff.integration.test.cjs` 的历史公司交付接续场景。保留原远端日志与测试制品。
+- 本机对原失败用例复现出 503 和 `ER_NO_SUCH_TABLE`。测试只迁移到 0224 时即运行旧定制剧本的审核。当前通用资产权限检查查询由 0229 创建的 `phase3_portrait_artifacts`，使预迁移阶段的旧业务访问出错。确认为迁移兼容问题，运行源码仍冻结于 `539ded5f`，相关断言留待统一审查。
+- [前端契约差异通知](https://github.com/Bill-Billion/jingjing/pull/45#issuecomment-7342284193)已集中发送。统一审查保留三项：同一定妆照任务更换参考照片的补件、手机图片规范化与缩略图、真实大文件链。双方集中交付后核对独审素材读取、模卡补件及新增返回字段的实际接续。
+
 ## 仍需联合审查与外部条件
 
 | 节点 | 需要的材料和实际出口 |
