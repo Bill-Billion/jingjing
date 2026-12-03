@@ -3,7 +3,6 @@ import { stageProductionFile } from '@/api/phase3ProductionRead'
 import Phase3ProductionProcessing from '@/components/Phase3ProductionProcessing.vue'
 import Phase3Handover from '@/components/Phase3Handover.vue'
 import Phase3Transfer from '@/components/Phase3Transfer.vue'
-import { phase3, projectScope, withCursor, type ActorChoice, type Page } from '@/api/modules/phase3'
 import type { Purpose } from '@/api/phase3Transfer'
 import RecordPicker from '@/components/RecordPicker.vue'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
@@ -18,7 +17,7 @@ import { listTrade, getTrade, money, tradeStatus, type TradeRecord } from '@/api
 import { getSupply, listSupply, validSupplyId, supplyStatus, type SupplyRecord, type MediaType, type SupplyAsset } from '@/api/modules/supply'
 import { listLicense, type LicenseRecord } from '@/api/modules/licensing'
 import { canDisplay } from '@/config/actions'
-import { canStage, checkedStage, checkedReviewStage, currentApproved, getProduction, listDependencies, productionContent, productionEvidence, productionJob, productionReadiness, productionStatus, stages, operations, type Stage, type FileMedia, type ProductionRecord, type Job, type Readiness, type Dependency } from '@/api/modules/production'
+import { canStage, checkedStage, checkedReviewStage, currentApproved, getProduction, listDependencies, productionAssignmentOptions, productionContent, productionEvidence, productionJob, productionReadiness, productionStatus, stages, operations, type AssignmentOptions, type Stage, type FileMedia, type ProductionRecord, type Job, type Readiness, type Dependency } from '@/api/modules/production'
 import WorkspaceNav from '@/components/WorkspaceNav.vue'
 import StateValue from '@/components/StateValue.vue'
 import ApiErrorAlert from '@/components/ApiErrorAlert.vue'
@@ -45,7 +44,10 @@ const isOwner=computed(()=>!!session.selected&&session.selected.membership.curre
 const selfAssignable=computed(()=>isOwner.value&&session.selected?.party.kind==='PERSON'&&session.selected.membership.account_id===session.account?.id&&session.account?.current_status==='ACTIVE')
 const p=computed(()=>project.value?.kind==='PROJECT'?project.value:null),v=computed(()=>detail.value?.kind==='VERSION'?detail.value:null),g=computed(()=>detail.value?.kind==='GENERATION'?detail.value:null)
 const isMerchant=computed(()=>!!p.value&&isOwner.value&&p.value.data.merchant_party_id===session.selectedId),isBuyer=computed(()=>!!p.value&&isOwner.value&&p.value.data.buyer_party_id===session.selectedId),isAssignee=computed(()=>!!p.value&&p.value.data.producer_party_id===session.selectedId&&p.value.data.assignee_account_id===session.account?.id)
-const assigneeChoices=ref<ActorChoice[]>([])
+const assignmentOptions = ref<AssignmentOptions | null>(null)
+const validAssignee = computed(() => validSupplyId(assignmentAccount.value) &&
+  (assignmentOptions.value?.mode === 'legacy' ||
+    assignmentOptions.value?.members.some(member => member.account_id === assignmentAccount.value)))
 const assistedUpload=ref(false)
 const transferPurpose=ref<Purpose>('PROJECT_FINAL')
 const versionActor=computed(()=>isAssignee.value||isMerchant.value&&assistedUpload.value)
@@ -54,18 +56,13 @@ const projectFileTitle=(f:ProductionRecord)=>f.kind==='FILE'&&f.data.declared_pu
   PROJECT_PREVIEW:'过程稿或预览',PROJECT_FINAL:'正式成片',PROJECT_DOCUMENT:'项目文档',
 }[f.data.declared_purpose])+' · '+f.id.slice(-8):'制作文件 · '+f.id.slice(-8)
 const multipartAllowed=computed(()=>!!p.value&&['READY','IN_PROGRESS'].includes(p.value.current_status)&&(isAssignee.value||isMerchant.value&&assistedUpload.value))
-async function loadAssigneeChoices(projectId:string){
- await ui.read('assignee-options',async(i,s)=>{
-  const choices:ActorChoice[]=[],seen=new Set<string>()
-  let cursor:string|null=null
-  do{
-   const page:Page<ActorChoice>=await phase3(i,withCursor(projectScope(projectId)+'/assignee-options',cursor),{signal:s})
-   choices.push(...page.items);cursor=page.next_cursor
-   if(cursor&&seen.has(cursor))throw new Error('候选分页无法核对。')
-   if(cursor)seen.add(cursor)
-  }while(cursor)
-  return choices
- },r=>assigneeChoices.value=r)
+async function loadAssigneeChoices(projectId: string) {
+  assignmentOptions.value = null
+  assignmentAccount.value = ''
+  await ui.read('assignee-options', (i, signal) => productionAssignmentOptions(i, projectId, signal), result => {
+    if (result.mode === 'legacy') project.value = detail.value = result.project
+    assignmentOptions.value = result
+  })
 }
 const locked=computed(()=>busy.value||!!pending.value||now.value<retryAt.value||conflicted.value&&!newConfirmation.value)
 const validConsents=computed(()=>form.consents.trim()?form.consents.trim().split(/[\s,，]+/):[])
@@ -100,7 +97,7 @@ const gallery=computed(()=>newProject.value?'WEB-16-02':reviewer.value?reviewSec
 let disposed=false,pageTicket=0,timer=0
 let discardPreview:(()=>Promise<void>)|undefined
 function resetChecks(){void discardPreview?.();discardPreview=undefined;changeKind.value='';Object.keys(checks).forEach(k=>checks[k]=false);decision.value=reason.value=feedbackDecision.value=feedbackNote.value=contractHash.value='';previewRead.value=evidenceRead.value=false;previewText.value=previewUrl.value='';ui.revoke()}
-function reset(){assigneeChoices.value=[];assistedUpload.value=false;pageTicket++;pageLoading.value=false;project.value=null;fulfillment.value=null;files.value=[];versions.value=[];feedbacks.value=[];generations.value=[];digitalAssets.value=[];orders.value=[];sourceOrder.value=null;scripts.value=[];licenseProjects.value=[];members.value=[];consents.value=[];avatars.value=[];readiness.value=null;job.value=null;openId.value=fileId.value=previewId.value=versionNote.value=assignmentAccount.value=assignmentReason.value=reasonRef.value='';stage.value=' ';assets.value=[];Object.keys(form).forEach(k=>form[k as keyof typeof form]='');Object.keys(generation).forEach(k=>generation[k as keyof typeof generation]='');conflicted.value=false;newConfirmation.value=false;resetChecks()}
+function reset(){assignmentOptions.value=null;assistedUpload.value=false;pageTicket++;pageLoading.value=false;project.value=null;fulfillment.value=null;files.value=[];versions.value=[];feedbacks.value=[];generations.value=[];digitalAssets.value=[];orders.value=[];sourceOrder.value=null;scripts.value=[];licenseProjects.value=[];members.value=[];consents.value=[];avatars.value=[];readiness.value=null;job.value=null;openId.value=fileId.value=previewId.value=versionNote.value=assignmentAccount.value=assignmentReason.value=reasonRef.value='';stage.value=' ';assets.value=[];Object.keys(form).forEach(k=>form[k as keyof typeof form]='');Object.keys(generation).forEach(k=>generation[k as keyof typeof generation]='');conflicted.value=false;newConfirmation.value=false;resetChecks()}
 watch(securityRevision,reset,{flush:'sync'})
 watch(conflictRevision,()=>{resetChecks();fileId.value=previewId.value=versionNote.value=assignmentAccount.value=assignmentReason.value='';stage.value=' ';conflicted.value=true;newConfirmation.value=false;if(detail.value?.kind==='PROJECT')project.value=detail.value;else if(detail.value?.project_id){const id=detail.value.project_id;project.value=null;void ui.read('conflict-project',(i,s)=>getProduction(i,id,'PROJECT',s),r=>project.value=r)}},{flush:'sync'})
 watch(()=>[route.fullPath,session.selectedId,session.revision],()=>{if(!initializing.value)void loadPage()})
@@ -124,7 +121,7 @@ function openRecord(){if(!validSupplyId(openId.value)||locked.value)return;void 
 async function createProject(){if(!createValid.value||locked.value)return;await ui.write({path:'/production/projects',resultKind:'PROJECT',label:'创建制作项目',body:{order_id:form.order,line_id:form.line,script_version_id:form.script,license_project_id:form.license||null,assignee_account_id:form.assignee,purpose:form.purpose.trim(),territory:form.territory.trim(),consent_ids:validConsents.value,evidence_asset_id:form.evidence}},r=>void router.push(`/production/projects/${r.id}`))}
 async function uploadEvidence(file:File,media:MediaType){if(locked.value||!isOwner.value)return;const path=`/supply/assets?${new URLSearchParams({purpose:'RIGHTS_EVIDENCE',media_type:media})}`;await ui.write({path,resultKind:'ASSET',label:'上传私有开工依据',supply:{path,blob:file,mediaType:media,purpose:'RIGHTS_EVIDENCE',kind:'ASSET',label:'上传私有开工依据'}},r=>{const a=r as SupplyAsset;assets.value=[a.id];form.evidence=a.id})}
 async function uploadFile(file:File,media:FileMedia){if(locked.value||!p.value||!isAssignee.value)return;await ui.write({path:`/production/projects/${p.value.id}/files?${new URLSearchParams({media_type:media})}`,blob:file,mediaType:media,projectId:p.value.id,resultKind:'FILE',label:'上传私有制作文件'},()=>{if(p.value)void loadCollections(p.value.id)})}
-async function assign(){if(!p.value||locked.value||!isMerchant.value||!validSupplyId(assignmentAccount.value)||!assignmentReason.value.trim())return;await ui.write({path:`/production/projects/${p.value.id}/assignment`,targetId:p.value.id,resultKind:'PROJECT',version:p.value.object_version,label:'更换制作负责人',body:{assignee_account_id:assignmentAccount.value,reason:assignmentReason.value.trim()}},()=>void loadPage())}
+async function assign(){if(!p.value||locked.value||!isMerchant.value||!validAssignee.value||!assignmentReason.value.trim())return;await ui.write({path:`/production/projects/${p.value.id}/assignment`,targetId:p.value.id,resultKind:'PROJECT',version:p.value.object_version,label:'更换制作负责人',body:{assignee_account_id:assignmentAccount.value,reason:assignmentReason.value.trim()}},()=>void loadPage())}
 async function submitVersion(){if(!p.value||!versionValid.value||locked.value)return;await ui.write({path:`/production/projects/${p.value.id}/versions`,targetId:p.value.id,projectId:p.value.id,resultKind:'VERSION',version:p.value.object_version,label:'提交当前阶段版本',body:{stage:stage.value,file_id:fileId.value,preview_file_id:previewId.value,note:versionNote.value.trim()}},()=>{fileId.value=previewId.value=versionNote.value='';stage.value=' ';void loadPage()})}
 async function readEvidence(){if(!p.value||locked.value||!reviewer.value)return;await ui.read('evidence',(i,s)=>productionEvidence(i,p.value!.id,s),blob=>{evidenceRead.value=true;const url=ui.objectUrl(blob),a=document.createElement('a');a.href=url;a.download=`开工依据-${p.value!.id}.bin`;a.click();notice.value='已从本项目权限接口读取私有依据。请实际核对材料后填写检查结论。'})}
 async function readPreview(variant:'preview'|'final'='preview'){if(!v.value||locked.value||variant==='final'&&!deliveryPaid.value)return;const current=v.value,ticket=pageTicket;previewRead.value=false;previewText.value=previewUrl.value='';notice.value='';ui.revoke();void discardPreview?.();discardPreview=undefined;const result=await ui.read('content',async(i,s)=>{const file=await getProduction(i,variant==='preview'?current.data.preview_file_id:current.data.file_id,'FILE',s);if(file.kind!=='FILE'||file.project_id!==current.project_id||file.current_status!=='READY')throw new ApiError({status:200,code:'UNEXPECTED_RESPONSE_SHAPE',message:'无法核对版本文件。'});if(file.data.phase3_transfer_id&&file.data.media_type==='video/mp4'){
@@ -169,7 +166,28 @@ async function retryGeneration(){if(!g.value||locked.value||!reasonRef.value.tri
 <section v-if="versionPage&&!reviewer&&v" class="supply-card production-review-form"><h2>本版客户反馈与验收</h2><form @submit.prevent="submitFeedback"><fieldset :disabled="locked||!isBuyer||!currentApproved(p,v)"><p v-if="!currentApproved(p,v)" class="supply-warning">本记录不是当前内部已批准的版本，不能提交本次客户决定。</p><label class="trade-check"><input v-model="checks.script_reviewed" type="checkbox" data-testid="production-check-script">我已核对本版剧本</label><template v-if="v.data.stage!=='SCRIPT'"><label class="trade-check"><input v-model="checks.specification_reviewed" type="checkbox" data-testid="production-check-specification">我已核对原订单规格与时长</label><label class="trade-check"><input v-model="checks.audio_reviewed" type="checkbox" data-testid="production-check-audio">我已核对本版声音</label><label class="trade-check"><input v-model="checks.branding_reviewed" type="checkbox" data-testid="production-check-branding">我已核对本版品牌与标识</label></template><label>对本版的决定 *<select v-model="feedbackDecision" data-testid="production-feedback-decision" required><option value="">待选择</option><option value="ACCEPT">确认验收本版</option><option value="REQUEST_CHANGES" :disabled="!customProject&&p.data.change_requests>=p.data.specification.revision_limit">请求修改本版</option></select></label><label v-if="customProject&&feedbackDecision==='REQUEST_CHANGES'">本次修改性质 *<select v-model="changeKind" required data-testid="production-change-kind"><option value="">请选择</option><option value="PLATFORM_CORRECTION">纠正原约定错误，不消耗创意次数</option><option value="CREATIVE_CHANGE">新增创作要求，按原额度或独立报价办理</option></select></label><label>本次说明 *<textarea v-model="feedbackNote" data-testid="production-feedback-note" maxlength="4000" required placeholder="明确逐版本反馈内容"></textarea></label><button class="primary" :disabled="locked||!feedbackValid" data-testid="production-feedback-submit">提交本版反馈</button></fieldset></form><p class="muted">客户修改已用 {{p.data.change_requests}} / 原约定 {{p.data.specification.revision_limit}} 次。纠正原约定错误不消耗创意次数。新增创作超出原额度时，从履约页提交创意工单并独立报价；本页面不自动加价。</p><div v-if="v.data.stage==='FINAL'" class="production-delivery"><h3>最终受控交付</h3><p class="muted">当前成片已验收且原订单全部约定款项收齐后，由服务器允许最终下载。付款不代表验收，验收也不代表已收款。</p><button class="outline" :disabled="locked||!isBuyer||p.data.accepted.FINAL!==v.id||!currentApproved(p,v)||!deliveryPaid" @click="readPreview('final')" data-testid="production-download-final">下载最终受控文件</button></div></section>
 </div>
 <template v-if="!reviewer&&!versionPage">
-<form v-if="operation==='assignment'" @submit.prevent="assign"><fieldset :disabled="locked||!isMerchant"><section class="supply-card"><h2>新负责人及变更理由</h2><label>新负责账号 *<select v-model="assignmentAccount" data-testid="production-new-assignee" required><option value="">选择制作方当前成员</option><option v-for="member in assigneeChoices" :key="member.account_id" :value="member.account_id">{{member.display_name}} · {{member.role_code==='OWNER'?'负责人':member.role_code==='MEMBER'?'成员':member.role_code}}</option></select></label><label>更换理由 *<textarea v-model="assignmentReason" data-testid="production-assignment-reason" maxlength="2000" required></textarea></label><p class="muted">只更换原制作方当前成员。被移除成员不能继续上传或提交，身份与权限由服务器再次核验。</p><button class="primary" :disabled="locked||!isMerchant||!validSupplyId(assignmentAccount)||!assignmentReason.trim()">保存负责人变更</button></section></fieldset></form>
+<form v-if="operation==='assignment'&&isMerchant" @submit.prevent="assign">
+  <fieldset :disabled="locked||!assignmentOptions">
+    <section class="supply-card">
+      <h2>新负责人及变更理由</h2>
+      <label v-if="assignmentOptions?.mode==='legacy'">新负责账号 *
+        <input v-model.trim="assignmentAccount" data-testid="production-new-assignee" required maxlength="36" placeholder="填写制作方提供的完整账号编号">
+      </label>
+      <label v-else-if="assignmentOptions?.mode==='choices'">新负责账号 *
+        <select v-model="assignmentAccount" data-testid="production-new-assignee" required>
+          <option value="">选择制作方当前成员</option>
+          <option v-for="member in assignmentOptions.members" :key="member.account_id" :value="member.account_id">
+            {{member.display_name}} · {{member.role_code==='OWNER'?'负责人':member.role_code==='MEMBER'?'成员':member.role_code}}
+          </option>
+        </select>
+      </label>
+      <p v-if="assignmentOptions?.mode==='choices'&&!assignmentOptions.members.length" class="muted">当前制作方没有可选成员。</p>
+      <label>更换理由 *<textarea v-model="assignmentReason" data-testid="production-assignment-reason" maxlength="2000" required></textarea></label>
+      <p class="muted">只更换原制作方当前成员。被移除成员不能继续上传或提交，身份与权限由服务器再次核验。</p>
+      <button class="primary" :disabled="locked||!validAssignee||!assignmentReason.trim()">保存负责人变更</button>
+    </section>
+  </fieldset>
+</form>
 <template v-else-if="operation==='generation'">
 <section class="supply-card"><h2>实际服务可用状态</h2><dl class="supply-facts"><div><dt>生成服务</dt><dd>{{readiness?.current_status==='SERVICE_READY'?'服务器报告服务可用':readiness?'未启用（NOT_ENABLED）':'尚未确认可用，操作保持关闭'}}</dd></div><div><dt>当前原因</dt><dd>{{readiness?.reason_code||'尚未取得可用状态'}}</dd></div></dl><p v-if="readiness?.environment==='SANDBOX'" class="muted">当前为测试环境记录，不能据此认定正式生成服务已经开通。</p><p v-if="readiness?.current_status!=='SERVICE_READY'" class="supply-warning">实际生成服务尚未启用或可用状态未确认，当前不能发起生成。本页不会展示示例成片作为生成结果。</p><details v-if="readiness" class="trade-rules"><summary>当前服务配置事实</summary><p>{{readiness.provider_code}} · {{readiness.environment}} · {{readiness.config_revision}}</p></details><button class="outline" :disabled="locked" @click="refreshReadiness">查询服务可用状态</button></section>
 <p v-if="customProject" class="supply-warning">本定制项目采用人工派单制作。由原受派账号开工、上传实际文件并提交独立审片，当前不发起自动生成请求。</p><form v-else @submit.prevent="requestGeneration"><fieldset :disabled="locked||!isAssignee||readiness?.current_status!=='SERVICE_READY'"><section class="supply-card"><h2>生成与资产操作</h2><div class="trade-fields two"><label>本次操作 *<select v-model="generation.operation" data-testid="production-generation-operation" required><option value="">待选择</option><option v-for="(label,key) in operations" :key="key" :value="key">{{label}}</option></select></label><label>实际数字人编号 *<RecordPicker v-model="generation.avatar" :options="avatars.map(avatar=>({value:avatar.id,label:avatar.data.display_name||'已读取数字人'}))" label="实际数字人" testid="production-avatar-id" required placeholder="选择当前获准的数字人记录"/></label><label>本项目实际同意记录 *<select v-model="generation.consent" data-testid="production-generation-consent" required><option value="">待选择项目引用的同意</option><option v-for="id in p.data.consent_ids" :key="id" :value="id">{{id}}</option></select></label><label v-if="generation.operation&&generation.operation!=='CREATE_LONG_LIVED'">长期资产编号 *<select v-model="generation.asset" data-testid="production-digital-asset" required><option value="">待选择本项目实际资产</option><option v-for="asset in digitalAssets" :key="asset.id" :value="asset.id" :disabled="generation.operation==='RENDER'?asset.current_status!=='READY':!['READY','DELETE_REQUIRED'].includes(asset.current_status)">{{asset.id}} · {{productionStatus(asset)}}</option></select></label></div><p class="muted">建立长期资产须真实 AI_TRAIN 同意；生成视频须已验收当前剧本及相应 AI_PROCESS 权利。删除请求受理不等于上游已删除。</p><button class="primary" :disabled="locked||!generationValid">建立实际生成请求</button></section></fieldset></form>

@@ -1687,22 +1687,8 @@ class _PrivateWorkState extends State<_PrivateWork> {
           throw const AccountError(409, 'FINAL_DELIVERY_NOT_READY');
         }
       }
-      final local = await api.movie(v, variant: download ? 'final' : 'preview',
-          visible: currentRequest);
-      if (!currentRequest()) {
-        await local.dispose();
-        return;
-      }
       if (download) {
-        bool saved;
-        try {
-          saved = await local.save('${v.id}.mp4', () {
-            if (!currentRequest()) throw const AccountError(0, 'CONTEXT_CHANGED');
-            api.check(epoch, p);
-          });
-        } finally {
-          await local.dispose();
-        }
+        final saved = await api.saveFinalMovie(v, visible: currentRequest);
         if (!currentRequest()) return;
         setState(() => notice = !saved ? '已取消保存。'
             : kIsWeb ? '原片已通过本次权限核验，已交给浏览器保存。' : '当前原片已保存。');
@@ -1723,6 +1709,7 @@ class _PrivateWorkState extends State<_PrivateWork> {
           }
         }
       } else {
+        final local = await api.movie(v, visible: currentRequest);
         if (!currentRequest()) {
           await local.dispose();
           return;

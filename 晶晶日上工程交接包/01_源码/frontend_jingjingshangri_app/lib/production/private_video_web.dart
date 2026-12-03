@@ -17,8 +17,20 @@ class PrivateVideo {
         .contains(mediaType)) {
       throw ArgumentError.value(mediaType, 'mediaType');
     }
-    return PrivateVideo._(web.URL.createObjectURL(
-        web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: mediaType))));
+    return PrivateVideo._(_bytesUrl(bytes, mediaType));
+  }
+
+  static String _bytesUrl(Uint8List bytes, String mediaType) =>
+      web.URL.createObjectURL(
+          web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: mediaType)));
+
+  static Future<bool> saveBytes(String name, Uint8List bytes, void Function() check) async {
+    final url = _bytesUrl(bytes, 'video/mp4');
+    try {
+      return await _saveUrl(url, name, check);
+    } finally {
+      web.URL.revokeObjectURL(url);
+    }
   }
 
   static Future<PrivateVideo> stage(Stream<Uint8List> chunks) async {
@@ -61,7 +73,10 @@ class PrivateVideo {
     }
   }
 
-  Future<bool> save(String name, void Function() check) async {
+  Future<bool> save(String name, void Function() check) =>
+      _saveUrl(url, name, check);
+
+  static Future<bool> _saveUrl(String url, String name, void Function() check) async {
     check();
     final link = web.HTMLAnchorElement()
       ..href = url

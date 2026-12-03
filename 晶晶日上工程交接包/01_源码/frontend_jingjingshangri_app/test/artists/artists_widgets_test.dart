@@ -15,8 +15,10 @@ import '../navigation/app_navigation_test.dart' as nav;
 import 'artists_fixtures.dart';
 
 class Picker extends FilePickerPlatform {
-  Picker({this.name = 'consent.txt'});
+  Picker({this.name = 'consent.txt', this.ready});
   final String name;
+  final Future<void>? ready;
+  int opens = 0;
   @override
   Future<FilePickerResult?> pickFiles(
           {String? dialogTitle,
@@ -30,13 +32,16 @@ class Picker extends FilePickerPlatform {
           bool withReadStream = false,
           bool lockParentWindow = false,
           bool readSequential = false,
-          bool cancelUploadOnWindowBlur = true}) async =>
-      FilePickerResult([
-        PlatformFile(
-            name: name,
-            size: artistBytes.length,
-            readStream: Stream.value(artistBytes))
-      ]);
+          bool cancelUploadOnWindowBlur = true}) async {
+    opens++;
+    await ready;
+    return FilePickerResult([
+      PlatformFile(
+          name: name,
+          size: artistBytes.length,
+          readStream: Stream.value(artistBytes))
+    ]);
+  }
 }
 
 Future<void> host(WidgetTester t, AccountSession s, Widget child) async {
@@ -181,6 +186,10 @@ void main() {
     expect(find.byType(CheckboxListTile), findsNothing);
     await input(t, 'reason', '按本次意见补充全身照。');
     await press(t, find.byKey(const ValueKey('artist-upload-REVIEW_EVIDENCE')));
+    final upload = a.requests.singleWhere(
+        (r) => r.method == 'POST' && r.path == '$artistRoot/people/$personKey/assets');
+    expect(upload.queryParameters['purpose'], 'REVIEW_EVIDENCE');
+    expect(upload.data, artistBytes);
     await press(t, find.byKey(const ValueKey('artist-submit')));
     await press(t, find.text('确认办理'));
     final write = a.requests.singleWhere((r) => r.path == path);
@@ -414,6 +423,11 @@ void main() {
     await input(t, 'terms', '本人仅同意用于这个私人档案。');
     await press(
         t, find.byKey(const ValueKey('artist-upload-CONSENT_EVIDENCE')));
+    final upload = a.requests.singleWhere(
+        (r) => r.method == 'POST' && r.path == '$artistRoot/people/$personKey/assets');
+    expect(upload.headers['X-Acting-Party'], personId);
+    expect(upload.queryParameters['purpose'], 'CONSENT_EVIDENCE');
+    expect(upload.data, artistBytes);
     await press(t, find.byKey(const ValueKey('artist-submit')));
     final dialog = find.byType(AlertDialog);
     expect(find.text('确认本次授权'), findsOneWidget);
@@ -434,6 +448,28 @@ void main() {
         DateTime(2026, 1, 1, 9).toUtc().toIso8601String());
     expect(r.data['consent']['valid_until'],
         DateTime(2030, 1, 1, 9).toUtc().toIso8601String());
+    expect(t.takeException(), isNull);
+  });
+  testWidgets('授权选择器打开时禁止重复选择，撤权后迟到文件不上传', (t) async {
+    final selection = Completer<void>();
+    final oldPicker = FilePickerPlatform.instance;
+    final picker = Picker(ready: selection.future);
+    FilePickerPlatform.instance = picker;
+    addTearDown(() => FilePickerPlatform.instance = oldPicker);
+    final adapter = artistAdapter();
+    final session = (await t.runAsync(() => artistSession(adapter)))!;
+    await nav.openApp(t, session,
+        route: '/artists/form?mode=CONSENT&personId=$personKey&avatarId=$avatarKey');
+    final button = find.byKey(const ValueKey('artist-upload-CONSENT_EVIDENCE'));
+    await press(t, button);
+    expect(picker.opens, 1);
+    expect(t.widget<OutlinedButton>(button).onPressed, isNull);
+    session.denyArtists();
+    selection.complete();
+    await nav.frames(t);
+    expect(adapter.requests.where((r) =>
+        r.method == 'POST' && r.path == '$artistRoot/people/$personKey/assets'),
+        isEmpty);
     expect(t.takeException(), isNull);
   });
   testWidgets('412保留原因，显式核对新版本后才按新版本再次提交', (t) async {

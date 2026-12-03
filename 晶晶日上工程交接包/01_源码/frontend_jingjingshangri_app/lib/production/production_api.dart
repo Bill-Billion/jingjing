@@ -254,6 +254,40 @@ class ProductionApi {
       verify();
       return PrivateVideo.create(content.bytes);
     }
+    return _stageMovie(version, file, variant, party, verify, onProgress);
+  }
+
+  Future<bool> saveFinalMovie(ProductionRecord version,
+      {required bool Function() visible}) async {
+    final party = participant(), epoch = session.epoch;
+    void verify() {
+      check(epoch, party);
+      if (!visible()) throw const AccountError(0, 'CONTEXT_CHANGED');
+    }
+
+    final file = await _contentFile(version, 'final');
+    verify();
+    productionRequire(file.data['media_type'] == 'video/mp4');
+    final name = '${version.id}.mp4';
+    if (file.data['phase3_transfer_id'] == null) {
+      final content = await _contentBytes(version, file, 'final', epoch, party);
+      final saved = await PrivateVideo.saveBytes(name, content.bytes, verify);
+      verify();
+      return saved;
+    }
+    final staged = await _stageMovie(version, file, 'final', party, verify, null);
+    try {
+      final saved = await staged.save(name, verify);
+      verify();
+      return saved;
+    } finally {
+      await staged.dispose();
+    }
+  }
+
+  Future<PrivateVideo> _stageMovie(ProductionRecord version,
+      ProductionRecord file, String variant, String party,
+      void Function() verify, void Function(int, int)? onProgress) {
     final size = file.data['byte_size'] as int;
     Stream<Uint8List> chunks() async* {
       final digest = _MediaDigest();

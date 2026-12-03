@@ -35,6 +35,7 @@ export class ApiError extends Error {
   readonly details: unknown[]
   readonly retryAfterAt: number | null
   readonly requestMethod?: RequestOptions['method']
+  readonly responseMeta?: Meta
 
   constructor(init: {
     status: number
@@ -45,6 +46,7 @@ export class ApiError extends Error {
     details?: unknown[]
     retryAfterAt?: number | null
     requestMethod?: RequestOptions['method']
+    responseMeta?: Meta
   }) {
     super(init.message)
     this.name = 'ApiError'
@@ -55,6 +57,7 @@ export class ApiError extends Error {
     this.details = init.details ?? []
     this.retryAfterAt = init.retryAfterAt ?? null
     this.requestMethod = init.requestMethod
+    this.responseMeta = init.responseMeta
   }
 }
 
@@ -176,8 +179,9 @@ export async function directRequest<T>(path: string, options: RequestOptions = {
 
   if (!response.ok) {
     if (response.status === 401 && token) unauthorized?.(token, options.unauthorizedRecovery)
-    const errBody = (parsed as ErrBody | null)?.error
-    throw toApiError(response.status, errBody, echoRequestId, raw, retryAfterAt(response.headers.get('Retry-After')), method)
+    const failure = parsed as ErrBody | null
+    throw toApiError(response.status, failure?.error, echoRequestId, raw,
+      retryAfterAt(response.headers.get('Retry-After')), method, failure?.meta)
   }
 
   const ok = parsed as OkBody<T> | null
@@ -206,6 +210,7 @@ function toApiError(
   rawText: string,
   retryAfterAt: number | null,
   requestMethod: RequestOptions['method'],
+  responseMeta?: Meta,
 ): ApiError {
   if (errBody && typeof errBody.code === 'string') {
     return new ApiError({
@@ -217,6 +222,7 @@ function toApiError(
       details: errBody.details,
       retryAfterAt,
       requestMethod,
+      responseMeta,
     })
   }
   // 拿不到 {meta, error} 结构：可能是网关/代理返回的，如实说明

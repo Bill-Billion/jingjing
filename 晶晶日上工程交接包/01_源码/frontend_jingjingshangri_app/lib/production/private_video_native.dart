@@ -4,8 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
 class PrivateVideo {
-  PrivateVideo._(this.file, this.directory, {this.inlineBytes});
-  final Uint8List? inlineBytes;
+  PrivateVideo._(this.file, this.directory);
   final File file;
   final Directory directory;
   late final VideoPlayerController controller =
@@ -14,11 +13,11 @@ class PrivateVideo {
 
   static Future<PrivateVideo> create(Uint8List bytes,
       {String mediaType = 'video/mp4'}) {
-    return stage(Stream.value(bytes), mediaType: mediaType, inlineBytes: bytes);
+    return stage(Stream.value(bytes), mediaType: mediaType);
   }
 
   static Future<PrivateVideo> stage(Stream<Uint8List> chunks,
-      {String mediaType = 'video/mp4', Uint8List? inlineBytes}) async {
+      {String mediaType = 'video/mp4'}) async {
     final extension = const {
       'video/mp4': 'mp4',
       'audio/mpeg': 'mp3',
@@ -37,18 +36,19 @@ class PrivateVideo {
       } finally {
         await output.close();
       }
-      return PrivateVideo._(file, directory, inlineBytes: inlineBytes);
+      return PrivateVideo._(file, directory);
     } catch (_) {
       await directory.delete(recursive: true);
       rethrow;
     }
   }
 
+  static Future<bool> saveBytes(String name, Uint8List bytes, void Function() check) async {
+    check();
+    return await FilePicker.saveFile(fileName: name, bytes: bytes) != null;
+  }
+
   Future<bool> save(String name, void Function() check) async {
-    if (inlineBytes case final data?) {
-      check();
-      return await FilePicker.saveFile(fileName: name, bytes: data) != null;
-    }
     if (Platform.isAndroid) {
       final selected =
           await _documents.invokeMethod<bool>('choose', {'name': name});
@@ -68,8 +68,7 @@ class PrivateVideo {
       }
       check();
       final data = await file.readAsBytes();
-      check();
-      return await FilePicker.saveFile(fileName: name, bytes: data) != null;
+      return saveBytes(name, data, check);
     }
     final target = await FilePicker.saveFile(fileName: name);
     if (target == null) return false;

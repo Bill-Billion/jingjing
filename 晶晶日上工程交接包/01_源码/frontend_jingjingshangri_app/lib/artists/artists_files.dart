@@ -21,6 +21,7 @@ class ArtistFiles extends StatefulWidget {
       this.onChanged,
       this.onBusy,
       this.enabled = true,
+      this.controlsBusy = false,
       this.allowedMediaTypes,
       this.portraitSlot,
       this.maxFiles = 30});
@@ -31,6 +32,8 @@ class ArtistFiles extends StatefulWidget {
   final ValueChanged<List<String>>? onChanged;
   final ValueChanged<bool>? onBusy;
   final bool enabled;
+  // A sibling control can be locked while the current picker is still valid.
+  final bool controlsBusy;
   final List<String>? allowedMediaTypes;
   final int maxFiles;
   final String? portraitSlot;
@@ -126,6 +129,7 @@ class _ArtistFilesState extends State<ArtistFiles> {
   }
 
   Future<void> upload() async {
+    if (busy || widget.controlsBusy || !widget.enabled) return;
     final api = widget.api, person = widget.person, purpose = widget.purpose;
     final epoch = api.session.epoch, slot = widget.portraitSlot;
     final scope = uploadScope, slots = uploadSlots;
@@ -139,6 +143,7 @@ class _ArtistFilesState extends State<ArtistFiles> {
         widget.enabled &&
         widget.api.session == api.session &&
         api.session.epoch == epoch &&
+        !api.session.artistsAccessDenied &&
         widget.person.id == person.id &&
         widget.purpose == purpose &&
         widget.portraitSlot == slot;
@@ -303,13 +308,17 @@ class _ArtistFilesState extends State<ArtistFiles> {
                             fontSize: 12, color: AccountTheme.muted)),
                   Wrap(spacing: 8, children: [
                     TextButton(
-                        onPressed: busy || metadata[id] == null
+                        onPressed:
+                            busy || widget.controlsBusy || metadata[id] == null
                             ? null
                             : () => download(id),
                         child: const Text('下载并核对材料')),
                     if (widget.onChanged != null)
                       TextButton(
-                          onPressed: busy || !widget.enabled || pending != null
+                          onPressed: busy ||
+                                  widget.controlsBusy ||
+                                  !widget.enabled ||
+                                  pending != null
                               ? null
                               : () => widget.onChanged!(
                                   widget.ids.where((x) => x != id).toList()),
@@ -330,6 +339,7 @@ class _ArtistFilesState extends State<ArtistFiles> {
               OutlinedButton.icon(
                   key: ValueKey('artist-upload-${widget.purpose}'),
                   onPressed: busy ||
+                          widget.controlsBusy ||
                           !widget.enabled ||
                           pending == null &&
                               widget.ids.length >= widget.maxFiles ||

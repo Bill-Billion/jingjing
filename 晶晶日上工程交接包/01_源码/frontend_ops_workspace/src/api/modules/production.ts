@@ -1,6 +1,8 @@
 import { ApiError, request, requestBytes, type ApiResult } from '../client'
 import { isFilmSpecification, type FilmSpecification } from './trade'
 import { validSupplyId, type SupplyIdentity, type SupplyAsset, type SupplyWrite, postSupply, getSupplyAsset } from './supply'
+import { phase3, projectScope, withCursor, type ActorChoice, type Page } from './phase3'
+import type { PartyAccess } from '../types'
 export const stages = { SCRIPT:'剧本', SAMPLE:'样片', ROUGH_CUT:'粗剪', FINAL:'成片' } as const
 export type Stage = keyof typeof stages
 export const fileMedia = { 'text/plain':'纯文本', 'video/mp4':'MP4 视频', 'audio/mpeg':'MP3 音频', 'image/png':'PNG 图片', 'application/pdf':'PDF 文档' } as const
@@ -62,6 +64,52 @@ const options=(i:SupplyIdentity,signal?:AbortSignal)=>({token:i.token,actingPart
 function checked<T>(r:ApiResult<unknown>,i:SupplyIdentity,guard:(v:unknown)=>v is T):T {if(!guard(r.data)||!r.meta?.request_id||r.meta.actor?.account_id!==i.accountId||r.meta.acting_party!==i.partyId)throw new ApiError({status:200,code:'UNEXPECTED_RESPONSE_SHAPE',message:'制作记录回复未能确认，请重新核对。',requestId:r.requestId});return r.data}
 export async function listProduction(i:SupplyIdentity,projectId?:string,kind?:Exclude<ProductionKind,'PROJECT'>,cursor:string|null=null,signal?:AbortSignal){const q=new URLSearchParams({limit:'20'});if(kind)q.set('kind',kind);if(cursor)q.set('cursor',cursor);return checked(await request(projectId?`/production/projects/${projectId}/records?${q}`:`/production/projects?${q}`,options(i,signal)),i,(v):v is ProductionPage=>obj(v)&&Array.isArray(v.items)&&v.items.length<=100&&v.items.every(r=>isProductionRecord(r)&&(projectId?r.project_id===projectId&&r.kind===kind:r.kind==='PROJECT'&&(!i.partyId||[r.data.buyer_party_id,r.data.merchant_party_id,r.data.producer_party_id].includes(i.partyId))))&&nullableId(v.next_cursor))}
 export async function getProduction(i:SupplyIdentity,id:string,kind?:ProductionKind,signal?:AbortSignal){return checked(await request(`/production/records/${id}`,options(i,signal)),i,(v):v is ProductionRecord=>isProductionRecord(v)&&v.id===id&&(!kind||v.kind===kind))}
+export type AssignmentOptions =
+  | { mode: 'choices'; members: ActorChoice[] }
+  | { mode: 'legacy'; project: Extract<ProductionRecord, {kind: 'PROJECT'}> }
+
+export async function productionAssignmentOptions(i: SupplyIdentity, projectId: string, signal: AbortSignal): Promise<AssignmentOptions> {
+  const path = projectScope(projectId) + '/assignee-options'
+  function readPage(cursor: string | null) {
+    return phase3<Page<ActorChoice>>(i, withCursor(path, cursor), { signal })
+  }
+  let page: Page<ActorChoice>
+  try {
+    page = await readPage(null)
+  } catch (error) {
+    // The authenticated catch-all never sets acting_party. The registered
+    // options handler binds it before looking up the project or checking access.
+    if (!(error instanceof ApiError && error.status === 404 && error.code === 'NOT_FOUND' &&
+        error.requestId && error.responseMeta?.request_id === error.requestId &&
+        error.responseMeta.actor?.account_id === i.accountId &&
+        error.responseMeta.acting_party === null && i.partyId)) throw error
+
+    const project = await getProduction(i, projectId, 'PROJECT', signal)
+    const access = await phase3<PartyAccess>(i, '/me/parties/' + i.partyId, { signal }, true)
+    if (project.kind !== 'PROJECT' || project.data.merchant_party_id !== i.partyId ||
+        access?.party?.id !== i.partyId || !['ACTIVE', 'PENDING_REVIEW'].includes(access.party.current_status) ||
+        access.membership?.party_id !== i.partyId || access.membership.account_id !== i.accountId ||
+        access.membership.current_status !== 'ACTIVE' ||
+        !Array.isArray(access.membership.roles) || !access.membership.roles.includes('OWNER')) {
+      throw new ApiError({ status: 403, code: 'PRODUCTION_MERCHANT_REQUIRED', message: '只有本项目当前商家负责人可以更换制作负责人。' })
+    }
+    return { mode: 'legacy', project }
+  }
+
+  const members: ActorChoice[] = []
+  const cursors = new Set<string>()
+  while (true) {
+    if (!Array.isArray(page?.items) || !page.items.every(m =>
+      validSupplyId(m?.account_id) && typeof m.display_name === 'string' && typeof m.role_code === 'string') ||
+      !nullableId(page.next_cursor) || (page.next_cursor && cursors.has(page.next_cursor))) {
+      throw new ApiError({ status: 200, code: 'UNEXPECTED_RESPONSE_SHAPE', message: '无法核对制作方成员，请重新读取。' })
+    }
+    members.push(...page.items)
+    if (!page.next_cursor) return { mode: 'choices', members }
+    cursors.add(page.next_cursor)
+    page = await readPage(page.next_cursor)
+  }
+}
 export async function postProduction(i:SupplyIdentity,c:ProductionWrite,key:string,signal?:AbortSignal):Promise<ProductionResult>{if(c.supply)return postSupply(i,c.supply,key,signal) as Promise<SupplyAsset>;return checked(await request(c.path,{...options(i,signal),method:'POST',body:c.body,rawBody:c.blob,idempotencyKey:key,ifMatch:c.version}),i,(v):v is ProductionRecord=>isProductionRecord(v)&&v.kind===c.resultKind&&(!c.projectId||v.project_id===c.projectId)&&(!c.targetId||v.id===c.targetId||v.kind==='VERSION'&&v.project_id===c.targetId||v.kind==='FEEDBACK'&&v.data.version_id===c.targetId||v.kind==='GENERATION'&&v.project_id===c.targetId))}
 export const getProductionResult=(i:SupplyIdentity,id:string,kind:ProductionWrite['resultKind'],signal?:AbortSignal):Promise<ProductionResult>=>kind==='ASSET'?getSupplyAsset(i,id,signal):getProduction(i,id,kind,signal)
 export async function productionReadiness(i:SupplyIdentity,id:string,signal?:AbortSignal){return checked(await request(`/production/projects/${id}/generation-readiness`,options(i,signal)),i,isReadiness)}
