@@ -1,5 +1,5 @@
+import '../phase3/phase3_handover_panel.dart';
 import 'dart:convert';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -439,6 +439,9 @@ class _ProjectDetailState extends State<_ProjectDetail> {
             if (fulfillment != null)
               ...fulfillmentSections(context, widget.session, p, fulfillment!,
                   order: order, busy: busy, reload: load),
+            Phase3HandoverPanel(
+                key: ValueKey((widget.session.epoch, p.id)),
+                session: widget.session, project: p),
             tradeSection('制作项目 ${shortSupplyId(p.id)}', [
               tradeFact('当前状态', productionStatuses[p.status]),
               tradeFact('用途', p.data['purpose']),
@@ -787,10 +790,10 @@ class _VersionReviewState extends State<_VersionReview> {
     try {
       // Every play/read starts with a fresh permission-checked content request.
       await previousVideo?.dispose();
-      final content = await api.content(v);
-      api.check(epoch, p);
-      if (!mounted || t != ticket) return;
       if (v.stage == 'SCRIPT') {
+        final content = await api.content(v);
+        api.check(epoch, p);
+        if (!mounted || t != ticket) return;
         final body = utf8.decode(content.bytes);
         setState(() => text = body);
         if (full) {
@@ -829,7 +832,7 @@ class _VersionReviewState extends State<_VersionReview> {
           setState(() => opened = true);
         }
       } else {
-        final local = await PrivateVideo.create(content.bytes);
+        final local = await api.movie(v, visible: () => mounted && t == ticket);
         if (!mounted || t != ticket || epoch != widget.session.epoch) {
           await local.dispose();
           return;
@@ -1684,20 +1687,25 @@ class _PrivateWorkState extends State<_PrivateWork> {
           throw const AccountError(409, 'FINAL_DELIVERY_NOT_READY');
         }
       }
-      final content =
-          await api.content(v, variant: download ? 'final' : 'preview');
-      api.check(epoch, p);
-      if (!currentRequest()) return;
+      final local = await api.movie(v, variant: download ? 'final' : 'preview',
+          visible: currentRequest);
+      if (!currentRequest()) {
+        await local.dispose();
+        return;
+      }
       if (download) {
-        final saved = await FilePicker.saveFile(
-            fileName: '${v.id}.mp4', bytes: content.bytes);
-        api.check(epoch, p);
+        bool saved;
+        try {
+          saved = await local.save('${v.id}.mp4', () {
+            if (!currentRequest()) throw const AccountError(0, 'CONTEXT_CHANGED');
+            api.check(epoch, p);
+          });
+        } finally {
+          await local.dispose();
+        }
         if (!currentRequest()) return;
-        setState(() => notice = kIsWeb
-            ? '原片已通过本次权限核验，已交给浏览器保存。'
-            : saved == null
-                ? '已取消保存。'
-                : '当前原片已保存。');
+        setState(() => notice = !saved ? '已取消保存。'
+            : kIsWeb ? '原片已通过本次权限核验，已交给浏览器保存。' : '当前原片已保存。');
         final pr = project;
         if (pr != null && fulfillmentProject(pr)) {
           try {
@@ -1715,7 +1723,6 @@ class _PrivateWorkState extends State<_PrivateWork> {
           }
         }
       } else {
-        final local = await PrivateVideo.create(content.bytes);
         if (!currentRequest()) {
           await local.dispose();
           return;

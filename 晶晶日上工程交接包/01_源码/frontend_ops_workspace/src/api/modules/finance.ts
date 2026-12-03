@@ -131,3 +131,14 @@ export async function marketplacePreview(i:SupplyIdentity,input:MarketplacePrevi
  const q=new URLSearchParams({rule_id:input.rule_id,supplier_party_id:input.supplier_party_id,net_minor:String(input.net_minor)});if(input.relation_id)q.set('relation_id',input.relation_id)
  return checked(await request('/finance/marketplace-preview?'+q,options(i,signal)),i,(v):v is MarketplacePreview=>isMarketplacePreview(v)&&v.rule_id===input.rule_id&&v.allocation.supplier_party_id===input.supplier_party_id&&v.amounts.net_minor===input.net_minor&&(!input.relation_id||v.relation_reference?.id===input.relation_id))
 }
+
+export const financeShareRoles: Record<Share['role'], string> = {
+  SUPPLIER: '供给方', PLATFORM: '平台', MCN: '经纪机构',
+  RIGHTSHOLDER: '权利人', PRODUCER: '出品方', PARTICIPANT: '参与方',
+}
+export const financeDeductions: Record<Deduction['category'], string> = {
+  CHANNEL_FEE: '渠道费', TAX: '税费', DISCOUNT: '折扣', OTHER: '其他扣减',
+}
+export const financeEntryCategories: Record<Entry['category'], string> = {
+  ACCRUAL: '计提', ADJUSTMENT: '调整', PAYOUT: '实际付款', PAYOUT_RETURN: '付款退回',
+}

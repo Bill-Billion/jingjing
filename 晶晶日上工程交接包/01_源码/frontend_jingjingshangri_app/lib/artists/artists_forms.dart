@@ -1,3 +1,5 @@
+import '../phase3/phase3_api.dart';
+import '../phase3/phase3_transfer_widget.dart';
 import '../rights/rights_models.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -912,6 +914,8 @@ class _ArtistFormState extends State<_ArtistForm> {
           person: detail!.person,
           purpose: purpose,
           ids: files,
+          allowedMediaTypes: mode != 'VARIANT' ? null : variantKind == 'LOOK'
+              ? const ['image/jpeg', 'image/png'] : const ['audio/wav', 'audio/mpeg'],
           enabled: !busy &&
               !fileBusy &&
               pending == null &&
@@ -1099,9 +1103,22 @@ class _ArtistFormState extends State<_ArtistForm> {
               (v) => previous = v == '' ? null : v),
           consentInput(),
           tradeSection('这一版私人材料', [
-            if (self || actions.contains('MANAGE_MATERIALS'))
-              fileInput()
-            else
+            if (self || actions.contains('MANAGE_MATERIALS')) ...[
+              fileInput(),
+              if (detail != null)
+                ExpansionTile(
+                  title: const Text('上传更大的私有脸声原件'),
+                  maintainState: true,
+                  children: [Phase3TransferForm(
+                    key: ValueKey((api.session.epoch, variantKind)),
+                    api: Phase3Api(api.session),
+                    target: detail!.person.id,
+                    purpose: variantKind == 'LOOK' ? 'ARTIST_PHOTO' : 'ARTIST_VOICE',
+                    enabled: enabled && files.length < 30,
+                    onFile: (id) => change(() => files = {...files, id}.toList()),
+                  )],
+                ),
+            ] else
               text('existingMaterials', '本人已提供的材料编号',
                   lines: 2, max: 1500, hint: '多个材料编号以逗号分隔。当前委托未允许代传材料。')
           ]),

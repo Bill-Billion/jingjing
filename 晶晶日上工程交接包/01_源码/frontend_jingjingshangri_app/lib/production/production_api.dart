@@ -1,9 +1,11 @@
+import 'dart:math';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import '../account/account_api.dart';
 import '../account/account_session.dart';
 import '../contracts/contract_api.dart';
 import 'production_models.dart';
+import 'private_video.dart';
 
 class ProductionPage {
   const ProductionPage(this.items, this.nextCursor);
@@ -197,12 +199,10 @@ class ProductionApi {
     return _feedback(path, productionMap(op['body']), op['version'] as int);
   }
 
-  Future<ProductionContent> content(ProductionRecord version,
-      {String variant = 'preview'}) async {
+  Future<ProductionRecord> _contentFile(ProductionRecord version, String variant) async {
     if (version.kind != 'VERSION' || !['preview', 'final'].contains(variant)) {
       throw const AccountError(400, 'INVALID_VARIANT');
     }
-    final p = participant(), epoch = session.epoch;
     final fresh = await record(version.id, kind: 'VERSION');
     final file = await record(
         fresh.data[variant == 'preview' ? 'preview_file_id' : 'file_id'],
@@ -210,18 +210,74 @@ class ProductionApi {
     productionRequire(file.projectId == fresh.projectId &&
         file.orderId == fresh.orderId &&
         file.status == 'READY' &&
-        file.data['media_type'] ==
-            (fresh.stage == 'SCRIPT' ? 'text/plain' : 'video/mp4'));
+        file.data['media_type'] == (fresh.stage == 'SCRIPT' ? 'text/plain' : 'video/mp4'));
+    return file;
+  }
+
+  Future<ProductionContent> content(ProductionRecord version,
+      {String variant = 'preview'}) async {
+    final p = participant(), epoch = session.epoch;
+    final file = await _contentFile(version, variant);
+    if (file.data['phase3_transfer_id'] != null && file.data['media_type'] == 'video/mp4') {
+      throw const AccountError(409, 'PRIVATE_STREAM_REQUIRED');
+    }
+    return _contentBytes(version, file, variant, epoch, p);
+  }
+
+  Future<ProductionContent> _contentBytes(ProductionRecord version, ProductionRecord file,
+      String variant, int epoch, String party) async {
     final bytes = await session.readBytes(
-        '/api/v1/production/versions/${fresh.id}/content',
-        actingParty: p,
-        query: {'variant': variant});
-    check(epoch, p);
+        '/api/v1/production/versions/${version.id}/content',
+        actingParty: party, query: {'variant': variant, if (file.data['phase3_transfer_id'] != null) 'phase3_text': true});
+    check(epoch, party);
     if (bytes.length != file.data['byte_size'] ||
         sha256.convert(bytes).toString() != file.data['content_sha256']) {
       throw const AccountError(503, 'PRIVATE_CONTENT_MISMATCH');
     }
     return ProductionContent(bytes, file.data['media_type']);
+  }
+
+  Future<PrivateVideo> movie(ProductionRecord version, {
+    String variant = 'preview',
+    required bool Function() visible,
+    void Function(int, int)? onProgress,
+  }) async {
+    final party = participant(), epoch = session.epoch;
+    void verify() {
+      check(epoch, party);
+      if (!visible()) throw const AccountError(0, 'CONTEXT_CHANGED');
+    }
+    final file = await _contentFile(version, variant);
+    verify();
+    if (file.data['phase3_transfer_id'] == null) {
+      final content = await _contentBytes(version, file, variant, epoch, party);
+      verify();
+      return PrivateVideo.create(content.bytes);
+    }
+    final size = file.data['byte_size'] as int;
+    Stream<Uint8List> chunks() async* {
+      final digest = _MediaDigest();
+      final sink = sha256.startChunkedConversion(digest);
+      const length = 8 * 1024 * 1024;
+      for (var start = 0; start < size; start += length) {
+        verify();
+        final end = min(start + length, size) - 1;
+        final bytes = await session.readProductionRange(
+          '/api/v1/production/versions/${version.id}/content', party: party,
+          variant: variant, start: start, end: end, size: size,
+        );
+        verify();
+        sink.add(bytes);
+        yield bytes;
+        onProgress?.call(end + 1, size);
+      }
+      sink.close();
+      if (digest.value.toString() != file.data['content_sha256']) {
+        throw const AccountError(503, 'PRIVATE_CONTENT_MISMATCH');
+      }
+      verify();
+    }
+    return PrivateVideo.stage(chunks());
   }
 
   Future<Map<String, dynamic>> readiness(String projectId) async {
@@ -237,4 +293,12 @@ class ProductionApi {
             ['SANDBOX', 'PRODUCTION'].contains(raw['environment']));
     return raw;
   }
+}
+
+class _MediaDigest implements Sink<Digest> {
+  Digest? value;
+  @override
+  void add(Digest data) => value = data;
+  @override
+  void close() {}
 }

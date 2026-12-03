@@ -493,6 +493,7 @@ class _BindingForm extends StatefulWidget {
 class _BindingFormState extends State<_BindingForm> {
   late final _api = LicenseApi(widget.session);
   LicenseRecord? _grant;
+  String? _originalTitle;
   List<LicenseRecord> _projects = [];
   String? _selected, _error;
   bool _busy = false;
@@ -512,9 +513,23 @@ class _BindingFormState extends State<_BindingForm> {
       if (grant.kind != 'GRANT' || grant.owner != widget.session.partyId) {
         throw const AccountError(403, 'LICENSE_PARTY_FORBIDDEN');
       }
+      String? title;
+      final original = grant.parent;
+      if (original != null) {
+        try {
+          final reservation = await _api.record(original);
+          if (reservation.kind == 'RESERVATION' && reservation.owner == grant.owner &&
+              reservation.data['work_version_id'] == grant.data['work_version_id']) {
+            title = reservation.title;
+          }
+        } on AccountError {
+          // A historical title requires access to the original reservation.
+        }
+      }
       if (!mounted) return;
       setState(() {
         _grant = grant;
+        _originalTitle = title;
         _projects =
             projects.where((p) => p.owner == widget.session.partyId).toList();
         _selected = _api.pending(_path)?['body']['project_id'];
@@ -523,6 +538,7 @@ class _BindingFormState extends State<_BindingForm> {
       if (mounted) {
         setState(() {
           _grant = null;
+          _originalTitle = null;
           _projects = [];
           _selected = null;
           _error = licenseError(e);
@@ -544,7 +560,7 @@ class _BindingFormState extends State<_BindingForm> {
     final epoch = widget.session.epoch, party = _api.owner();
     if (!await licenseConfirm(
         context, _needsReconfirm ? '记录已更新，请重新确认绑定' : '确认将许可用于项目', [
-      supplyFact('许可', grant.title),
+      supplyFact('原许可', _originalTitle ?? grant.title),
       tradeReference('许可编号', grant.id),
       supplyFact('项目', project.title),
       supplyFact('用途', licensePurposes[project.data['purpose']]),
@@ -601,7 +617,8 @@ class _BindingFormState extends State<_BindingForm> {
         tradeBanner(usable ? '所选用途符合当前许可范围' : '先核对许可与用途',
             usable ? '仍须提交绑定并以服务器结果为准；绑定不代表制作开工。' : '选择本人用途项目，再核对许可有效期、地区、语言、集数与用途。',
             icon: Icons.link_outlined),
-        supplyFact('许可编号', grant.id),
+        supplyFact('原许可', _originalTitle ?? grant.title),
+        tradeReference('许可编号', grant.id),
         Text(grant.statusText),
         const SizedBox(height: 16),
         licenseTermsView(grant.terms!),

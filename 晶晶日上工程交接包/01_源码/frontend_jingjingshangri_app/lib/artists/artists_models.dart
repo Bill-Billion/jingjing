@@ -70,6 +70,19 @@ const artistMedia = {
   'pdf': 'application/pdf',
   'txt': 'text/plain',
 };
+const artistPrivateMedia = {
+  ...artistMedia,
+  'webp': 'image/webp',
+  'heic': 'image/heic',
+  'heif': 'image/heif',
+  'm4a': 'audio/x-m4a',
+};
+int? artistMultipartLimit(String type) => switch (type) {
+  'image/jpeg' || 'image/png' || 'image/webp' || 'image/heic' || 'image/heif' || 'application/pdf' => 20 * 1024 * 1024,
+  'audio/mpeg' || 'audio/wav' || 'audio/mp4' || 'audio/x-m4a' => 25 * 1024 * 1024,
+  'video/mp4' => 200000000,
+  _ => null,
+};
 const maxArtistBytes = 8 * 1024 * 1024;
 
 class ArtistPublicMediaItem {
