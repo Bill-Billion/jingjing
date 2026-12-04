@@ -110,7 +110,10 @@ function handoverMethods({db,actor,locked,access,usable,insert}) {
     const options=await projectSources(tx,p),available=[];
     const recipient=r.data.mode==='OPERATOR_ASSISTED'?p.data.merchant_party_id:p.data.producer_party_id;
     for (const x of r.data.materials) {
-      try { await checkMaterial(tx,p,x,options,recipient);available.push(x); }
+      try {
+        const file=await checkMaterial(tx,p,x,options,recipient);
+        available.push({...x,content_sha256:file.content_sha256});
+      }
       catch (e) { if (![403,404,409].includes(e.status)) throw e; }
     }
     return available;
@@ -138,7 +141,7 @@ function handoverMethods({db,actor,locked,access,usable,insert}) {
           if(item.asset_id<=after||items.has(item.asset_id))return;
           try {
             const file=await checkMaterial(tx,p,item,sources,recipient);
-            items.set(item.asset_id,{...item,media_type:file.media_type,byte_size:file.byte_size});
+            items.set(item.asset_id,{...item,media_type:file.media_type,byte_size:file.byte_size,content_sha256:file.content_sha256});
           } catch(e) { if(![403,404,409].includes(e.status))throw e; }
         }
         for(const x of sources.existing)

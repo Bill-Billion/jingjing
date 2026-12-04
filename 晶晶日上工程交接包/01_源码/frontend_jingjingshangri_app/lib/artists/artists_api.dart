@@ -274,6 +274,20 @@ class ArtistsApi {
     return ArtistPublicMedia.parse(data, listingId, previewIds: previewIds);
   }
 
+  Future<Uint8List> publicPortraitPreview(
+      String listingId, ArtistPublicMediaItem item, int edge) async {
+    if (!item.hasPortraitPreviews) {
+      return publicPreview(listingId, item.id, metadata: item);
+    }
+    artistRequire(artistId(listingId) && const [640, 1280].contains(edge));
+    final epoch = session.epoch;
+    final bytes = await session.readBytes(
+        '$base/catalog/$listingId/assets/${item.id}/content',
+        query: {'preview_edge': edge});
+    check(epoch, null);
+    return bytes;
+  }
+
   Future<Uint8List> publicPreview(String listingId, String assetId,
       {ArtistPublicMediaItem? metadata}) async {
     if (!artistId(listingId) || !artistId(assetId)) {

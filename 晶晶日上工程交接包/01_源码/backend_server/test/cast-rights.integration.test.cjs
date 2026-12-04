@@ -75,7 +75,9 @@ test('cast rights: current archive permission and explicit face/voice use',{skip
   const uri='/production/projects/'+x.project.id+'/handover';
   assert.equal(ok(await call('GET',uri)),null);
   const options=ok(await call('GET',uri+'/material-options?mode=OPERATOR_ASSISTED'));
-  assert.ok(options.items.some(x=>x.asset_id===item.asset_id&&x.consent_id===fixture.production.id));
+  const digest=require('node:crypto').createHash('sha256').update('synthetic JPEG metadata fixture').digest('hex');
+  const option=options.items.find(x=>x.asset_id===item.asset_id&&x.consent_id===fixture.production.id);
+  assert.equal(option?.content_sha256,digest);
   const script=options.items.find(x=>x.source_kind==='PROJECT_SCRIPT');
   assert.equal(script.variant_id,f.work.id);
   assert.equal(script.consent_id,null);
@@ -90,6 +92,8 @@ test('cast rights: current archive permission and explicit face/voice use',{skip
   const put=async(mode,version,op=key())=>ok(await call('PUT',uri,producer,{mode,materials:[item,{asset_id:script.asset_id,source_kind:script.source_kind,variant_id:script.variant_id,consent_id:null,title:script.title}],
    external_team_label:mode==='DIRECT'?null:'synthetic external team'},version,op));
   const h=await put('DIRECT','0'),receive={action:'RECEIVED',asset_ids:[item.asset_id],note:'synthetic producer receipt'};
+  assert.equal(h.materials.find(x=>x.asset_id===item.asset_id)?.content_sha256,digest);
+  assert.equal(ok(await call('GET',uri)).materials.find(x=>x.asset_id===item.asset_id)?.content_sha256,digest);
   assert.equal(ok(await call('GET',uri,buyer)).materials.length,0);
   const download=uri+'/materials/'+item.asset_id+'/content';
   assert.equal((await call('GET',download)).body.toString(),'synthetic JPEG metadata fixture');

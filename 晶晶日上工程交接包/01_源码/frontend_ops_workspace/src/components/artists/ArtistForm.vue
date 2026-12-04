@@ -99,10 +99,11 @@ function addListingMaterial(item: ListingMaterial) {
   if (props.disabled || listingReading.value || previewIds.value.length >= 6 || previewIds.value.includes(item.asset.id)) return
   imported.value = [...imported.value, item]
   form.preview_asset_ids = [...previewIds.value, item.asset.id].join('\n')
+  if (item.suggested && !form.primary_portrait_asset_id) form.primary_portrait_asset_id = item.asset.id
 }
 
 const canReadPortraits=computed(()=>previewIds.value.length>0&&previewIds.value.length<=6&&previewIds.value.every(validSupplyId)&&new Set(previewIds.value).size===previewIds.value.length)
-const portraitOptions=computed(()=>(props.canManageMaterials ? listingAssetOptions.value : []).filter((a):a is SupplyAsset&{media_type:'image/jpeg'|'image/png'}=>previewIds.value.includes(a.id)&&!imported.value.some(item=>item.generated&&item.asset.id===a.id)&&a.owner_party_id===props.person?.person.owner_party_id&&a.purpose==='AVATAR_MATERIAL'&&a.current_status==='READY'&&['image/jpeg','image/png'].includes(a.media_type)))
+const portraitOptions=computed(()=>(props.canManageMaterials ? listingAssetOptions.value : []).filter((a):a is SupplyAsset&{media_type:'image/jpeg'|'image/png'}=>previewIds.value.includes(a.id)&&a.owner_party_id===props.person?.person.owner_party_id&&a.purpose==='AVATAR_MATERIAL'&&a.current_status==='READY'&&['image/jpeg','image/png'].includes(a.media_type)))
 const selectedPortrait=computed(()=>portraitOptions.value.find(a=>a.id===form.primary_portrait_asset_id))
 watch(portraitOptions,()=>{if(form.primary_portrait_asset_id&&!selectedPortrait.value)form.primary_portrait_asset_id=''},{flush:'sync'})
 const iso=(value='')=>{const date=new Date(value);return Number.isFinite(date.getTime())?date.toISOString():''}

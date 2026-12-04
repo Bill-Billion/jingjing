@@ -27,7 +27,7 @@ export interface ReviewRow extends Versioned { id: string; subject_name: string;
 export interface ActorChoice { account_id: string; display_name: string; role_code: string }
 export interface Material {
   source_kind?: 'ARTIST_VARIANT' | 'PROJECT_SCRIPT' | 'STORY_ATTACHMENT'
-  asset_id: string; variant_id: string; consent_id: string | null; title: string
+  asset_id: string; variant_id: string; consent_id: string | null; title: string; content_sha256?: string
 }
 export interface MaterialOption extends Material { media_type: string; byte_size: number }
 export function materialOptionsPath(project: string, mode: HandoverInput['mode'], cursor: string | null) {
@@ -145,7 +145,7 @@ export function portraitActions(record: Portrait, slot: Slot): PortraitDecision[
   return actions.filter(action => record.allowed_actions.includes(action))
 }
 
-export interface ListingMaterial { asset: SupplyAsset; label: string; generated: boolean }
+export interface ListingMaterial { asset: SupplyAsset; label: string; generated: boolean; suggested?: boolean }
 
 export async function listingMaterialOptions(i: Phase3Identity, person: string, owner: string,
   avatar: string, consent: string, signal: AbortSignal) {
@@ -158,7 +158,7 @@ export async function listingMaterialOptions(i: Phase3Identity, person: string, 
     throw new Error('请先选择这个数字人有效的公开展示同意。')
   }
   const path = artistScope(person, avatar)
-  const sources = new Map<string, { label: string; generated: boolean }>()
+  const sources = new Map<string, { label: string; generated: boolean; suggested?: boolean }>()
   let cursor: string | null = null
   do {
     const page: Page<Card> = await phase3(i, withCursor(path + '/card-imports', cursor), { signal })
@@ -179,7 +179,7 @@ export async function listingMaterialOptions(i: Phase3Identity, person: string, 
       if (slot.state === 'APPROVED' && slot.candidate_asset_id) sources.set(slot.candidate_asset_id, {
         label: 'AI 定妆照原图 · ' + positions[slot.position] +
           (group.suggested_cover_asset_id === slot.candidate_asset_id ? '（私有建议封面）' : ''),
-        generated: true,
+        generated: true, suggested: group.suggested_cover_asset_id === slot.candidate_asset_id,
       })
     }
   }

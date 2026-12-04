@@ -204,12 +204,12 @@ void main() {
     await forms.press(t, find.text('选此材料送审'));
     await forms.press(t, find.text('选此原图送审'));
     await forms.show(t, field('选择本次预览中的照片'));
-    expect(dropdown(t, '选择本次预览中的照片').items!.map((o) => o.value), ['', assetKey]);
+    expect(dropdown(t, '选择本次预览中的照片').items!.map((o) => o.value), ['', assetKey, specKey]);
     await forms.press(t, find.byKey(const ValueKey('artist-submit')));
     await forms.press(t, find.text('确认办理'));
     final request = a.requests.singleWhere((r) => r.method == 'POST' && r.path.endsWith('/listings'));
     expect(request.data['listing']['preview_asset_ids'], [assetKey, specKey]);
-    expect(request.data['listing']['primary_portrait_asset_id'], isNull);
+    expect(request.data['listing']['primary_portrait_asset_id'], specKey);
     expect(request.data['listing']['tags'], ['表演', 'AI 生成定妆照']);
     expect(a.requests.where((r) => r.path.contains('/catalog') || r.path.endsWith('/assets/$listingKey')), isEmpty);
     expect(t.takeException(), isNull);

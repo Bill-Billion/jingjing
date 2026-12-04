@@ -112,6 +112,7 @@ class _ArtistFormState extends State<_ArtistForm> {
   final portraitOptions = <String, String>{};
   final listingOptions = <String, ({String label, bool generated})>{};
   final importedListingFiles = <String, bool>{};
+  String? suggestedListingPortrait;
   bool listingOptionsRead = false;
   String? listingChoicesConsent;
 
@@ -342,13 +343,15 @@ class _ArtistFormState extends State<_ArtistForm> {
 
   void clearListingChoices() {
     if (importedListingFiles.isNotEmpty) {
-      files = files.where((id) => !importedListingFiles.containsKey(id)).toList();
+      files =
+          files.where((id) => !importedListingFiles.containsKey(id)).toList();
     }
     importedListingFiles.clear();
     pruneListingPortrait();
     listingOptions.clear();
     listingOptionsRead = false;
     listingChoicesConsent = null;
+    suggestedListingPortrait = null;
   }
 
   void pruneListingPortrait() {
@@ -429,15 +432,28 @@ class _ArtistFormState extends State<_ArtistForm> {
           candidates.remove(id);
         }
       }
-      if (!mounted || ticket != portraitRead || !scoped.current ||
-          (self ? consent : controller('consent').text.trim()) != chosenConsent) {
+      if (!mounted ||
+          ticket != portraitRead ||
+          !scoped.current ||
+          (self ? consent : controller('consent').text.trim()) !=
+              chosenConsent) {
         return;
       }
       setState(() {
-        files = files.where((id) => !importedListingFiles.containsKey(id) || candidates.containsKey(id)).toList();
-        importedListingFiles.removeWhere((id, _) => !candidates.containsKey(id));
+        files = files
+            .where((id) =>
+                !importedListingFiles.containsKey(id) ||
+                candidates.containsKey(id))
+            .toList();
+        importedListingFiles
+            .removeWhere((id, _) => !candidates.containsKey(id));
         pruneListingPortrait();
         listingOptions.addAll(candidates);
+        final suggested = portraits['suggested_cover_asset_id'];
+        suggestedListingPortrait =
+            suggested is String && candidates[suggested]?.generated == true
+                ? suggested
+                : null;
         listingChoicesConsent = chosenConsent;
         listingOptionsRead = true;
       });
@@ -449,22 +465,29 @@ class _ArtistFormState extends State<_ArtistForm> {
         });
       }
     } finally {
-      if (mounted && ticket == portraitRead) setState(() => portraitBusy = false);
+      if (mounted && ticket == portraitRead)
+        setState(() => portraitBusy = false);
     }
   }
 
   void addListingFile(String id) {
     final option = listingOptions[id];
-    if (!enabled || option == null || files.length >= 6 || files.contains(id) ||
-        listingChoicesConsent != (self ? consent : controller('consent').text.trim())) {
+    if (!enabled ||
+        option == null ||
+        files.length >= 6 ||
+        files.contains(id) ||
+        listingChoicesConsent !=
+            (self ? consent : controller('consent').text.trim())) {
       return;
     }
+    final desired =
+        primaryPortrait ?? (id == suggestedListingPortrait ? id : null);
     change(() {
       importedListingFiles[id] = option.generated;
       files = [...files, id];
       clearPortrait();
     });
-    unawaited(readPortraitOptions());
+    unawaited(readPortraitOptions(preferred: desired));
   }
 
   void clearPortrait() {
@@ -475,7 +498,7 @@ class _ArtistFormState extends State<_ArtistForm> {
     portraitError = null;
   }
 
-  Future<void> readPortraitOptions() async {
+  Future<void> readPortraitOptions({String? preferred}) async {
     if (mode != 'LISTING' ||
         detail == null ||
         !(self || actions.contains('MANAGE_MATERIALS'))) {
@@ -494,10 +517,13 @@ class _ArtistFormState extends State<_ArtistForm> {
       if (!mounted || ticket != portraitRead) return;
       for (var i = 0; i < metadata.length; i++) {
         final type = metadata[i]['media_type'];
-        if (importedListingFiles[selected[i]] != true && (type == 'image/jpeg' || type == 'image/png')) {
+        if (type == 'image/jpeg' || type == 'image/png') {
           portraitOptions[selected[i]] =
               '预览 ${i + 1} · ${type == 'image/png' ? 'PNG' : 'JPEG'} · ${shortSupplyId(selected[i])}';
         }
+      }
+      if (preferred != null && portraitOptions.containsKey(preferred)) {
+        primaryPortrait = preferred;
       }
     } on AccountError catch (e) {
       if (mounted && ticket == portraitRead) {

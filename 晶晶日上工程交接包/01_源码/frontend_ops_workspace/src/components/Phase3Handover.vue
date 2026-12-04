@@ -100,7 +100,8 @@ async function saveSelected() {
   const selectedRows = record.value?.materials.filter(item => selected.value.includes(item.asset_id)) ?? []
   await ui.run(async (i, signal) => {
     for (const row of selectedRows) {
-      const blob = await readHandoverMaterial(i, materialPath(row.asset_id), signal)
+      if (!row.content_sha256) throw new Error('缺少素材校验值，请重新读取交接记录。')
+      const blob = await readHandoverMaterial(i, materialPath(row.asset_id), signal, row.content_sha256)
       signal.throwIfAborted()
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')

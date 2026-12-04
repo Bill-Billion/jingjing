@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../account/account_api.dart';
@@ -177,10 +178,17 @@ class _Phase3HandoverPanelState extends State<Phase3HandoverPanel> {
           mounted &&
           api.current &&
           materialReader &&
-          version == widget.project.version && identical(handover, record);
+          version == widget.project.version &&
+          identical(handover, record);
       final id = phase3Id(file['asset_id']);
-      final result = await api.materialBytes(widget.project.id, id, visible: current);
+      final result =
+          await api.materialBytes(widget.project.id, id, visible: current);
       if (!current()) return;
+      final digest = file['content_sha256'];
+      if (digest is! String ||
+          sha256.convert(result.bytes).toString() != digest) {
+        throw const FormatException('素材完整性校验失败，请重新读取交接记录。');
+      }
       final type = result.mediaType;
       if (save) {
         final extension = const {

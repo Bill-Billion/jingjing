@@ -111,7 +111,7 @@ export function stageIndependentReviewVideo(i: Phase3Identity, path: string, sig
   })
 }
 
-export async function readHandoverMaterial(i: Phase3Identity, path: string, signal: AbortSignal) {
+export async function readHandoverMaterial(i: Phase3Identity, path: string, signal: AbortSignal, digest?: string) {
   if (!/^\/production\/projects\/[a-f0-9-]{36}\/handover\/materials\/[a-f0-9-]{36}\/content$/.test(path)) {
     throw new Error('项目材料范围无法核对。')
   }
@@ -122,5 +122,10 @@ export async function readHandoverMaterial(i: Phase3Identity, path: string, sign
     parts.push((await privateRange(i, path, start, end, first.total, signal, false, first.media)).bytes)
   }
   signal.throwIfAborted()
-  return new Blob(parts, { type: first.media })
+  const file = new Blob(parts, { type: first.media })
+  if (digest !== undefined && (!/^[0-9a-f]{64}$/.test(digest) ||
+      await sha256File(file, partSize, signal, () => {}) !== digest)) {
+    throw new ApiError({ status: 503, code: 'PRIVATE_CONTENT_MISMATCH', message: '素材完整性校验失败，请重新读取。' })
+  }
+  return file
 }

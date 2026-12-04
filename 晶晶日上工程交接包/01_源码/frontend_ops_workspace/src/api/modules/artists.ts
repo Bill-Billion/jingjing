@@ -30,7 +30,7 @@ type RecordOf<K extends ArtistKind,D>={id:string;person_id:string;kind:K;avatar_
 export type ArtistRecord=RecordOf<'IDENTITY',IdentityData>|RecordOf<'CONSENT',ConsentData>|RecordOf<'DELEGATION',DelegationData>|RecordOf<'LOOK'|'VOICE',VariantData>|RecordOf<'HALO',HaloData>|RecordOf<'APPEAL',AppealData>|RecordOf<'LISTING',ListingData>|RecordOf<'SERVICE',ServiceData>
 export type ArtistServiceDetail=Extract<ArtistRecord,{kind:'SERVICE'}>&{order:{id:string;current_status:string;financial:{received_minor:number;refunded_minor:number;net_minor:number}}|null}
 export interface ArtistCatalogItem {listing_id:string;person_id:string;avatar_id:string;display_name:string;city:string;introduction:string;tags:string[];audition_public:boolean;preview_asset_ids:string[];halo_level:number}
-export interface ArtistPublicMediaItem {asset_id:string;media_type:keyof typeof artistMediaTypes;media_kind:'IMAGE'|'AUDIO'|'VIDEO'|'DOCUMENT';byte_size:number;content_sha256:string}
+export interface ArtistPublicMediaItem {asset_id:string;media_type:keyof typeof artistMediaTypes;media_kind:'IMAGE'|'AUDIO'|'VIDEO'|'DOCUMENT';byte_size:number;content_sha256:string;portrait_preview_sizes?:[640,1280]}
 export interface ArtistPublicMedia {listing_id:string;primary_portrait_asset_id:string|null;items:ArtistPublicMediaItem[]}
 export interface ArtistReviewItem {id:string;person_id:string;kind:keyof typeof reviewKinds;avatar_id:string|null;current_status:string;object_version:number}
 export interface ArtistPage<T> {items:T[];next_cursor:string|null}
@@ -89,7 +89,7 @@ export function isArtistRecord(v:unknown):v is ArtistRecord{
 export function isArtistServiceDetail(v:unknown):v is ArtistServiceDetail{if(!obj(v)||!Object.hasOwn(v,'order'))return false;const {order,...r}=v;if(!isArtistRecord(r)||r.kind!=='SERVICE')return false;if(freeArtistService(r.data)&&order!==null)return false;return nullable(order,x=>obj(x)&&fields(x,['id','current_status','financial'])&&id(x.id)&&text(x.current_status,40)&&obj(x.financial)&&fields(x.financial,['received_minor','refunded_minor','net_minor'])&&integer(x.financial.received_minor)&&integer(x.financial.refunded_minor)&&integer(x.financial.net_minor)&&x.financial.received_minor-x.financial.refunded_minor===x.financial.net_minor)}
 export function isArtistCatalogItem(v:unknown):v is ArtistCatalogItem{return obj(v)&&fields(v,['listing_id','person_id','avatar_id','display_name','city','introduction','tags','audition_public','preview_asset_ids','halo_level'])&&id(v.listing_id)&&id(v.person_id)&&id(v.avatar_id)&&text(v.display_name,120)&&text(v.city,100)&&text(v.introduction,2000)&&array(v.tags,x=>text(x,40),1,15)&&typeof v.audition_public==='boolean'&&ids(v.preview_asset_ids,1,6)&&integer(v.halo_level,0,3)}
 export function isArtistPublicMedia(v:unknown):v is ArtistPublicMedia{
- if(!obj(v)||!fields(v,['listing_id','primary_portrait_asset_id','items'])||!id(v.listing_id)||!nullable(v.primary_portrait_asset_id,id)||!array(v.items,x=>obj(x)&&fields(x,['asset_id','media_type','media_kind','byte_size','content_sha256'])&&id(x.asset_id)&&typeof x.media_type==='string'&&Object.hasOwn(artistMediaTypes,x.media_type)&&x.media_kind===(x.media_type.startsWith('image/')?'IMAGE':x.media_type.startsWith('audio/')?'AUDIO':x.media_type.startsWith('video/')?'VIDEO':'DOCUMENT')&&integer(x.byte_size,1,8*1024*1024)&&hash(x.content_sha256),0,6))return false
+ if(!obj(v)||!fields(v,['listing_id','primary_portrait_asset_id','items'])||!id(v.listing_id)||!nullable(v.primary_portrait_asset_id,id)||!array(v.items,x=>obj(x)&&fields(x,['asset_id','media_type','media_kind','byte_size','content_sha256'],['portrait_preview_sizes'])&&(x.portrait_preview_sizes===undefined||x.media_type==='image/jpeg'&&Array.isArray(x.portrait_preview_sizes)&&x.portrait_preview_sizes.length===2&&x.portrait_preview_sizes[0]===640&&x.portrait_preview_sizes[1]===1280)&&id(x.asset_id)&&typeof x.media_type==='string'&&Object.hasOwn(artistMediaTypes,x.media_type)&&x.media_kind===(x.media_type.startsWith('image/')?'IMAGE':x.media_type.startsWith('audio/')?'AUDIO':x.media_type.startsWith('video/')?'VIDEO':'DOCUMENT')&&integer(x.byte_size,1,8*1024*1024)&&hash(x.content_sha256),0,6))return false
  const items=v.items as ArtistPublicMediaItem[]
  return new Set(items.map(x=>x.asset_id)).size===items.length&&(v.primary_portrait_asset_id===null||items.some(x=>x.asset_id===v.primary_portrait_asset_id&&x.media_kind==='IMAGE'))
 }
@@ -144,5 +144,21 @@ export async function postArtist(i:SupplyIdentity,c:ArtistCommand,key:string,sig
 export async function sha256(blob:Blob){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))].map(x=>x.toString(16).padStart(2,'0')).join('')}
 export async function artistAssetBytes(i:SupplyIdentity,asset:SupplyAsset,signal?:AbortSignal){identity(i);if(asset.byte_size>25*1024*1024)bad('该大文件请在项目或模卡的受控入口读取。',413);const blob=await requestBytes('/artists/assets/'+asset.id+'/content',opts(i,signal),'phase3-private');if(blob.size!==asset.byte_size||await sha256(blob)!==asset.content_sha256)bad('材料大小或校验值不一致，已停止预览。');return new Blob([blob],{type:asset.media_type})}
 export async function artistReviewBytes(i:SupplyIdentity,personId:string,recordId:string,assetId:string,signal?:AbortSignal){identity(i,true);if(!id(recordId)||!id(assetId))bad('材料编号无效。',400);return requestBytes(personPath(personId)+'/records/'+recordId+'/assets/'+assetId+'/content',opts(i,signal))}
-export async function artistCatalogBytes(i:SupplyIdentity,media:ArtistPublicMedia,assetId:string,signal?:AbortSignal){identity(i,true);if(!isArtistPublicMedia(media)||!id(assetId))bad('请重新读取本次媒体清单。',400);const asset=media.items.find(x=>x.asset_id===assetId);if(!asset)bad('此材料不在本次获准的公开清单中。',400);const blob=await requestBytes('/artists/catalog/'+media.listing_id+'/assets/'+assetId+'/content',opts(i,signal));if(blob.size!==asset.byte_size||await sha256(blob)!==asset.content_sha256)bad('公开材料大小或校验值不一致，已停止预览。');return new Blob([blob],{type:asset.media_type})}
+export async function artistCatalogBytes(i:SupplyIdentity, media:ArtistPublicMedia,
+ assetId:string, signal?:AbortSignal, edge?:640|1280) {
+ identity(i,true)
+ if(!isArtistPublicMedia(media)||!id(assetId))bad('请重新读取本次媒体清单。',400)
+ const asset=media.items.find(item=>item.asset_id===assetId)
+ if(!asset)bad('此材料不在本次获准的公开清单中。',400)
+ const path='/artists/catalog/'+media.listing_id+'/assets/'+assetId+'/content'
+ if(edge&&asset.portrait_preview_sizes?.includes(edge)){
+  const preview=await requestBytes(path+'?preview_edge='+edge,opts(i,signal),'image/jpeg')
+  if(preview.size<1||preview.size>2*1024*1024)bad('缩略图大小异常，已停止预览。')
+  return preview
+ }
+ const blob=await requestBytes(path,opts(i,signal))
+ if(blob.size!==asset.byte_size||await sha256(blob)!==asset.content_sha256)
+  bad('公开材料大小或校验值不一致，已停止预览。')
+ return new Blob([blob],{type:asset.media_type})
+}
 export function artistEvidence(r:ArtistRecord):string[]{const d=r.data;return [...new Set([ ...('evidence_asset_ids' in d?d.evidence_asset_ids:[]),...('preview_asset_ids' in d?d.preview_asset_ids:[]),...('material_asset_ids' in d?d.material_asset_ids:[]),...(d.supplements||[]).flatMap(s=>s.evidence_asset_ids),...(r.kind==='SERVICE'&&r.data.delivery?.type==='DIGITAL_ARCHIVE'?[r.data.delivery.asset_id,...r.data.delivery.archive.versions.flatMap(v=>v.data.material_asset_ids)]:[])])]}

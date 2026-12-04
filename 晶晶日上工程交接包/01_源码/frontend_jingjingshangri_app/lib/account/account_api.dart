@@ -829,16 +829,24 @@ class AccountApi {
       final stockCoverPath = RegExp(
         r'^/api/v1/stock/catalog/[a-fA-F0-9-]{36}/cover$',
       ).hasMatch(path);
+      final artistPortraitPreview =
+          RegExp(r'^/api/v1/artists/catalog/[a-f0-9-]{36}/assets/[a-f0-9-]{36}/content$')
+                  .hasMatch(path) &&
+              const [640, 1280].contains(query?['preview_edge']);
       final directoryCoverPath =
           RegExp(r'^/api/v1/directory/organizations/[a-fA-F0-9-]{36}/cover$')
               .hasMatch(path);
       if (response.statusCode == 200 &&
           response.data != null &&
-          (mediaType == 'application/octet-stream' ||
-              stockVideoPath && mediaType == 'video/mp4' ||
-              stockCoverPath && mediaType == 'image/jpeg' ||
-              directoryCoverPath &&
-                  ['image/jpeg', 'image/png'].contains(mediaType))) {
+          (artistPortraitPreview
+              ? mediaType == 'image/jpeg' &&
+                  response.data!.isNotEmpty &&
+                  response.data!.length <= 2 * 1024 * 1024
+              : mediaType == 'application/octet-stream' ||
+                  stockVideoPath && mediaType == 'video/mp4' ||
+                  stockCoverPath && mediaType == 'image/jpeg' ||
+                  directoryCoverPath &&
+                      ['image/jpeg', 'image/png'].contains(mediaType))) {
         return Uint8List.fromList(response.data!);
       }
       String code = 'INVALID_BINARY_RESPONSE';

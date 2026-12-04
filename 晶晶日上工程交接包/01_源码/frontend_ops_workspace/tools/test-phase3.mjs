@@ -260,8 +260,8 @@ try {
       state.addListingMaterial(state.listingOptions[1])
       assert.deepEqual(state.payload.listing.preview_asset_ids, [photo, portrait])
       assert.deepEqual(state.payload.listing.tags, ['表演', 'AI 生成定妆照'])
-      assert.equal(state.payload.listing.primary_portrait_asset_id, null)
-      assert.deepEqual(state.portraitOptions.map(item => item.id), [photo])
+      assert.equal(state.payload.listing.primary_portrait_asset_id, portrait)
+      assert.deepEqual(state.portraitOptions.map(item => item.id), [photo, portrait])
       state.form.avatar_id = id(52)
       assert.deepEqual(state.previewIds, [])
       assert.equal(state.payload, null)
@@ -288,6 +288,15 @@ try {
         'Content-Type':'text/plain','Content-Length':'3','Content-Range':'bytes 0-2/3',
       }})
       await assert.rejects(readHandoverMaterial(identity, content, signal()), /分段长度/)
+      globalThis.fetch = async () => new Response(Uint8Array.of(7, 8), {status:206, headers:{
+        'Content-Type':'text/plain','Content-Length':'2','Content-Range':'bytes 0-1/2',
+      }})
+      const verified = await readHandoverMaterial(identity, content, signal(),
+        'bd7c250566c6e99f47c174b589b7551f8b0e930ed056511d1e8f653bc71d3c4a')
+      assert.deepEqual(new Uint8Array(await verified.arrayBuffer()), Uint8Array.of(7, 8))
+      await assert.rejects(readHandoverMaterial(identity, content, signal(), '0'.repeat(64)),
+        {status:503, code:'PRIVATE_CONTENT_MISMATCH'})
+
     } finally { globalThis.fetch = realFetch }
   })
 

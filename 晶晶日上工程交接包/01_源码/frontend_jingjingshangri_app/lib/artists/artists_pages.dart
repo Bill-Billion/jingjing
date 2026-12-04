@@ -1324,6 +1324,7 @@ class _PublicArtistDetailsState extends State<_PublicArtistDetails> {
               session: widget.session,
               listing: listing,
               media: media,
+              previewEdge: 1280,
               aspectRatio: 96 / 120,
               onUnavailable: unavailable)));
 

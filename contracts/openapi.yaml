@@ -12307,6 +12307,13 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: preview_edge
+        required: false
+        description: Long edge of an authorized generated portrait derivative in pixels.
+        schema:
+          type: integer
+          enum: [640, 1280]
       responses:
         '200':
           description: 按当前权限返回实际记录；外部服务、页面验收和正式启用另行确认。
@@ -12317,6 +12324,10 @@ paths:
               $ref: '#/components/headers/NoStore'
           content:
             application/octet-stream:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
               schema:
                 type: string
                 format: binary
@@ -38889,6 +38900,35 @@ components:
           type: string
           minLength: 1
           maxLength: 120
+    P3HandoverMaterial:
+      type: object
+      additionalProperties: false
+      required:
+      - asset_id
+      - consent_id
+      - variant_id
+      - title
+      properties:
+        asset_id:
+          type: string
+          format: uuid
+        source_kind:
+          type: string
+          enum: [ARTIST_VARIANT, PROJECT_SCRIPT, STORY_ATTACHMENT]
+        consent_id:
+          type: [string, 'null']
+          format: uuid
+        variant_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        content_sha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          readOnly: true
     P3MaterialOption:
       type: object
       additionalProperties: false
@@ -38918,6 +38958,10 @@ components:
           maxLength: 120
         media_type: {type: string, minLength: 1}
         byte_size: {type: integer, minimum: 1}
+        content_sha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          readOnly: true
     P3MaterialOptions:
       type: object
       additionalProperties: false
@@ -39054,7 +39098,7 @@ components:
         materials:
           type: array
           items:
-            $ref: '#/components/schemas/P3Material'
+            $ref: '#/components/schemas/P3HandoverMaterial'
           minItems: 0
           maxItems: 30
         events:
@@ -41860,6 +41904,12 @@ components:
         content_sha256:
           type: string
           pattern: ^[a-f0-9]{64}$
+        portrait_preview_sizes:
+          description: Available JPEG derivatives for an approved generated portrait.
+          type: array
+          items:
+            type: integer
+          const: [640, 1280]
         media_kind:
           type: string
           enum:

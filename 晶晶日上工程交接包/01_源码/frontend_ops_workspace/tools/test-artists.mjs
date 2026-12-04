@@ -270,6 +270,24 @@ try{
   assert.equal((await api.artistCatalogBytes(reviewer,manifest,id(31))).type,'audio/mpeg');await assert.rejects(api.artistCatalogBytes(reviewer,manifest,id(99)));assert.equal(gets,1)
   for(const change of [v=>v.items[0].content_sha256=hash,v=>v.items[0].byte_size++]){const value=structuredClone(manifest);change(value);await assert.rejects(api.artistCatalogBytes(reviewer,value,id(31)),e=>e.code==='UNEXPECTED_RESPONSE_SHAPE')}
  })
+ test('生成封面请求指定派生图，拒绝原图回包',async()=>{
+  const blob=new Blob(['synthetic derived image']),stored=await asset(blob,'AVATAR_MATERIAL','image/jpeg')
+  const manifest=media([{...mediaItem(stored),portrait_preview_sizes:[640,1280]}],id(31))
+  assert(api.isArtistPublicMedia(manifest))
+  const malformed=structuredClone(manifest);malformed.items[0].portrait_preview_sizes=[640,640]
+  assert.equal(api.isArtistPublicMedia(malformed),false)
+  let type='image/jpeg'
+  const requests=[]
+  globalThis.fetch=async(url,options)=>{
+   requests.push(url)
+   assert.equal(options.headers['X-Acting-Party'],undefined)
+   return new Response(blob,{headers:{'Content-Type':type}})
+  }
+  assert.equal((await api.artistCatalogBytes(reviewer,manifest,id(31),undefined,1280)).type,'image/jpeg')
+  type='application/octet-stream'
+  await assert.rejects(api.artistCatalogBytes(reviewer,manifest,id(31),undefined,640),{code:'UNEXPECTED_RESPONSE_SHAPE'})
+  assert.deepEqual(requests.map(url=>new URL(url,'http://localhost').searchParams.get('preview_edge')),['1280','640'])
+ })
  test('主肖像只读取明确选择的图片，旧展示不猜首图，身份变化回收全部URL',async()=>{
   const {ui,context,scope}=state(true),blob=new Blob(['portrait bytes']),first=mediaItem(await asset(blob)),second={...first,asset_id:id(32)},manifest=media([first,second],id(32)),create=URL.createObjectURL,revoke=URL.revokeObjectURL,created=[],revoked=[],paths=[]
   URL.createObjectURL=()=>{const url='blob:portrait-'+created.length;created.push(url);return url};URL.revokeObjectURL=url=>revoked.push(url)

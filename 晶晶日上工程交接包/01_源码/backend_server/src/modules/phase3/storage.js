@@ -42,6 +42,8 @@ function createStorage(db,env,storageFactory) {
     },
     stream:async key=>(await withAccess('stream',key,c=>store.stream(key,undefined,c))).stream,
     buffer:key=>withAccess('get',key,c=>store.getBuffer(key,c)),
+    bufferIfExists:key=>withAccess('get',key,c=>typeof store.getBufferIfExists==='function'?
+      store.getBufferIfExists(key,c):store.getBuffer(key,c)),
     put:(key,body,contentType)=>withAccess('put',key,c=>store.put({key,body,contentType,isPrivate:true},c)),
   };
 }
