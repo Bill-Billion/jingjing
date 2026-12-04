@@ -102,6 +102,29 @@ void main() {
     await expectLater(range(6), throwsA(isA<AccountError>()));
   });
 
+  test('handover stops before the next range after visibility changes', () async {
+    const limit = 8 * 1024 * 1024;
+    final path = '${Phase3Api.project(productionProjectId)}/materials/$avatar/content';
+    var checks = 0, requests = 0;
+    final adapter = FakeAccountAdapter(handler: (request) {
+      requests++;
+      expect(request.path, path);
+      expect(request.headers['X-Acting-Party'], party);
+      expect(request.headers['Range'], 'bytes=0-${limit - 1}');
+      return ResponseBody.fromBytes(Uint8List(limit), 206, headers: {
+        'content-type': ['audio/wav'],
+        'content-length': ['$limit'],
+        'content-range': ['bytes 0-${limit - 1}/${limit + 1}'],
+      });
+    });
+    final api = AccountApi(dio: dioFor(adapter));
+    await expectLater(api.readHandoverMaterial(path, token: 'isolated', party: party, check: () {
+      checks++;
+      throw const AccountError(0, 'CONTEXT_CHANGED');
+    }), throwsA(isA<AccountError>().having((error) => error.code, 'code', 'CONTEXT_CHANGED')));
+    expect((requests, checks), (1, 1));
+  });
+
   test(
       'digest reads 8 MiB slices with a bounded tail and checks the whole file',
       () async {
@@ -504,9 +527,3 @@ Dio dioFor(HttpClientAdapter adapter) => Dio(BaseOptions(
       validateStatus: (_) => true,
     ))
       ..httpClientAdapter = adapter;
-
-ResponseBody envelopeWithMeta(Object? data, Map<String, dynamic> meta) =>
-    ResponseBody.fromString(jsonEncode({'meta': meta, 'data': data}), 200,
-        headers: {
-          'content-type': ['application/json']
-        });

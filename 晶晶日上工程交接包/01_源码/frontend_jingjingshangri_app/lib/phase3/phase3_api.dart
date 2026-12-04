@@ -135,14 +135,10 @@ class Phase3Api {
   }
 
   Future<({Uint8List bytes, String mediaType})> materialBytes(
-      String projectId, String asset) async {
+      String projectId, String asset, {required bool Function() visible}) {
     check();
-    var mediaType = '';
-    final bytes = await session.readBytes(
+    return session.readHandoverMaterial(
         '${Phase3Api.project(projectId)}/materials/${phase3Id(asset)}/content',
-        actingParty: party,
-        onMediaType: (type) => mediaType = type);
-    check();
-    return (bytes: bytes, mediaType: mediaType);
+        party: party!, visible: visible);
   }
 }

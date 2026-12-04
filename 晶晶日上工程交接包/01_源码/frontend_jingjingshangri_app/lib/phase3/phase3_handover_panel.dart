@@ -28,11 +28,16 @@ class _Phase3HandoverPanelState extends State<Phase3HandoverPanel> {
   Uint8List? photo;
   PrivateVideo? audio;
   String? mediaAsset;
-  bool get materialReader =>
-      isAssignee &&
-      record?['mode'] == 'DIRECT' &&
-      (record?['allowed_actions'] as List?)?.contains('RECEIVED') == true &&
-      widget.project.status != 'ACCEPTED';
+  bool get materialReader {
+    if (widget.project.status == 'ACCEPTED') return false;
+    final allowed = record?['allowed_actions'] as List?;
+    return switch (record?['mode']) {
+      'DIRECT' => isAssignee && allowed?.contains('RECEIVED') == true,
+      'OPERATOR_ASSISTED' => widget.project.data['merchant_party_id'] == api.party &&
+          widget.session.isOwner && allowed?.contains('ASSISTED_DISPATCH') == true,
+      _ => false,
+    };
+  }
   void clearMedia() {
     audio?.dispose();
     if (photo case final bytes?) MemoryImage(bytes).evict();
@@ -61,6 +66,12 @@ class _Phase3HandoverPanelState extends State<Phase3HandoverPanel> {
     super.didUpdateWidget(old);
     if (!materialReader || old.project.version != widget.project.version) {
       clearMedia();
+    }
+    if (old.project.version != widget.project.version) {
+      clear();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !busy) read();
+      });
     }
   }
 
@@ -94,9 +105,10 @@ class _Phase3HandoverPanelState extends State<Phase3HandoverPanel> {
       error = null;
       clearMedia();
     });
+    final version = widget.project.version;
     try {
       final result = await work();
-      if (!mounted || !api.current) return;
+      if (!mounted || !api.current || version != widget.project.version) return;
       if (result.isNotEmpty && result['project_id'] != widget.project.id) {
         throw const AccountError(200, 'INVALID_RESPONSE', uncertain: true);
       }
@@ -119,7 +131,10 @@ class _Phase3HandoverPanelState extends State<Phase3HandoverPanel> {
             : '项目交接暂未核实（${e.code}）。';
       });
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() => busy = false);
+        if (api.current && version != widget.project.version) read();
+      }
     }
   }
 
@@ -155,15 +170,16 @@ class _Phase3HandoverPanelState extends State<Phase3HandoverPanel> {
       error = null;
       clearMedia();
     });
+    final version = widget.project.version;
     try {
-      final version = widget.project.version;
+      final handover = record;
       bool current() =>
           mounted &&
           api.current &&
           materialReader &&
-          version == widget.project.version;
+          version == widget.project.version && identical(handover, record);
       final id = phase3Id(file['asset_id']);
-      final result = await api.materialBytes(widget.project.id, id);
+      final result = await api.materialBytes(widget.project.id, id, visible: current);
       if (!current()) return;
       final type = result.mediaType;
       if (save) {
@@ -177,6 +193,9 @@ class _Phase3HandoverPanelState extends State<Phase3HandoverPanel> {
               'audio/wav': 'wav',
               'audio/mp4': 'm4a',
               'audio/x-m4a': 'm4a',
+              'video/mp4': 'mp4',
+              'application/pdf': 'pdf',
+              'text/plain': 'txt',
             }[type] ??
             'bin';
         await FilePicker.saveFile(
@@ -211,7 +230,10 @@ class _Phase3HandoverPanelState extends State<Phase3HandoverPanel> {
         });
       }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() => busy = false);
+        if (api.current && version != widget.project.version) read();
+      }
     }
   }
 

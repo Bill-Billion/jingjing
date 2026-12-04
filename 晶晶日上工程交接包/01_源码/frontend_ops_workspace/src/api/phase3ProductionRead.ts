@@ -3,8 +3,11 @@ import { phase3Id, phase3Options, type Phase3Identity } from './modules/phase3'
 import { partSize, uploadPolicies } from './phase3Transfer'
 import { sha256File } from './sha256Stream'
 
-async function videoRange(i: Phase3Identity, path: string, start: number, end: number,
-  size: number | null, signal: AbortSignal, independent = false) {
+const handoverMedia = /^(?:image\/(?:jpeg|png|webp|heic|heif)|audio\/(?:wav|mpeg|mp4|x-m4a)|video\/mp4|application\/(?:pdf|octet-stream)|text\/plain)$/
+
+async function privateRange(i: Phase3Identity, path: string, start: number, end: number,
+  size: number | null, signal: AbortSignal, independent = false, expectedMedia = 'video/mp4',
+  maxSize: number = uploadPolicies.ARTIST_SHOWREEL[1]) {
   const scope = phase3Options(i, independent, signal)
   signal.throwIfAborted()
   const response = await fetch(API_BASE + path, {
@@ -15,12 +18,13 @@ async function videoRange(i: Phase3Identity, path: string, start: number, end: n
       'X-Request-Id': newRequestId(), Range: 'bytes=' + start + '-' + end },
   })
   const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('Content-Range') ?? '')
+  const media = response.headers.get('Content-Type')?.split(';')[0] ?? ''
   const total = Number(range?.[3]), actualEnd = Math.min(end, total - 1)
   const count = actualEnd - start + 1
   if (response.status !== 206 || !range || !Number.isSafeInteger(total) || total < 1
-      || total > (size ?? uploadPolicies.ARTIST_SHOWREEL[1]) || (size !== null && total !== size)
+      || total > (size ?? maxSize) || (size !== null && total !== size)
       || Number(range[1]) !== start || Number(range[2]) !== actualEnd || count < 1 || count > partSize
-      || response.headers.get('Content-Type')?.split(';')[0] !== 'video/mp4'
+      || (expectedMedia ? media !== expectedMedia : !handoverMedia.test(media))
       || response.headers.get('Content-Length') !== String(count) || !response.body) {
     await response.body?.cancel().catch(() => {})
     throw new ApiError({ status: response.status, code: 'PRIVATE_CONTENT_MISMATCH', message: '当前私有文件访问或分段校验失败，未保留文件。' })
@@ -38,7 +42,7 @@ async function videoRange(i: Phase3Identity, path: string, start: number, end: n
       offset += chunk.value.byteLength
     }
     if (offset !== count) throw new Error('文件分段长度不符，未保留文件。')
-    return { bytes, total }
+    return { bytes, total, media }
   } finally {
     await reader.cancel().catch(() => {})
     reader.releaseLock()
@@ -86,7 +90,7 @@ export function stageProductionFile(i: Phase3Identity, version: string, variant:
   return stageVideo(signal, async sink => {
     for (let start = 0; start < size; start += partSize) {
       const end = Math.min(start + partSize, size) - 1
-      await sink.write((await videoRange(i, path, start, end, size, signal)).bytes)
+      await sink.write((await privateRange(i, path, start, end, size, signal)).bytes)
     }
     return size
   }, metadata.content_sha256)
@@ -97,12 +101,26 @@ export function stageIndependentReviewVideo(i: Phase3Identity, path: string, sig
     throw new Error('审验材料范围无法核对。')
   }
   return stageVideo(signal, async sink => {
-    const first = await videoRange(i, path, 0, partSize - 1, null, signal, true)
+    const first = await privateRange(i, path, 0, partSize - 1, null, signal, true)
     await sink.write(first.bytes)
     for (let start = first.bytes.length; start < first.total; start += partSize) {
       const end = Math.min(start + partSize, first.total) - 1
-      await sink.write((await videoRange(i, path, start, end, first.total, signal, true)).bytes)
+      await sink.write((await privateRange(i, path, start, end, first.total, signal, true)).bytes)
     }
     return first.total
   })
+}
+
+export async function readHandoverMaterial(i: Phase3Identity, path: string, signal: AbortSignal) {
+  if (!/^\/production\/projects\/[a-f0-9-]{36}\/handover\/materials\/[a-f0-9-]{36}\/content$/.test(path)) {
+    throw new Error('项目材料范围无法核对。')
+  }
+  const first = await privateRange(i, path, 0, partSize - 1, null, signal, false, '', 25 * 1024 * 1024)
+  const parts: BlobPart[] = [first.bytes]
+  for (let start = first.bytes.length; start < first.total; start += partSize) {
+    const end = Math.min(start + partSize, first.total) - 1
+    parts.push((await privateRange(i, path, start, end, first.total, signal, false, first.media)).bytes)
+  }
+  signal.throwIfAborted()
+  return new Blob(parts, { type: first.media })
 }

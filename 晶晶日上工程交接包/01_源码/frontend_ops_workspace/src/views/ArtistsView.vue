@@ -6,6 +6,7 @@ import { computed,onMounted,onUnmounted,reactive,ref,watch } from 'vue'
 import { onBeforeRouteLeave,onBeforeRouteUpdate,useRoute,useRouter } from 'vue-router'
 import { useSessionStore } from '@/stores/session'
 import { useArtists } from '@/composables/useArtists'
+import { listingMaterialOptions } from '@/api/modules/phase3'
 import { ApiError,asApiError } from '@/api/client'
 import { artistRecordStatus,freeArtistService,artistKinds,artistStatuses,reviewKinds,artistMediaTypes,delegatedActions,type ArtistKind,type ArtistCommand,type ArtistAssetPurpose } from '@/api/modules/artists'
 import { validSupplyId,type SupplyAsset,type MediaType } from '@/api/modules/supply'
@@ -172,6 +173,19 @@ async function upload(){
 async function uploadMaterial(file:File):Promise<SupplyAsset|null>{if(!canWrite.value||!self.value||locked.value)return null;const snapshot=session.capture(),scope=route.fullPath,q=new URLSearchParams({purpose:'REVIEW_EVIDENCE',media_type:file.type});await ui.write({path:`/artists/people/${personId.value}/assets?${q}`,personId:personId.value,ownerPartyId:person.value?.person.owner_party_id,label:'分类审核材料',resultKind:'ASSET',blob:file,purpose:'REVIEW_EVIDENCE',mediaType:file.type as MediaType});if(disposed||scope!==route.fullPath||!session.current(snapshot,true)||pending.value||error.value)return null;return assets.value.at(-1)||null}
 function selectFile(e:Event){file.value=(e.target as HTMLInputElement).files?.[0]||null;fileType.value=file.value&&Object.hasOwn(artistMediaTypes,file.value.type)?file.value.type:''}
 async function readEvidence(assetId:string){if(reviewer.value)await ui.previewReview(personId.value,recordId.value,assetId);else {const a=await ui.loadAsset(assetId);if(a)await ui.previewAsset(a)}}
+async function readListingMaterials(avatar: string, consent: string, signal: AbortSignal) {
+  const subject = person.value?.person
+  const revision = session.revision, scope = route.fullPath
+  const current = () => !disposed && scope === route.fullPath && revision === session.revision &&
+    canManageMaterials.value && canWrite.value && action.value === 'LISTING'
+  if (!subject || !current() || !session.token || !session.account?.id ||
+      !person.value?.avatars.some(item => item.id === avatar)) throw new Error('请核对公开申请的当前档案和数字人。')
+  const options = await listingMaterialOptions({
+    token: session.token, accountId: session.account.id, partyId: session.selectedId,
+  }, subject.id, subject.owner_party_id, avatar, consent, signal)
+  if (!current()) throw new Error('当前办理范围已变化，请重新读取。')
+  return options
+}
 async function readPortraits(ids:string[]){if(locked.value||!canWrite.value||!canManageMaterials.value)return;const revision=session.revision,scope=route.fullPath;for(const id of ids){if(disposed||scope!==route.fullPath||revision!==session.revision||!await ui.loadAsset(id))break}}
 async function copy(text:string){try{await navigator.clipboard.writeText(text);notice.value='已复制。'}catch{notice.value='当前浏览器未能复制，请选择并复制对应编号。'}}
 async function serviceAction(kind:'sync'|'reminder'|'cancel'){
@@ -219,7 +233,7 @@ async function serviceAction(kind:'sync'|'reminder'|'cancel'){
      <label>本版材料用途<select v-model="variantMediaPurpose" :disabled="locked"><option value="ARTIST_PHOTO">真人照片</option><option value="ARTIST_VOICE">本人声音</option></select></label>
      <Phase3Transfer :key="variantMediaPurpose" :target="person.person.id" :purpose="variantMediaPurpose" :disabled="locked" @completed="ui.loadAsset($event.record_id)"/>
    </details>
-   <section v-if="action" class="supply-card artist-action" data-testid="artists-action"><template v-if="action==='IDENTITY'"><p v-if="records.some(r=>['PENDING','UNKNOWN'].includes(r.current_status))" class="supply-warning">本人已有结果待确认的原实名申请，请先读取原结果，不能另建会话。</p><RouterLink v-for="r in records.filter(r=>['PENDING','UNKNOWN'].includes(r.current_status))" :key="r.id" :to="recordLink(personId,r.id)" class="button-link outline">查看原实名核验结果</RouterLink></template><p v-if="!canWrite" class="supply-warning">当前身份、实名结果或服务状态不允许提交此项；请先核对本人档案和实际委托范围。</p><ArtistForm :key="securityRevision+'-'+action+'-'+personId" :action="action" :disabled="locked||initializing||!canWrite" :person="person" :record="record" :services="services" :avatar-id="selectedAvatar" :read-evidence="evidenceRead" :assets="assets" :can-manage-materials="canManageMaterials" :review-services="records" :upload-material="uploadMaterial" @read-portraits="readPortraits" @inspect-portrait="ui.previewAsset" @submit="submit" :batch-allowed="organizationBatch.available&&!organizationBatch.frozen" @batch="queueListing"/></section>
+   <section v-if="action" class="supply-card artist-action" data-testid="artists-action"><template v-if="action==='IDENTITY'"><p v-if="records.some(r=>['PENDING','UNKNOWN'].includes(r.current_status))" class="supply-warning">本人已有结果待确认的原实名申请，请先读取原结果，不能另建会话。</p><RouterLink v-for="r in records.filter(r=>['PENDING','UNKNOWN'].includes(r.current_status))" :key="r.id" :to="recordLink(personId,r.id)" class="button-link outline">查看原实名核验结果</RouterLink></template><p v-if="!canWrite" class="supply-warning">当前身份、实名结果或服务状态不允许提交此项；请先核对本人档案和实际委托范围。</p><ArtistForm :key="securityRevision+'-'+action+'-'+personId" :action="action" :disabled="locked||initializing||!canWrite" :person="person" :record="record" :services="services" :avatar-id="selectedAvatar" :read-evidence="evidenceRead" :assets="assets" :can-manage-materials="canManageMaterials" :review-services="records" :upload-material="uploadMaterial" :read-listing-materials="readListingMaterials" @read-portraits="readPortraits" @inspect-portrait="ui.previewAsset" @submit="submit" :batch-allowed="organizationBatch.available&&!organizationBatch.frozen" @batch="queueListing"/></section>
    <section v-if="publicListing&&mode==='catalog'" class="supply-card" data-testid="artists-public-detail"><p class="eyebrow">已重新核对公开范围</p><h2>{{publicListing.display_name}}</h2><CollectionActions :key="publicListing.listing_id" kind="ARTIST" :target-id="publicListing.listing_id" @lock="collectionLocked=$event"/><p>{{publicListing.city}} · {{publicListing.tags.join(' / ')}}</p><p class="long-text">{{publicListing.introduction}}</p><ArtistPublicMedia v-if="publicMedia" :media="publicMedia" :portrait="publicPortrait" :name="publicListing.display_name" :disabled="locked" @preview="ui.previewCatalog(publicListing.listing_id,$event)" @reload="ui.loadPublicListing(publicListing.listing_id)" @portrait-failed="ui.revokePortrait()"/><div class="supply-actions"><RouterLink class="button-link outline" :to="`/notices/submissions?action=invitation&sourceListing=${publicListing.listing_id}`">准备向本艺人发出邀约</RouterLink></div><p class="muted">仅展示当前获准的公开资料。邀约需继续核验当前办理身份与合作规则。</p></section><ArtistPreview v-if="preview" :preview="preview" @close="ui.revokePreview" @failed="ui.revokePreview();notice='材料未能打开，已清除本次预览，请重新读取或核对文件。'"/>
    <p class="artist-limit-note muted">儿童实际素材处理、长期模型、L3和自动扣款尚未启用。现有内部私人档案与托管记录按实际接口及原订单办理。</p>
   </main></div>

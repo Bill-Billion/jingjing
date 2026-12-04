@@ -73,7 +73,7 @@ const additionalBusinessPrefixes = [
 ];
 
 final _phase3Path = RegExp(
-    r'^/api/v1/(?:artists/(?:people/[a-f0-9-]{36}/avatars/[a-f0-9-]{36}/(?:foundation|portraits|card-imports)|phase3/.+)|production/projects/[a-f0-9-]{36}/(?:handover(?:/.*)?|assignee-options)|media/transfers(?:/.*)?)$');
+    r'^/api/v1/(?:artists/(?:people/[a-f0-9-]{36}/avatars/[a-f0-9-]{36}/(?:foundation|portraits(?:/supplements|/resume)?|card-imports)|phase3/.+)|production/projects/[a-f0-9-]{36}/(?:handover(?:/.*)?|assignee-options)|media/transfers(?:/.*)?)$');
 
 bool phase3RequestPath(String path) => _phase3Path.hasMatch(path);
 
@@ -679,43 +679,80 @@ class AccountApi {
     required String token, required String party, required String variant,
     required int start, required int end, required int size,
   }) async {
+    if (!RegExp(r'^/api/v1/production/versions/[a-f0-9-]{36}/content$').hasMatch(path) ||
+        !const {'preview', 'final'}.contains(variant) || end >= size) {
+      throw const AccountError(400, 'INVALID_RANGE');
+    }
+    return (await _readPrivateRange(path, token: token, party: party, start: start,
+        end: end, size: size, type: 'video/mp4', query: {'variant': variant})).bytes;
+  }
+
+  Future<({Uint8List bytes, String mediaType})> readHandoverMaterial(String path, {
+    required String token, required String party, required void Function() check,
+  }) async {
+    if (!RegExp(r'^/api/v1/production/projects/[a-f0-9-]{36}/handover/materials/[a-f0-9-]{36}/content$').hasMatch(path)) {
+      throw const AccountError(400, 'INVALID_RANGE');
+    }
+    const part = 8 * 1024 * 1024;
+    final first = await _readPrivateRange(path, token: token, party: party, start: 0, end: part - 1);
+    check();
+    final buffer = BytesBuilder(copy: false)..add(first.bytes);
+    while (buffer.length < first.size) {
+      final start = buffer.length;
+      final end = start + part < first.size ? start + part - 1 : first.size - 1;
+      final next = await _readPrivateRange(path, token: token, party: party, start: start,
+          end: end, size: first.size, type: first.type);
+      check();
+      buffer.add(next.bytes);
+    }
+    return (bytes: buffer.takeBytes(), mediaType: first.type);
+  }
+
+  Future<({Uint8List bytes, int size, String type})> _readPrivateRange(String path, {
+    required String token, required String party, required int start, required int end,
+    int? size, String? type, Map<String, dynamic>? query,
+  }) async {
     final uri = Uri.tryParse(_dio.options.baseUrl);
     if (uri == null || !uri.hasAuthority || !['http', 'https'].contains(uri.scheme)) {
       throw const AccountError(503, 'ACCOUNT_API_NOT_CONFIGURED');
     }
-    if (!RegExp(r'^/api/v1/production/versions/[a-f0-9-]{36}/content$').hasMatch(path) ||
-        !const {'preview', 'final'}.contains(variant) || start < 0 || end < start ||
-        end >= size || end - start + 1 > 8 * 1024 * 1024) {
+    if (start < 0 || end < start || end - start + 1 > 8 * 1024 * 1024) {
       throw const AccountError(400, 'INVALID_RANGE');
     }
     try {
-      final request = await _dio.get<ResponseBody>(path,
-          queryParameters: {'variant': variant},
+      final response = await _dio.get<ResponseBody>(path,
+          queryParameters: query,
           options: Options(responseType: ResponseType.stream, followRedirects: false, headers: {
             'Authorization': 'Bearer $token',
             'X-Acting-Party': party,
             'Range': 'bytes=$start-$end',
           }));
-      final status = request.statusCode ?? 0;
-      final body = request.data?.stream;
+      final status = response.statusCode ?? 0, body = response.data?.stream;
       if (body == null) throw AccountError(status, 'PRIVATE_CONTENT_MISMATCH');
-      final length = end - start + 1;
-      if (status != 206 ||
-          request.headers.value('content-range') != 'bytes $start-$end/$size' ||
-          request.headers.value('content-length') != '$length' ||
-          request.headers.value('content-type')?.split(';').first != 'video/mp4') {
+      final range = RegExp(r'^bytes (\d+)-(\d+)/(\d+)$').firstMatch(response.headers.value('content-range') ?? '');
+      final total = int.tryParse(range?.group(3) ?? '') ?? 0;
+      final last = end < total ? end : total - 1;
+      final length = last - start + 1;
+      final media = response.headers.value('content-type')?.split(';').first ?? '';
+      const materialTypes = {'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif',
+        'audio/mpeg', 'audio/wav', 'audio/mp4', 'audio/x-m4a', 'video/mp4',
+        'application/pdf', 'application/octet-stream', 'text/plain'};
+      if (status != 206 || length < 1 || (size == null ? total > 25 * 1024 * 1024 : total != size) ||
+          range?.group(1) != '$start' || range?.group(2) != '$last' ||
+          response.headers.value('content-length') != '$length' ||
+          (type == null ? !materialTypes.contains(media) : media != type)) {
         await body.listen((_) {}).cancel();
         throw AccountError(status, 'PRIVATE_CONTENT_MISMATCH');
       }
       final bytes = BytesBuilder(copy: false);
       await for (final part in body) {
-        if (bytes.length + part.length > length) {
+        if (part.length > length - bytes.length) {
           throw const AccountError(503, 'PRIVATE_CONTENT_MISMATCH');
         }
         bytes.add(part);
       }
       if (bytes.length != length) throw const AccountError(503, 'PRIVATE_CONTENT_MISMATCH');
-      return bytes.takeBytes();
+      return (bytes: bytes.takeBytes(), size: total, type: media);
     } on DioException {
       throw const AccountError(0, 'NETWORK_UNKNOWN');
     }

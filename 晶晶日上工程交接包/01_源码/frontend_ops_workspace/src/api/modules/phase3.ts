@@ -1,3 +1,5 @@
+import { getArtistAsset, getArtistRecord } from './artists'
+import type { SupplyAsset } from './supply'
 import { ApiError, newIdempotencyKey, outcomeUnknown, request, requestBytes, type RequestOptions } from '../client'
 
 export interface Phase3Identity { token: string; accountId: string; partyId: string | null }
@@ -11,17 +13,40 @@ export interface CardInput {
 export interface Card extends Versioned { id: string; status: string; material: CardInput; review_note: string | null }
 export const positions = { FRONT_HALF: '正面半身', FRONT_FULL: '正面全身', SIDE_HEAD: '侧面头肩' } as const
 export type Position = keyof typeof positions
-export type PortraitDecision = 'APPROVE' | 'RETURN' | 'REGENERATE'
+export type PortraitDecision = 'APPROVE' | 'RETURN' | 'REGENERATE' | 'RECHECK'
 export interface Slot { position: Position; state: string; candidate_asset_id: string | null; attempts: { number: number; status: string; candidate_asset_id: string | null; error_code: string | null }[] }
 export interface Portrait extends Versioned {
   id: string; status: string; template_revision: string; source_version: number
   max_attempts_per_position: number; slots: Slot[]; allowed_actions: PortraitDecision[]
+  person_id?: string; avatar_id?: string
+  replaceable_positions?: Position[]; suggested_cover_asset_id?: string | null
   reference_assets?: Record<Position, string>
 }
 export type ReviewKind = 'CARD_IMPORT' | 'PORTRAIT_GROUP'
 export interface ReviewRow extends Versioned { id: string; subject_name: string; kind: ReviewKind; status: string }
 export interface ActorChoice { account_id: string; display_name: string; role_code: string }
-export interface Material { asset_id: string; variant_id: string; consent_id: string; title: string }
+export interface Material {
+  source_kind?: 'ARTIST_VARIANT' | 'PROJECT_SCRIPT' | 'STORY_ATTACHMENT'
+  asset_id: string; variant_id: string; consent_id: string | null; title: string
+}
+export interface MaterialOption extends Material { media_type: string; byte_size: number }
+export function materialOptionsPath(project: string, mode: HandoverInput['mode'], cursor: string | null) {
+  return withCursor(projectScope(project) + '/handover/material-options', cursor) + '&mode=' + mode
+}
+export function materialReference({ source_kind, asset_id, variant_id, consent_id, title }: Material): Material {
+  return { ...(source_kind ? { source_kind } : {}), asset_id, variant_id, consent_id, title }
+}
+export function handoverMaterialReader(record: Handover | null, merchant: boolean, assignee: boolean, writable: boolean) {
+  if (!record || !writable) return false
+  return record.mode === 'DIRECT'
+    ? assignee && record.allowed_actions.includes('RECEIVED')
+    : record.mode === 'OPERATOR_ASSISTED' && merchant && record.allowed_actions.includes('ASSISTED_DISPATCH')
+}
+export function missingPhase3Route(error: unknown, account: string) {
+  return error instanceof ApiError && error.status === 404 && error.code === 'NOT_FOUND' &&
+    !!error.requestId && error.responseMeta?.request_id === error.requestId &&
+    error.responseMeta.actor?.account_id === account && error.responseMeta.acting_party === null
+}
 export type HandoverAction = 'RECEIVED' | 'ASSISTED_DISPATCH' | 'ASSISTED_RECEIPT' | 'REQUEST_SUPPLEMENT'
 export interface HandoverInput { mode: 'DIRECT' | 'OPERATOR_ASSISTED'; external_team_label: string | null; materials: Material[] }
 export interface Handover extends Versioned, HandoverInput {
@@ -112,7 +137,63 @@ export const handoverActions: Record<HandoverAction, string> = {
 }
 export function portraitActions(record: Portrait, slot: Slot): PortraitDecision[] {
   const actions: PortraitDecision[] = []
-  if (slot.state === 'AUDIT_PENDING' && slot.candidate_asset_id) actions.push('APPROVE', 'RETURN')
+  if (slot.state === 'AUDIT_PENDING' && slot.candidate_asset_id) {
+    actions.push('APPROVE', 'RETURN')
+    if (slot.attempts.at(-1)?.candidate_asset_id === slot.candidate_asset_id) actions.push('RECHECK')
+  }
   if (['FAILED', 'REJECTED'].includes(slot.state) && slot.attempts.length < record.max_attempts_per_position) actions.push('REGENERATE')
   return actions.filter(action => record.allowed_actions.includes(action))
+}
+
+export interface ListingMaterial { asset: SupplyAsset; label: string; generated: boolean }
+
+export async function listingMaterialOptions(i: Phase3Identity, person: string, owner: string,
+  avatar: string, consent: string, signal: AbortSignal) {
+  const grant = await getArtistRecord(i, person, consent, signal)
+  const now = Date.now()
+  if (grant.kind !== 'CONSENT' || grant.current_status !== 'APPROVED' || grant.avatar_id !== avatar ||
+      grant.data.grantee_party_id !== owner || !grant.data.features.includes('FACE') ||
+      !grant.data.purposes.includes('PUBLIC_DISPLAY') ||
+      !(Date.parse(grant.data.valid_from) <= now && Date.parse(grant.data.valid_until) > now)) {
+    throw new Error('请先选择这个数字人有效的公开展示同意。')
+  }
+  const path = artistScope(person, avatar)
+  const sources = new Map<string, { label: string; generated: boolean }>()
+  let cursor: string | null = null
+  do {
+    const page: Page<Card> = await phase3(i, withCursor(path + '/card-imports', cursor), { signal })
+    for (const card of page.items.filter(item => item.status === 'APPROVED')) {
+      for (const [index, id] of card.material.photo_asset_ids.entries()) {
+        sources.set(id, { label: '已审核模卡图片 ' + (index + 1) + ' · ' + card.material.source_note.slice(0, 50), generated: false })
+      }
+      if (card.material.display_video_asset_id) {
+        sources.set(card.material.display_video_asset_id, { label: '已审核模卡短片', generated: false })
+      }
+    }
+    if (page.next_cursor && cursor && page.next_cursor <= cursor) throw new Error('模卡分页无法核对。')
+    cursor = page.next_cursor
+  } while (cursor)
+  const group = await phase3<Portrait | null>(i, path + '/portraits', { signal })
+  if (group?.status === 'DELIVERED' && group.avatar_id === avatar && group.person_id === person) {
+    for (const slot of group.slots) {
+      if (slot.state === 'APPROVED' && slot.candidate_asset_id) sources.set(slot.candidate_asset_id, {
+        label: 'AI 定妆照原图 · ' + positions[slot.position] +
+          (group.suggested_cover_asset_id === slot.candidate_asset_id ? '（私有建议封面）' : ''),
+        generated: true,
+      })
+    }
+  }
+  const options: ListingMaterial[] = []
+  for (const [id, source] of sources) {
+    try {
+      const asset = await getArtistAsset(i, id, signal)
+      if (asset.owner_party_id === owner && asset.current_status === 'READY' && asset.purpose === 'AVATAR_MATERIAL' &&
+          ['image/jpeg', 'image/png', 'video/mp4'].includes(asset.media_type) && asset.byte_size <= 8 * 1024 * 1024) {
+        options.push({ asset, ...source })
+      }
+    } catch (error) {
+      if (!(error instanceof ApiError) || ![403, 404, 409].includes(error.status)) throw error
+    }
+  }
+  return options
 }

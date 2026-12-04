@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSessionStore } from '@/stores/session'
-import { command, phase3, phase3Id, phase3Status, portraitActions, positions, reviewPath, withCursor, type Card, type Page, type Portrait, type PortraitDecision, type ReviewKind, type ReviewRow, type Slot } from '@/api/modules/phase3'
+import { command, phase3, phase3Id, phase3Status, portraitActions, positions, reviewPath, withCursor, type Card, type Page, type Portrait, type Phase3Identity, type PortraitDecision, type ReviewKind, type ReviewRow, type Slot } from '@/api/modules/phase3'
 import { usePhase3 } from '@/composables/usePhase3'
 import WorkspaceNav from '@/components/WorkspaceNav.vue'
 import ApiErrorAlert from '@/components/ApiErrorAlert.vue'
@@ -20,7 +20,7 @@ const readRevision = ref(0)
 const ui = usePhase3(() => {
   entries.value = []; cursor.value = null; portrait.value = card.value = null; reason.value = ''; readRevision.value++
 }, () => route.fullPath)
-const labels = { APPROVE: '通过', RETURN: '退回补件', REJECT: '驳回', REGENERATE: '追加本位置一次' } as const
+const labels = { APPROVE: '通过', RETURN: '退回补件', REJECT: '驳回', REGENERATE: '追加本位置一次', RECHECK: '重新审核同一候选图' } as const
 const mediaPath = (asset: string) => '/artists/phase3/review-assets/' + phase3Id(recordId.value) + '/' + phase3Id(asset)
 const cardAssets = computed(() => card.value ? [
   ...card.value.material.photo_asset_ids.map((id, index) => ({ id, label: '模卡图片 ' + (index + 1), video: false })),
@@ -49,17 +49,28 @@ async function decide(decision: keyof typeof labels, slot?: Slot) {
   const record = slot ? portrait.value : card.value
   if (!record || !reason.value.trim() || ui.pending.value) return
   if (slot && !portraitActions(portrait.value!, slot).includes(decision as PortraitDecision)) return
+  const authority = slot && decision === 'RECHECK' ? async (i: Phase3Identity, signal: AbortSignal) => {
+    const fresh = await phase3<Portrait>(i, reviewPath(kind.value, recordId.value), { signal }, true)
+    signal.throwIfAborted()
+    const current = fresh.slots.find(s => s.position === slot.position)
+    if (fresh.id !== record.id || fresh.object_version !== record.object_version ||
+        !current || current.candidate_asset_id !== slot.candidate_asset_id || !portraitActions(fresh, current).includes('RECHECK')) {
+      portrait.value = fresh
+      readRevision.value++
+      throw new Error('候选图或审核条件已变化，请重新核对。')
+    }
+  } : undefined
   await write(command(reviewPath(kind.value, recordId.value) + '/decisions', 'POST', {
     decision, reason: reason.value.trim(), ...(slot ? { position: slot.position } : {}),
-  }, record.object_version, true))
+  }, record.object_version, true), authority)
 }
-async function write(operation: ReturnType<typeof command> | null) {
+async function write(operation: ReturnType<typeof command> | null, before?: (i: Phase3Identity, signal: AbortSignal) => Promise<void>) {
   await ui.write<Card | Portrait>(operation, data => {
     if ('slots' in data) portrait.value = data
     else card.value = data
     reason.value = ''
     readRevision.value++
-  })
+  }, before)
 }
 </script>
 

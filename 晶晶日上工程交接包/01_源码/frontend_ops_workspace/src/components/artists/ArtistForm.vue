@@ -3,10 +3,12 @@ import { commercialUses } from '@/api/modules/rights'
 import { computed, reactive, ref, watch, onUnmounted } from 'vue'
 import { validSupplyId,type SupplyAsset } from '@/api/modules/supply'
 import { sha256,features,purposes,delegatedActions,artistMediaTypes,type ArtistDetail,type ArtistServices,type ArtistRecord } from '@/api/modules/artists'
+import type { ListingMaterial } from '@/api/modules/phase3'
+import { asApiError } from '@/api/client'
 import AgencyDelegationFields from './AgencyDelegationFields.vue'
 import { money } from '@/api/modules/trade'
 export type ArtistFormAction='PERSON'|'AVATAR'|'IDENTITY'|'CONSENT'|'DELEGATION'|'VARIANT'|'HALO'|'LISTING'|'SERVICE'|'SUPPLEMENT'|'APPEAL'|'WITHDRAW'|'REVIEW'|'RESULT'
-const props=defineProps<{action:ArtistFormAction;disabled:boolean;batchAllowed?:boolean;person?:ArtistDetail|null;record?:ArtistRecord|null;services?:ArtistServices|null;avatarId?:string;readEvidence?:string[];assets?:SupplyAsset[];canManageMaterials?:boolean;reviewServices?:ArtistRecord[];uploadMaterial?:(file:File)=>Promise<SupplyAsset|null>}>(),emit=defineEmits<{submit:[body:unknown];batch:[body:unknown];readPortraits:[assetIds:string[]];inspectPortrait:[asset:SupplyAsset]}>()
+const props=defineProps<{action:ArtistFormAction;disabled:boolean;batchAllowed?:boolean;person?:ArtistDetail|null;record?:ArtistRecord|null;services?:ArtistServices|null;avatarId?:string;readEvidence?:string[];assets?:SupplyAsset[];canManageMaterials?:boolean;reviewServices?:ArtistRecord[];uploadMaterial?:(file:File)=>Promise<SupplyAsset|null>;readListingMaterials?:(avatar:string,consent:string,signal:AbortSignal)=>Promise<ListingMaterial[]>}>(),emit=defineEmits<{submit:[body:unknown];batch:[body:unknown];readPortraits:[assetIds:string[]];inspectPortrait:[asset:SupplyAsset]}>()
 const form=reactive<Record<string,string>>({avatar_id:props.avatarId||'',level:'',renewal_reminder:'false',audition_public:'false',ownership_promise:'false',primary_portrait_asset_id:'',replace_materials:'false'})
 const selectedFeatures=ref<string[]>([]),selectedPurposes=ref<string[]>([]),selectedActions=ref<string[]>([])
 const titles:Record<ArtistFormAction,string>={PERSON:'建立本人的真人档案',AVATAR:'建立一个数字人档案',IDENTITY:'核对实名服务会话',CONSENT:'本人确认这次用途',DELEGATION:'本人确认机构代办范围',VARIANT:'保存造型或声音新版本',HALO:'提交认证申请',LISTING:'申请公开展示',SERVICE:'选择已审核的服务',SUPPLEMENT:'补充原申请材料',APPEAL:'对原审核提出异议',WITHDRAW:'撤回本次同意、委托或展示',REVIEW:'独立审核这份申请',RESULT:'记录创建服务的实际结果'}
@@ -47,8 +49,60 @@ const fields=computed<Field[]>(()=>{
 })
 const split=(value='')=>value.split(/[\n,，]/).map(v=>v.trim()).filter(Boolean)
 const previewIds=computed(()=>split(form.preview_asset_ids))
+const listingOptions = ref<ListingMaterial[]>([])
+const imported = ref<ListingMaterial[]>([])
+const listingReading = ref(false), listingError = ref('')
+let listingRead: AbortController | undefined
+function resetListingOptions() {
+  listingRead?.abort()
+  listingReading.value = false
+  listingError.value = ''
+  listingOptions.value = []
+  if (imported.value.length) {
+    const ids = new Set(imported.value.map(item => item.asset.id))
+    imported.value = []
+    form.preview_asset_ids = previewIds.value.filter(id => !ids.has(id)).join('\n')
+    form.primary_portrait_asset_id = ''
+  }
+}
+watch(() => [props.person?.person.id, props.action, form.avatar_id, form.consent_id, props.canManageMaterials],
+  resetListingOptions, { flush: 'sync' })
+onUnmounted(() => listingRead?.abort())
+const listingAssetOptions = computed(() => [...new Map([...(props.assets ?? []), ...imported.value.map(item => item.asset)]
+  .map(asset => [asset.id, asset])).values()])
+const includesGenerated = computed(() => imported.value.some(item => item.generated && previewIds.value.includes(item.asset.id)))
+const aiTag = 'AI 生成定妆照'
+async function readListingOptions() {
+  if (!props.readListingMaterials || !props.canManageMaterials || props.disabled || listingReading.value) return
+  const controller = new AbortController()
+  listingRead = controller
+  listingOptions.value = []
+  listingError.value = ''
+  listingReading.value = true
+  try {
+    const rows = await props.readListingMaterials(form.avatar_id ?? '', form.consent_id?.trim() ?? '', controller.signal)
+    if (controller.signal.aborted) return
+    const active = new Set(rows.map(item => item.asset.id))
+    const dropped = new Set(imported.value.filter(item => !active.has(item.asset.id)).map(item => item.asset.id))
+    imported.value = imported.value.filter(item => active.has(item.asset.id))
+    form.preview_asset_ids = previewIds.value.filter(id => !dropped.has(id)).join('\n')
+    listingOptions.value = rows
+  } catch (error) {
+    if (controller.signal.aborted) return
+    resetListingOptions()
+    listingError.value = asApiError(error).message
+  } finally {
+    if (!controller.signal.aborted) listingReading.value = false
+  }
+}
+function addListingMaterial(item: ListingMaterial) {
+  if (props.disabled || listingReading.value || previewIds.value.length >= 6 || previewIds.value.includes(item.asset.id)) return
+  imported.value = [...imported.value, item]
+  form.preview_asset_ids = [...previewIds.value, item.asset.id].join('\n')
+}
+
 const canReadPortraits=computed(()=>previewIds.value.length>0&&previewIds.value.length<=6&&previewIds.value.every(validSupplyId)&&new Set(previewIds.value).size===previewIds.value.length)
-const portraitOptions=computed(()=>(props.canManageMaterials?props.assets||[]:[]).filter((a):a is SupplyAsset&{media_type:'image/jpeg'|'image/png'}=>previewIds.value.includes(a.id)&&a.owner_party_id===props.person?.person.owner_party_id&&a.purpose==='AVATAR_MATERIAL'&&a.current_status==='READY'&&['image/jpeg','image/png'].includes(a.media_type)))
+const portraitOptions=computed(()=>(props.canManageMaterials ? listingAssetOptions.value : []).filter((a):a is SupplyAsset&{media_type:'image/jpeg'|'image/png'}=>previewIds.value.includes(a.id)&&!imported.value.some(item=>item.generated&&item.asset.id===a.id)&&a.owner_party_id===props.person?.person.owner_party_id&&a.purpose==='AVATAR_MATERIAL'&&a.current_status==='READY'&&['image/jpeg','image/png'].includes(a.media_type)))
 const selectedPortrait=computed(()=>portraitOptions.value.find(a=>a.id===form.primary_portrait_asset_id))
 watch(portraitOptions,()=>{if(form.primary_portrait_asset_id&&!selectedPortrait.value)form.primary_portrait_asset_id=''},{flush:'sync'})
 const iso=(value='')=>{const date=new Date(value);return Number.isFinite(date.getTime())?date.toISOString():''}
@@ -62,7 +116,11 @@ const payload=computed(()=>{
   case 'DELEGATION':if(!validSupplyId(value('organization_party_id'))||!validSupplyId(value('relation_id'))||!ids('evidence_asset_ids').length||ids('evidence_asset_ids').some(x=>!validSupplyId(x))||!selectedActions.value.length||iso(form.valid_from)>=iso(form.valid_until))return null;return {delegation:{organization_party_id:value('organization_party_id'),relation_id:value('relation_id'),actions:[...selectedActions.value],valid_from:iso(form.valid_from),valid_until:iso(form.valid_until),terms:value('terms'),evidence_asset_ids:ids('evidence_asset_ids')}}
   case 'VARIANT':return {avatar_id:value('avatar_id'),kind:value('kind'),variant:{previous_version_id:value('previous_version_id')||null,display_name:value('display_name'),material_asset_ids:ids('material_asset_ids'),consent_id:value('consent_id')}}
   case 'HALO':if(form.ownership_promise!=='true')return null;return {level:Number(form.level),service_id:form.level==='1'?null:value('service_id'),ownership_promise:true,evidence_asset_ids:ids('evidence_asset_ids'),...(materials?{certification_materials:materials}:{})}
-  case 'LISTING':if(!ids('tags').length||ids('tags').length>15||ids('tags').some(v=>Array.from(v).length>40)||value('primary_portrait_asset_id')&&!selectedPortrait.value)return null;return {avatar_id:value('avatar_id'),listing:{display_name:value('display_name'),city:value('city'),introduction:value('introduction'),tags:ids('tags'),consent_id:value('consent_id'),look_version_id:value('look_version_id'),voice_version_id:value('voice_version_id')||null,audition_public:form.audition_public==='true',preview_asset_ids:ids('preview_asset_ids'),primary_portrait_asset_id:value('primary_portrait_asset_id')||null}}
+  case 'LISTING': {
+    const tags = ids('tags')
+    if (includesGenerated.value && !tags.includes(aiTag)) tags.push(aiTag)
+    if(listingReading.value||!ids('tags').length||tags.length>15||tags.some(v=>Array.from(v).length>40)||value('primary_portrait_asset_id')&&!selectedPortrait.value)return null;return {avatar_id:value('avatar_id'),listing:{display_name:value('display_name'),city:value('city'),introduction:value('introduction'),tags,consent_id:value('consent_id'),look_version_id:value('look_version_id'),voice_version_id:value('voice_version_id')||null,audition_public:form.audition_public==='true',preview_asset_ids:ids('preview_asset_ids'),primary_portrait_asset_id:value('primary_portrait_asset_id')||null}}
+  }
   case 'SERVICE':if(freeOffer.value)return {avatar_id:value('avatar_id'),kind:freeOffer.value.kind,rule_version:'CONTRACT_20261029'};if(!offer.value)return null;return {avatar_id:offer.value.specification.service.kind==='HALO_REVIEW'?null:value('avatar_id'),spec_id:offer.value.spec_id,renewal_reminder:offer.value.specification.service.kind==='AVATAR_HOSTING'&&form.renewal_reminder==='true'}
   case 'SUPPLEMENT':return {evidence_asset_ids:ids('evidence_asset_ids'),note:value('note'),...(materials?{certification_materials:materials}:{})}
   case 'APPEAL':return {reason:value('reason'),evidence_asset_ids:ids('evidence_asset_ids')}
@@ -102,6 +160,17 @@ const needsConfirmation=computed(()=>['CONSENT','DELEGATION','HALO','LISTING','R
    <fieldset v-if="action==='DELEGATION'" class="artist-choices"><legend>逐项选择代办权限 *</legend><label v-for="(label,key) in delegatedActions" :key="key"><input v-model="selectedActions" type="checkbox" :value="key">{{label}}</label></fieldset>
    <label v-if="action==='HALO'" class="artist-check"><input :checked="form.ownership_promise==='true'" type="checkbox" @change="form.ownership_promise=($event.target as HTMLInputElement).checked?'true':'false'">我确认所提交材料属于本人，具有本次审核所需的权利。</label>
    <section v-if="action==='LISTING'" class="artist-portrait-choice" data-testid="artists-portrait-choice">
+    <div v-if="canManageMaterials && readListingMaterials">
+      <h3>已审核模卡与已交付定妆照</h3>
+      <button type="button" class="outline" :disabled="!form.avatar_id || !validSupplyId(form.consent_id?.trim()) || listingReading" @click="readListingOptions">读取当前数字人的可选预览</button>
+      <p v-if="listingError" role="alert">{{ listingError }}</p>
+      <p v-if="listingOptions.length" class="muted">添加后仍须提交本次公开申请并通过审核。定妆照可明确选作原尺寸预览，缩略封面暂不可选。</p>
+      <p v-if="includesGenerated" class="muted">此申请附带公开标签“AI 生成定妆照”。</p>
+      <div v-for="item in listingOptions" :key="item.asset.id" class="supply-actions">
+        <span>{{ item.label }}</span>
+        <button type="button" class="outline" :disabled="previewIds.length >= 6 || previewIds.includes(item.asset.id)" @click="addListingMaterial(item)">{{ item.generated ? '选此原图送审' : '选此材料送审' }}</button>
+      </div>
+    </div>
     <h3>主肖像（可选）</h3><p class="muted">只可选择本次预览材料中的 JPEG 或 PNG 图片。不选择时显示占位；更换肖像随本次展示申请独立审核，通过后才公开。</p>
     <button type="button" class="outline" data-testid="artists-read-portraits" :disabled="disabled||!canReadPortraits||!canManageMaterials" @click="emit('readPortraits',[...previewIds])">读取本次可选肖像</button>
     <p v-if="!canManageMaterials" class="muted">主肖像图片需由本人或具有材料管理权限的受托机构核对。当前仍可不设置主肖像，继续提交展示申请。</p>
