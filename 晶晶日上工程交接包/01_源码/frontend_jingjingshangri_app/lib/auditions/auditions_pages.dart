@@ -1,3 +1,4 @@
+import 'audition_distance_offer.dart';
 import 'dart:async';
 import 'auditions_visual.dart';
 import '../contract_six/contract_six_models.dart';
@@ -699,6 +700,12 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
                   acceptanceOrigin(v5Map(r.data['rules']), audition: true),
                   '${r.data['rules']['acceptance_hours']} 小时')
             ]),
+            if (widget.session.isOwner &&
+                widget.session.party?['kind'] == 'PERSON' &&
+                widget.session.partyId == r.raw['owner_party_id'] &&
+                r.data['offer']['mode'] == 'OFFLINE')
+              AuditionDistanceOffer(key: ValueKey((widget.session.epoch, r.id)),
+                  session: widget.session, offer: r),
             if (r.status == 'PUBLISHED')
               V5Form(
                   actionInFooter: true,
@@ -761,14 +768,6 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
         child: LayoutBuilder(builder: (context, constraints) {
           final compact = constraints.maxWidth < 320 ||
               MediaQuery.textScalerOf(context).scale(14) > 20;
-          final portrait = Container(
-              width: 120, height: 180,
-              decoration: BoxDecoration(color: AccountTheme.selectedSurface,
-                  borderRadius: BorderRadius.circular(14)),
-              alignment: Alignment.center,
-              child: const Padding(padding: EdgeInsets.all(12),
-                  child: Text('未提供公开肖像', textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: AccountTheme.muted))));
           final summary = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('已审试镜方案', style: TextStyle(fontSize: 11, color: AccountTheme.accent)),
             const SizedBox(height: 8),
@@ -784,7 +783,7 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
                 style: const TextStyle(fontSize: 12, color: AccountTheme.muted)),
             const SizedBox(height: 8),
             Text(offer.slots.isEmpty ? '本方案未返回公开时段'
-                : '已公开时段：${offer.slots.length} 个',
+                : '最近公开时段 · ${tradeDate(offer.slots.first['starts_at'])}（共 ${offer.slots.length} 个）',
                 style: const TextStyle(fontSize: 12, color: AccountTheme.muted)),
             const Text('公开时段不代表实时剩余可约量，预约前请重新核对。',
                 style: TextStyle(fontSize: 12, color: AccountTheme.muted)),
@@ -799,10 +798,7 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
                   '/auditions/book?offerId=${offer.id}${widget.invitationId == null ? '' : '&invitationId=${widget.invitationId}'}'),
               child: const Text('约试镜 ↗'));
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (compact) ...[Align(alignment: Alignment.centerLeft, child: portrait),
-              const SizedBox(height: 14), summary]
-            else Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              portrait, const SizedBox(width: 16), Expanded(child: summary)]),
+            summary,
             const SizedBox(height: 18),
             if (compact) ...[price, const SizedBox(height: 12), book]
             else Row(children: [Expanded(child: price), const SizedBox(width: 12), book]),

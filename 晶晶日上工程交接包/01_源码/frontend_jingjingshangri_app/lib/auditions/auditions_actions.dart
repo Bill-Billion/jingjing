@@ -1,3 +1,5 @@
+import '../phase3/phase3_api.dart';
+import '../phase3/phase3_transfer_widget.dart';
 import '../account/account_theme.dart';
 import 'auditions_visual.dart';
 import 'package:flutter/material.dart';
@@ -536,6 +538,18 @@ class _AuditionActionPageState extends State<AuditionActionPage> {
         ],
         if (!allowed(r))
           appNotice('当前记录不满足本项办理条件。保留本页输入，按最新原记录核对；不通过更改技术编号绕过。'),
+        if (a == 'delivery' && allowed(r) && widget.session.partyId != null &&
+            v5Id(r.data['offer']['person_id']))
+          ExpansionTile(
+            title: const Text('上传本次私有试镜取样视频'),
+            maintainState: true,
+            children: [Phase3TransferForm(
+              key: ValueKey((widget.session.epoch, r.id)),
+              api: Phase3Api(widget.session), target: r.data['offer']['person_id'],
+              purpose: 'AUDITION_VIDEO', enabled: !busy && api.pendingOperations.isEmpty,
+              onFile: (_) => load(),
+            )],
+          ),
         V5Form(
             actionInFooter: a == 'delivery',
             key: a == 'delivery' ? deliveryFormKey : ValueKey('${r.id}:$a'),

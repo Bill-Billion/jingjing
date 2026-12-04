@@ -7,6 +7,12 @@ function checked(v,h){const d=parse(v);if(digest(d)!==h)throw error('STORED_CONT
 function createMediaService(db,{resolvePrincipal=async()=>null,env={},storageFactory,moderationFactory,marking}={}){
  const supply=require('../works/repository').createSupplyRepository(db,{resolvePrincipal,maxAssetBytes:50*1024*1024}),production=require('../production/repository').createProductionRepository(db,{resolvePrincipal});
  const caps=new WeakMap(),storage=storageFactory?storageFactory():require('../providers/private-storage').createPrivateStorage({env,repository:require('../providers/readiness').createReadinessRepository(db),authorize:async({operation,key,context})=>caps.get(context)?.operation===operation&&caps.get(context)?.key===key});
+ const spool=require('../phase3/media-spool');
+ const isStreamed=file=>file.media_type==='video/mp4'&&(!!file.phase3_transfer_id||file.byte_size>50*1024*1024);
+ async function verifyRemote(file,destination){
+  const {stream}=await call('stream',file.object_key,c=>storage.stream(file.object_key,undefined,c));
+  return spool.verify(stream,file,destination);
+ }
  const moderator=moderationFactory?moderationFactory():require('./moderation-provider').createModerationProvider(db,env),jobs=require('../../infrastructure/jobs/repository').createJobRepository(db);
  async function actor(ctx){const principal=await resolvePrincipal(ctx);if(!principal)throw error('AUTHENTICATION_REQUIRED',401);const [[a]]=await db.execute("SELECT * FROM identity_accounts WHERE subject_ref=? AND current_status='ACTIVE'",[ref(principal.subject_ref)]);if(!a)throw error('ACCOUNT_NOT_ACTIVE',403);return a;}
  async function source(ctx,i){let r;
@@ -66,7 +72,8 @@ function createMediaService(db,{resolvePrincipal=async()=>null,env={},storageFac
    }
    const [[file]]=await tx.execute('SELECT * FROM '+(r.source_kind==='SUPPLY_ASSET'?'supply_assets':'production_records')+' WHERE id=? FOR SHARE',[result.file_id]);if(!file||file.current_status!=='READY'||(r.source_kind==='SUPPLY_ASSET'?file.content_sha256:checked(file.data_json,file.data_sha256).content_sha256)!==result.output_sha256)throw error('MEDIA_SOURCE_CHANGED',409);
    await require('../privacy/restrictions').assertUnrestricted(tx,'ASSET',file.id);
-   await readBody(r.source_kind==='SUPPLY_ASSET'?file:{id:file.id,...checked(file.data_json,file.data_sha256)});
+   const reviewFile=r.source_kind==='SUPPLY_ASSET'?file:{id:file.id,...checked(file.data_json,file.data_sha256)};
+   if(isStreamed(reviewFile))await verifyRemote(reviewFile);else await readBody(reviewFile);
    const next={...result,automated_decision:'REVIEW',decision:i.decision==='APPROVE'?'PASS':'REJECT',manual_review:{account_id:a.id,decision:i.decision,reason:i.reason,operation_key:operation}};
    await tx.execute('UPDATE media_tasks SET result_json=?,result_sha256=? WHERE id=?',[JSON.stringify(next),digest(next),r.id]);return dto({...r,result_json:next,result_sha256:digest(next)},tx);
   });
@@ -84,7 +91,7 @@ function createMediaService(db,{resolvePrincipal=async()=>null,env={},storageFac
    const ctx={media_worker_account:r.account_id},a=await actor(ctx);if(a.id!==r.account_id)throw error('MEDIA_ACTOR_MISMATCH',403);
    const f=await source(ctx,i),policy=await db.withTransaction(tx=>P.load(tx,i.policy.id));if(policy.sha256!==i.policy.sha256||f.id!==i.source_file_id||f.content_sha256!==i.source_sha256||f.byte_size!==i.source_bytes)throw error('MEDIA_SOURCE_CHANGED',409);
    if(digest(await descriptor(r.task_kind))!==digest(i.config))throw error('MEDIA_CONFIGURATION_CHANGED',409);
-   const body=await readBody(f);let result;
+   const streamed=isStreamed(f),body=streamed?null:await readBody(f);let result;
    if(r.task_kind==='MODERATE_FILE'){
     const textPlan=f.media_type==='text/plain'?textProcessing.plan(body):null;
     if(resumingText&&!textPlan)throw error('MODERATION_TEXT_CHECKPOINT_MISMATCH',409);
@@ -92,7 +99,11 @@ function createMediaService(db,{resolvePrincipal=async()=>null,env={},storageFac
      save:async checkpoint=>db.withTransaction(async tx=>{await fenced(tx);await tx.execute('UPDATE media_tasks SET output_checkpoint_json=?,output_checkpoint_sha256=? WHERE id=?',[JSON.stringify(checkpoint),digest(checkpoint),r.id]);}),
      recheck:async()=>{await jobs.heartbeat(job,60000);const current=await source(ctx,i);if(current.content_sha256!==f.content_sha256||current.byte_size!==f.byte_size)throw error('MEDIA_SOURCE_CHANGED',409);const rule=await db.withTransaction(tx=>P.load(tx,i.policy.id));if(rule.sha256!==policy.sha256||digest(await descriptor(r.task_kind))!==digest(i.config))throw error('MEDIA_CONFIGURATION_CHANGED',409);},
      inspect:input=>moderator.run(input)
-    }):await moderator.run({media_type:f.media_type,body,object_key:f.object_key,data_id:r.id,provider_task_id:job.provider_task_id});
+    }):await (streamed?spool.disposable(async dir=>{
+     const file=require('node:path').join(dir,'source.mp4');
+     await verifyRemote(f,file);
+     return moderator.run({media_type:f.media_type,verified_local_file:file,object_key:f.object_key,data_id:r.id,provider_task_id:job.provider_task_id});
+    }):moderator.run({media_type:f.media_type,body,object_key:f.object_key,data_id:r.id,provider_task_id:job.provider_task_id}));
     if(reply.pending===true){if(!reply.provider_task_id)throw error('MODERATION_RESULT_UNKNOWN',503);await jobs.saveProviderTask(job,reply.provider_task_id);return {status:'RETRY',error_code:'MODERATION_PENDING'};}
     if(reply.automated!==true||!['PASS','REVIEW','REJECT'].includes(reply.decision)||!reply.provider_request_id)throw error('MODERATION_RESULT_UNKNOWN',503);
     result={file_id:f.id,output_sha256:f.content_sha256,policy_sha256:policy.sha256,decision:reply.decision,provider_request_id:reply.provider_request_id,manual_review:'STILL_REQUIRED',...(reply.coverage?{coverage:reply.coverage}:{})};
@@ -100,7 +111,27 @@ function createMediaService(db,{resolvePrincipal=async()=>null,env={},storageFac
     let checkpoint=r.output_checkpoint_json?checked(r.output_checkpoint_json,r.output_checkpoint_sha256):null;
     if(!checkpoint){
      if(job.attempts>1)throw error('MEDIA_OUTPUT_RECONCILIATION_REQUIRED',409);
-     const processed=await (marking||require('./marking').markVideo)(body,{ffmpeg:env.MEDIA_FFMPEG,ffprobe:env.MEDIA_FFPROBE,fontFile:env.MEDIA_FONT_FILE,ai_label:policy.rules.ai_label,preview_label:policy.rules.preview_label,variant:i.variant,policy_sha256:policy.sha256});
+     const options={ffmpeg:env.MEDIA_FFMPEG,ffprobe:env.MEDIA_FFPROBE,fontFile:env.MEDIA_FONT_FILE,ai_label:policy.rules.ai_label,preview_label:policy.rules.preview_label,variant:i.variant,policy_sha256:policy.sha256};
+     if(streamed){
+      if(r.source_kind==='SUPPLY_ASSET')throw error('MEDIA_LARGE_ASSET_MARKING_UNSUPPORTED',409);
+      checkpoint=await spool.disposable(async dir=>{
+       await verifyRemote(f,require('node:path').join(dir,'source.mp4'));
+       const processed=await require('./marking').processFile(dir,{...options,limit:i.variant==='preview'?500000000:2000000000,timeout:1200000});
+       const receipt=processed.receipt;
+       if(!completeMarkingReceipt(receipt,i.variant,receipt.output_bytes)||receipt.source_sha256!==f.content_sha256)
+        throw error('MEDIA_OUTPUT_NOT_VERIFIED',503);
+       await source(ctx,i);await db.withTransaction(fenced);
+       const record=await production.reserveProcessedFile(ctx,{party_id:i.party_id,project_id:f.project_id,source_file_id:f.id,
+        byte_size:receipt.output_bytes,content_sha256:receipt.output_sha256,variant:i.variant,operation_key:r.id});
+       if(record.current_status!=='UPLOADING')throw error('MEDIA_OUTPUT_RECONCILIATION_REQUIRED',409);
+       const output={request_sha256:r.request_sha256,file_id:record.id,object_key:record.data.object_key,byte_size:receipt.output_bytes,receipt};
+       await db.withTransaction(async tx=>{const live=await fenced(tx);if(live.output_checkpoint_json)throw error('MEDIA_OUTPUT_RECONCILIATION_REQUIRED',409);await tx.execute('UPDATE media_tasks SET output_checkpoint_json=?,output_checkpoint_sha256=? WHERE id=?',[JSON.stringify(output),digest(output),r.id]);});
+       const saved=await call('putFile',output.object_key,c=>storage.putFile(output.object_key,processed.file,'video/mp4',c));
+       if(saved.key!==output.object_key||saved.size!==output.byte_size)throw error('PRIVATE_CONTENT_MISMATCH',503);
+       return output;
+      });
+     }else{
+     const processed=await (marking||require('./marking').markVideo)(body,options);
      if(!Buffer.isBuffer(processed.body)||!completeMarkingReceipt(processed.receipt,i.variant,processed.body.length)||processed.receipt?.output_sha256!==sha(processed.body)||processed.receipt?.source_sha256!==sha(body)||processed.receipt?.policy_sha256!==policy.sha256||processed.receipt?.variant!==i.variant)throw error('MEDIA_OUTPUT_NOT_VERIFIED',503);
      await source(ctx,i);await db.withTransaction(fenced);
      const reserved=r.source_kind==='SUPPLY_ASSET'
@@ -113,14 +144,17 @@ function createMediaService(db,{resolvePrincipal=async()=>null,env={},storageFac
      await db.withTransaction(async tx=>{const live=await fenced(tx);if(live.output_checkpoint_json)throw error('MEDIA_OUTPUT_RECONCILIATION_REQUIRED',409);await tx.execute('UPDATE media_tasks SET output_checkpoint_json=?,output_checkpoint_sha256=? WHERE id=?',[JSON.stringify(checkpoint),digest(checkpoint),r.id]);});
      const saved=await call('put',out.object_key,c=>storage.put({key:out.object_key,body:processed.body,contentType:'video/mp4',isPrivate:true},c));
      if(saved.key!==out.object_key||saved.sha256!==sha(processed.body)||saved.size!==processed.body.length)throw error('PRIVATE_CONTENT_MISMATCH',503);
+     }
     }
     if(!completeMarkingReceipt(checkpoint.receipt,i.variant,checkpoint.byte_size)||checkpoint.request_sha256!==r.request_sha256||checkpoint.receipt.source_sha256!==f.content_sha256||checkpoint.receipt.policy_sha256!==policy.sha256||checkpoint.receipt.variant!==i.variant)throw error('MEDIA_OUTPUT_NOT_VERIFIED',503);
     const [[record]]=await db.execute('SELECT * FROM '+(r.source_kind==='SUPPLY_ASSET'?'supply_assets':'production_records')+' WHERE id=?',[checkpoint.file_id]);
     if(!record||!['UPLOADING','READY'].includes(record.current_status))throw error('MEDIA_OUTPUT_RECONCILIATION_REQUIRED',409);
     const out=r.source_kind==='SUPPLY_ASSET'?record:checked(record.data_json,record.data_sha256);
     if(out.object_key!==checkpoint.object_key||out.content_sha256!==checkpoint.receipt.output_sha256||out.byte_size!==checkpoint.byte_size||(r.source_kind==='SUPPLY_ASSET'?record.owner_party_id!==i.party_id:record.project_id!==f.project_id))throw error('MEDIA_OUTPUT_NOT_VERIFIED',503);
-    const stored=await call('get',checkpoint.object_key,c=>storage.getBuffer(checkpoint.object_key,c));
-    if(!Buffer.isBuffer(stored)||stored.length!==checkpoint.byte_size||sha(stored)!==checkpoint.receipt.output_sha256)throw error('PRIVATE_CONTENT_MISMATCH',503);
+    if(streamed)await verifyRemote(out);else {
+     const stored=await call('get',checkpoint.object_key,c=>storage.getBuffer(checkpoint.object_key,c));
+     if(!Buffer.isBuffer(stored)||stored.length!==checkpoint.byte_size||sha(stored)!==checkpoint.receipt.output_sha256)throw error('PRIVATE_CONTENT_MISMATCH',503);
+    }
     await source(ctx,i);await db.withTransaction(fenced);
     if(record.current_status==='UPLOADING'){
      if(r.source_kind==='SUPPLY_ASSET')await supply.finishAsset(ctx,record.id,true);

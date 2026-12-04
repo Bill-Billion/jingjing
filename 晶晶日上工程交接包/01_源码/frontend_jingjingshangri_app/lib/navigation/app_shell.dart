@@ -11,7 +11,6 @@ import '../auditions/auditions_pages.dart';
 import '../notices/notices_pages.dart';
 import '../operations/identity_notifications.dart';
 import '../plaza/plaza_pages.dart';
-import '../widgets/editorial_icons.dart';
 import 'package:flutter/services.dart';
 
 // Local 05 palette from Figma 4016:6960; shared navigation stays unchanged.
@@ -72,13 +71,17 @@ class _AppShellState extends State<AppShell> {
     '/messages',
     '/my'
   ];
-  static const _icons = [
-    EditorialIcons.house,
-    EditorialIcons.film,
-    EditorialIcons.document,
-    EditorialIcons.chatDotRound,
-    EditorialIcons.user,
-  ];
+  static const _iconNames = ['square', 'audition', 'notices', 'messages', 'my'];
+
+  Widget _tabIcon(int index, {bool selected = false}) {
+    final suffix = selected ? '_selected' : '';
+    return Image.asset(
+      'assets/navigation/${_iconNames[index]}$suffix.png',
+      width: 44,
+      height: 44,
+      excludeFromSemantics: true,
+    );
+  }
 
   void _select(int index) {
     if (index != _selected) {
@@ -231,9 +234,15 @@ class _AppShellState extends State<AppShell> {
                   onPressed: () => _open('/account'),
                   child: const Text('个人资料与身份 ↗')),
               Row(children: [
-                Expanded(child: Text(
-                    '当前身份 · ${session.party?['display_name'] ?? '尚未选择办事身份'}',
-                    style: const TextStyle(fontSize: 12, color: _mineMuted))),
+                Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('当前身份 · ${session.party?['display_name'] ?? '尚未选择办事身份'}',
+                      style: const TextStyle(fontSize: 12, color: _mineMuted)),
+                  if (session.party != null)
+                    Text(session.party?['kind'] == 'PERSON' ? '个人本人'
+                        : session.isOwner ? '机构负责人' : '机构成员',
+                        style: const TextStyle(fontSize: 12, color: _mineMuted)),
+                ])),
                 TextButton(onPressed: () => _open('/account'),
                     child: const Text('切换身份')),
               ]),
@@ -283,27 +292,36 @@ class _AppShellState extends State<AppShell> {
         ]
       ),
       (
-        '认证与成长',
-        '实名 · 主角光环 · 晶钻 · 星探',
+        '消费资产',
+        '本人钱包 · 晶钻 · 会员与发票',
         [
-          ('账号与机构', '/account'),
-          ('成长与推荐', '/engagement?view=growth'),
+          ('消费钱包与会员', '/wallet'),
           ('晶钻中心', '/wallet/points'),
-          ('星探中心', '/wallet/scout'),
           ('权益兑换与抽奖', '/redemption'),
-          ('MCN 直接合作', '/mcn'),
-          ('MCN 经营与委派', '/engagement?view=mcn'),
+          ('发票与票据', '/invoices'),
         ]
       ),
       (
-        '资金与收益',
-        '消费余额 · 晶钻 · 艺人收入',
+        '经营与收益',
+        '当前身份获准的收入、结算与机构事项',
         [
-          ('消费钱包、晶钻与会员', '/wallet'),
-          ('发票与票据', '/invoices'),
           ('我的结算', '/finance'),
           ('佣金核算', '/gigs/records?kind=COMMISSION'),
           ('结算业务通知', '/finance/notifications'),
+          ('MCN 直接合作', '/mcn'),
+          if (session.party?['kind'] == 'ORGANIZATION' &&
+              session.selected?['membership']?['current_status'] == 'ACTIVE')
+            ('MCN 经营与委派', '/engagement?view=mcn'),
+        ]
+      ),
+      (
+        '信用与成长',
+        '账号实名 · 主角光环 · 个人成长',
+        [
+          ('账号与机构', '/account'),
+          ('实名与艺人认证', '/artists'),
+          ('成长与推荐', '/engagement?view=growth'),
+          ('星探中心', '/wallet/scout'),
         ]
       ),
       (
@@ -343,23 +361,11 @@ class _AppShellState extends State<AppShell> {
                         height: 1.4,
                         color: _mineText,
                         fontWeight: FontWeight.w700)),
-                subtitle: g.$1 == '资金与收益'
-                    ? Column(crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (session.isLoggedIn && session.isOwner &&
-                              session.party?['kind'] == 'PERSON')
-                            _PersonalWalletSummary(
-                                key: ValueKey((session.epoch,
-                                    session.account?['id'], session.partyId)),
-                                session: session)
-                          else
-                            TextButton(onPressed: () => _open('/wallet'),
-                                child: const Text('消费余额 · 查看本人钱包')),
-                          Align(alignment: Alignment.centerLeft,
-                              child: TextButton(
-                                  onPressed: () => _open('/finance'),
-                                  child: const Text('收入与结算 · 查看获准记录'))),
-                        ])
+                subtitle: g.$1 == '消费资产' && session.isLoggedIn &&
+                        session.isOwner && session.party?['kind'] == 'PERSON'
+                    ? _PersonalWalletSummary(
+                        key: ValueKey((session.epoch, session.account?['id'], session.partyId)),
+                        session: session)
                     : Padding(padding: const EdgeInsets.only(bottom: 8),
                         child: Text(g.$2, style: const TextStyle(
                             fontSize: 12, height: 1.5, color: _mineMuted))),
@@ -475,9 +481,6 @@ class _AppShellState extends State<AppShell> {
                 border: Border(top: BorderSide(color: AccountTheme.border))),
             child: NavigationBarTheme(
                 data: NavigationBarThemeData(
-                    iconTheme: WidgetStateProperty.resolveWith((states) =>
-                        IconThemeData(size: 22, color: states.contains(WidgetState.selected)
-                            ? AccountTheme.accent : AccountTheme.muted)),
                     labelTextStyle: WidgetStateProperty.resolveWith((states) =>
                         TextStyle(
                             fontFamily: AccountTheme.sans,
@@ -502,21 +505,8 @@ class _AppShellState extends State<AppShell> {
                         5,
                         (i) => NavigationDestination(
                             key: Key('app-tab-$i'),
-                            icon: Icon(_icons[i]),
-                            selectedIcon:
-                                Stack(clipBehavior: Clip.none, children: [
-                              Icon(_icons[i]),
-                              const Positioned(
-                                  top: -3,
-                                  right: -3,
-                                  child: SizedBox(
-                                      width: 5,
-                                      height: 5,
-                                      child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                              color: AccountTheme.vermilion,
-                                              shape: BoxShape.circle)))),
-                            ]),
+                            icon: _tabIcon(i),
+                            selectedIcon: _tabIcon(i, selected: true),
                             label: _labels[i]))))),
       ]),
     ));

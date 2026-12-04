@@ -46,7 +46,7 @@ export function useArtists(context:()=>ArtistContext){
   const result=await read('public-listing',async(i,s)=>{const listing=await getArtistCatalogItem(i,listingId,s);return {listing,media:await getArtistPublicMedia(i,listing,s)}},r=>{publicListing.value=r.listing;publicMedia.value=r.media},true)
   if(!result||disposed||generation!==epoch||portraitTicket!==portraitGeneration)return
   const assetId=result.media.primary_portrait_asset_id
-  if(assetId)await read('portrait',(i,s)=>artistCatalogBytes(i,result.media,assetId,s),blob=>{if(disposed||portraitTicket!==portraitGeneration)return;publicPortrait.value={url:URL.createObjectURL(blob),assetId}},true)
+  if(assetId)await read('portrait',(i,s)=>artistCatalogBytes(i,result.media,assetId,s,1280),blob=>{if(disposed||portraitTicket!==portraitGeneration)return;publicPortrait.value={url:URL.createObjectURL(blob),assetId}},true)
  }
  function loadAsset(assetId:string){return read('asset',(i,s)=>getArtistAsset(i,assetId,s),r=>{if(person.value&&r.owner_party_id!==person.value.person.owner_party_id)throw new ApiError({status:404,code:'ARTIST_ASSET_NOT_FOUND',message:'此材料不属于当前真人档案。'});assets.value=[...assets.value.filter(a=>a.id!==r.id),r]})}
  function apply(result:ArtistWriteResult){

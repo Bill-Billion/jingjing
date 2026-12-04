@@ -1,3 +1,4 @@
+import '../phase3/phase3_artist_panel.dart';
 import 'package:flutter/material.dart';
 import '../support/collections.dart';
 import '../account/account_api.dart';
@@ -281,7 +282,7 @@ class _PersonState extends State<_Person> {
           for (final avatar in d.avatars) ...[
             artistRow(
                 avatar.name,
-                '${avatar.raw['data']['archive_status'] == 'DELIVERED' ? '私人档案已交付' : '档案尚未交付'} · 长期模型未启用',
+                '${avatar.raw['data']['archive_status'] == 'DELIVERED' ? '私人档案已交付' : '档案尚未交付'}',
                 null,
                 key: ValueKey('artist-avatar-${avatar.id}')),
             tradeButton(
@@ -289,14 +290,8 @@ class _PersonState extends State<_Person> {
                 busy
                     ? null
                     : () async {
-                        await Navigator.push<void>(
-                            c,
-                            MaterialPageRoute(
-                                builder: (_) => ArtistsGate(
-                                    builder: (session) => _AvatarDetails(
-                                        session: session,
-                                        personId: widget.id,
-                                        avatarId: avatar.id))));
+                        await Navigator.pushNamed<void>(c,
+                            '/artists/avatar?personId=${widget.id}&avatarId=${avatar.id}');
                         if (mounted) await load();
                       },
                 outline: true),
@@ -1329,6 +1324,7 @@ class _PublicArtistDetailsState extends State<_PublicArtistDetails> {
               session: widget.session,
               listing: listing,
               media: media,
+              previewEdge: 1280,
               aspectRatio: 96 / 120,
               onUnavailable: unavailable)));
 
@@ -1488,6 +1484,16 @@ class _PublicArtistDetailsState extends State<_PublicArtistDetails> {
   }
 }
 
+class ArtistAvatarPage extends StatelessWidget {
+  const ArtistAvatarPage({super.key, required this.personId, required this.avatarId});
+  final String personId, avatarId;
+  @override
+  Widget build(BuildContext context) => ArtistsGate(
+      returnRoute: '/artists/avatar?personId=$personId&avatarId=$avatarId',
+      builder: (session) => _AvatarDetails(
+          session: session, personId: personId, avatarId: avatarId));
+}
+
 class _AvatarDetails extends StatefulWidget {
   const _AvatarDetails(
       {required this.session, required this.personId, required this.avatarId});
@@ -1615,15 +1621,13 @@ class _AvatarDetailsState extends State<_AvatarDetails> {
                 ids: artistStrings(avatar.raw['data']['material_asset_ids'],
                     ids: true)),
         ]),
-        tradeSection('基础创建与托管', [
-          const Text('基础创建与托管永久免费；历史服务按原单保留，人工服务另行报价。',
-              style: TextStyle(fontSize: 13, height: 1.6)),
-          const SizedBox(height: 8),
-          const Text('权益与交付状态须查看本人的实际服务记录，不因显示本说明视为已开通。',
-              style: TextStyle(fontSize: 12, height: 1.6, color: AccountTheme.muted)),
-        ]),
-        tradeBanner('长期模型未启用', '数字人档案与已保存的造型、声音版本不表示长期模型已训练或可调用。',
-            icon: Icons.lock_outline),
+        Phase3ArtistPanel(
+          key: ValueKey((widget.session.epoch, avatar.id)),
+          session: widget.session,
+          person: d.person,
+          avatar: avatar.id,
+          canManage: self || actions.contains('MANAGE_MATERIALS'),
+        ),
         tradeButton('返回本人档案', () => Navigator.pop(context), outline: true),
       ],
       tradeButton('重新读取数字人档案', busy ? null : load, outline: true),

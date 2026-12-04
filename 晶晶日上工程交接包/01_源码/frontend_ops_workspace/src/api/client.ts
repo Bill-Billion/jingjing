@@ -35,6 +35,7 @@ export class ApiError extends Error {
   readonly details: unknown[]
   readonly retryAfterAt: number | null
   readonly requestMethod?: RequestOptions['method']
+  readonly responseMeta?: Meta
 
   constructor(init: {
     status: number
@@ -45,6 +46,7 @@ export class ApiError extends Error {
     details?: unknown[]
     retryAfterAt?: number | null
     requestMethod?: RequestOptions['method']
+    responseMeta?: Meta
   }) {
     super(init.message)
     this.name = 'ApiError'
@@ -55,6 +57,7 @@ export class ApiError extends Error {
     this.details = init.details ?? []
     this.retryAfterAt = init.retryAfterAt ?? null
     this.requestMethod = init.requestMethod
+    this.responseMeta = init.responseMeta
   }
 }
 
@@ -122,6 +125,7 @@ export async function request<T>(path:string,options:RequestOptions={}):Promise<
  */
 export async function directRequest<T>(path: string, options: RequestOptions = {}): Promise<ApiResult<T>> {
   const { method = 'GET', body, rawBody, token, actingParty, idempotencyKey, ifMatch, signal, cache } = options
+  const timeout = method === 'POST' && /^\/media\/transfers\/[a-f0-9-]{36}\/complete$/.test(path) ? 190000 : 20000
 
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -140,7 +144,7 @@ export async function directRequest<T>(path: string, options: RequestOptions = {
       method,
       headers,
       body: rawBody ?? (body !== undefined ? JSON.stringify(body) : undefined),
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout),
       // 会话令牌走 Bearer 头而不是 Cookie，这里不涉及凭据模式
       credentials: 'omit',
       cache,
@@ -175,8 +179,9 @@ export async function directRequest<T>(path: string, options: RequestOptions = {
 
   if (!response.ok) {
     if (response.status === 401 && token) unauthorized?.(token, options.unauthorizedRecovery)
-    const errBody = (parsed as ErrBody | null)?.error
-    throw toApiError(response.status, errBody, echoRequestId, raw, retryAfterAt(response.headers.get('Retry-After')), method)
+    const failure = parsed as ErrBody | null
+    throw toApiError(response.status, failure?.error, echoRequestId, raw,
+      retryAfterAt(response.headers.get('Retry-After')), method, failure?.meta)
   }
 
   const ok = parsed as OkBody<T> | null
@@ -205,6 +210,7 @@ function toApiError(
   rawText: string,
   retryAfterAt: number | null,
   requestMethod: RequestOptions['method'],
+  responseMeta?: Meta,
 ): ApiError {
   if (errBody && typeof errBody.code === 'string') {
     return new ApiError({
@@ -216,6 +222,7 @@ function toApiError(
       details: errBody.details,
       retryAfterAt,
       requestMethod,
+      responseMeta,
     })
   }
   // 拿不到 {meta, error} 结构：可能是网关/代理返回的，如实说明
@@ -257,12 +264,12 @@ export async function probe(path: '/health' | '/ready'): Promise<{ ok: boolean; 
 
 /** Private attachment transport: bytes stay in memory; no URL from the server is trusted. */
 export async function requestBytes(path: string, options: RequestOptions, contentType = 'application/octet-stream'): Promise<Blob> {
-  const headers: Record<string, string> = { Accept: contentType === 'private-evidence' ? 'application/pdf,application/octet-stream,text/plain,image/png,image/jpeg' : contentType, 'X-Request-Id': newRequestId() }
+  const headers: Record<string, string> = { Accept: contentType === 'private-evidence' ? 'application/pdf,application/octet-stream,text/plain,image/png,image/jpeg' : contentType === 'phase3-private' ? '*/*' : contentType, 'X-Request-Id': newRequestId() }
   if (options.token) headers.Authorization = `Bearer ${options.token}`
   if (options.actingParty) headers['X-Acting-Party'] = options.actingParty
   let response: Response
   try {
-    response = await fetch(`${API_BASE}${path}`, { method: 'GET', headers, credentials: 'omit', cache: 'no-store', signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000) })
+    response = await fetch(`${API_BASE}${path}`, { method: 'GET', headers, credentials: 'omit', cache: 'no-store', ...(contentType === 'phase3-private' ? { redirect: 'error' as const } : {}), signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000) })
   } catch { throw new ApiError({ status: 0, code: 'NETWORK_UNREACHABLE', message: '材料下载未完成，请重新读取。', retryable: true, requestMethod: 'GET' }) }
   if (!response.ok) {
     if (response.status === 401 && options.token) unauthorized?.(options.token)
@@ -273,7 +280,37 @@ export async function requestBytes(path: string, options: RequestOptions, conten
     try { error = JSON.parse(raw)?.error } catch { /* Non-JSON gateway error. */ }
     throw toApiError(response.status, error, response.headers.get('X-Request-Id'), raw, retryAfterAt(response.headers.get('Retry-After')), 'GET')
   }
-  if (!(contentType === 'private-evidence' ? ['application/pdf','application/octet-stream','text/plain','image/png','image/jpeg'].includes(response.headers.get('Content-Type')?.split(';')[0] || '') : response.headers.get('Content-Type')?.split(';')[0] === contentType)) throw new ApiError({ status: 200, code: 'UNEXPECTED_RESPONSE_SHAPE', message: '材料返回格式不正确，未下载。', requestMethod: 'GET' })
+  const receivedType = response.headers.get('Content-Type')?.split(';')[0] ?? ''
+  const phase3Media = /^(?:image\/(?:jpeg|png|webp|heic|heif)|audio\/(?:wav|mpeg|mp4|x-m4a)|video\/mp4|application\/(?:pdf|octet-stream))$/
+  if (!(contentType === 'private-evidence' ? ['application/pdf','application/octet-stream','text/plain','image/png','image/jpeg'].includes(receivedType) : contentType === 'phase3-private' ? phase3Media.test(receivedType) : receivedType === contentType)) throw new ApiError({ status: 200, code: 'UNEXPECTED_RESPONSE_SHAPE', message: '材料返回格式不正确，未下载。', requestMethod: 'GET' })
+  if (contentType === 'phase3-private') {
+    const limit = 25 * 1024 * 1024
+    const declared = Number(response.headers.get('Content-Length'))
+    const tooLarge = () => new ApiError({ status: 413, code: 'PRIVATE_MATERIAL_TOO_LARGE_FOR_PREVIEW', message: '此材料超出小文件读取上限。', requestMethod: 'GET' })
+    if (declared > limit) {
+      await response.body?.cancel().catch(() => {})
+      throw tooLarge()
+    }
+    if (!response.body) throw new ApiError({ status: 200, code: 'UNEXPECTED_RESPONSE_SHAPE', message: '未收到私有材料。', requestMethod: 'GET' })
+    const reader = response.body.getReader()
+    const chunks: BlobPart[] = []
+    let size = 0
+    try {
+      for (;;) {
+        options.signal?.throwIfAborted()
+        const { value, done } = await reader.read()
+        if (done) break
+        size += value.byteLength
+        if (size > limit) throw tooLarge()
+        chunks.push(new Uint8Array(value))
+      }
+    } finally {
+      await reader.cancel().catch(() => {})
+      reader.releaseLock()
+    }
+    if (!size || declared && declared !== size) throw new ApiError({ status: 200, code: 'PRIVATE_CONTENT_MISMATCH', message: '材料长度无法核对。', requestMethod: 'GET' })
+    return new Blob(chunks, { type: receivedType })
+  }
   try { return await response.blob() }
   catch { throw new ApiError({ status: 0, code: 'NETWORK_UNREACHABLE', message: '材料下载未完成，请重新读取。', retryable: true, requestMethod: 'GET' }) }
 }

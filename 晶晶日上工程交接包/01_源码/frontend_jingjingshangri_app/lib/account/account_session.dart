@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:dio/dio.dart' show CancelToken;
 import 'account_api.dart';
 
 // Expected usage/decision denials clear the current preview in its page, but
@@ -432,6 +433,7 @@ class AccountSession extends ChangeNotifier {
     Uint8List? bytes,
     void Function(int sent, int total)? onSendProgress,
     FutureOr<void> Function(Map<String, dynamic>)? validate,
+    CancelToken? cancelToken,
   }) async {
     final started = _epoch;
     final loginStarted = _loginEpoch;
@@ -460,7 +462,8 @@ class AccountSession extends ChangeNotifier {
               : (sent, total) {
                   if (started == _epoch) onSendProgress(sent, total);
                 },
-          validate: validate);
+          validate: validate,
+          cancelToken: cancelToken);
       if (!current()) throw const AccountError(0, 'CONTEXT_CHANGED');
       if (path == '/api/v1/privacy/preferences' &&
           ['GET', 'PATCH'].contains(method)) {
@@ -487,6 +490,11 @@ class AccountSession extends ChangeNotifier {
       }
       return result;
     } on AccountError catch (error) {
+      // Revocation of a scoped file, transfer, or review record does not imply
+      // revocation of access to all existing artist or production records.
+      if ((phase3RequestPath(path) || path.endsWith('/distance-location')) && error.status != 401) {
+        rethrow;
+      }
       final unopenedWallet = method == 'GET' &&
           path == '/api/v1/wallet/summary' &&
           error.status == 404 &&
@@ -637,8 +645,8 @@ class AccountSession extends ChangeNotifier {
   }
 
   Future<Map<String, dynamic>> read(String path,
-          {String? actingParty, Map<String, dynamic>? query}) =>
-      _request('GET', path, actingParty: actingParty, query: query);
+          {String? actingParty, Map<String, dynamic>? query, CancelToken? cancelToken}) =>
+      _request('GET', path, actingParty: actingParty, query: query, cancelToken: cancelToken);
 
   Future<Map<String, dynamic>> readAuditionDistances(
           Map<String, dynamic> body) =>
@@ -652,13 +660,15 @@ class AccountSession extends ChangeNotifier {
     int? version,
     String? operationKey,
     FutureOr<void> Function(Map<String, dynamic>)? validate,
+    CancelToken? cancelToken,
   }) =>
       _request(method, path,
           actingParty: actingParty,
           body: body ?? {},
           version: version,
           operationKey: operationKey,
-          validate: validate);
+          validate: validate,
+          cancelToken: cancelToken);
 
   Future<Map<String, dynamic>> upload(String path, Uint8List bytes,
           {required String actingParty,
@@ -671,19 +681,65 @@ class AccountSession extends ChangeNotifier {
           actingParty: actingParty,
           onSendProgress: onSendProgress,
           validate: validate);
+  Future<Uint8List> readProductionRange(String path, {
+    required String party, required String variant, required int start, required int end,
+    required int size,
+  }) async {
+    final started = epoch, token = _token;
+    if (token == null) throw const AccountError(401, 'AUTHENTICATION_REQUIRED');
+    if (partyId != party) throw const AccountError(0, 'CONTEXT_CHANGED');
+    try {
+      final bytes = await api.readProductionRange(path, token: token, party: party,
+          variant: variant, start: start, end: end, size: size);
+      _check(started);
+      return bytes;
+    } on AccountError catch (e) {
+      if (e.status == 401 && started == epoch) {
+        _clear();
+        authNotice = '登录已失效，请重新验证手机号。';
+        notifyListeners();
+      }
+      rethrow;
+    }
+  }
+
+  Future<({Uint8List bytes, String mediaType})> readHandoverMaterial(String path,
+      {required String party, required bool Function() visible}) async {
+    final started = epoch, token = _token;
+    if (token == null) throw const AccountError(401, 'AUTHENTICATION_REQUIRED');
+    void check() {
+      _check(started);
+      if (partyId != party || !visible()) {
+        throw const AccountError(0, 'CONTEXT_CHANGED');
+      }
+    }
+    check();
+    try {
+      return await api.readHandoverMaterial(path, token: token, party: party, check: check);
+    } on AccountError catch (e) {
+      if (e.status == 401 && started == epoch) {
+        _clear();
+        authNotice = '登录已失效，请重新验证手机号。';
+        notifyListeners();
+      }
+      rethrow;
+    }
+  }
+
   Future<Uint8List> readBytes(String path,
-      {String? actingParty, Map<String, dynamic>? query}) async {
+      {String? actingParty, Map<String, dynamic>? query,
+      void Function(String type)? onMediaType}) async {
     final started = _epoch;
     if (_token == null) {
       throw const AccountError(401, 'AUTHENTICATION_REQUIRED');
     }
     try {
       final bytes = await api.readBytes(path,
-          token: _token!, party: actingParty, query: query);
+          token: _token!, party: actingParty, query: query, onMediaType: onMediaType);
       _check(started);
       return bytes;
     } on AccountError catch (e) {
-      if (started == _epoch) {
+      if (started == _epoch && !phase3RequestPath(path)) {
         final domain = additionalBusinessPrefixes.where(path.startsWith);
         if ([403, 404].contains(e.status) &&
             domain.isNotEmpty &&

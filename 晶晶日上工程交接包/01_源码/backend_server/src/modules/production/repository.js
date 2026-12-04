@@ -42,16 +42,36 @@ function createProductionRepository(db,{resolvePrincipal=async()=>null}={}){
   if(!p.data.consent_ids.includes(c.id)||c.data.consent.avatar_id!==r.data.avatar_id)throw error('AVATAR_CONSENT_MISMATCH',409);
   return c.current_status==='WITHDRAWN';
  }
- async function mutate(ctx,input,op,role,fn){input=policy.copy(input);return db.withTransaction(async tx=>{const a=await actor(tx,ctx),r=await locked(tx,input.record_id),p=await project(tx,r);if(role==='reviewer')await reviewer(tx,a,p);else await access(tx,a,p,input.party_id,role);return command(tx,a,op,input,async()=>{match(r,input.expected_version);return fn(tx,a,r,p,input);});});}
+ async function mutate(ctx,input,op,role,fn){input=policy.copy(input);return db.withTransaction(async tx=>{const a=await actor(tx,ctx),r=await locked(tx,input.record_id),p=await project(tx,r);if(role==='reviewer')await reviewer(tx,a,p);else if(typeof role==='function')await role(tx,a,p,input);else await access(tx,a,p,input.party_id,role);return command(tx,a,op,input,async()=>{match(r,input.expected_version);return fn(tx,a,r,p,input);});});}
  // Delivery always verifies current evidence; producer processing has its own narrower access path.
  async function deliveryFile(tx,p,v,variant){
   await require('../privacy/restrictions').assertUnrestricted(tx,'PRODUCTION_VERSION',v.id);
   const f=await load(tx,variant==='preview'?v.data.preview_file_id:v.data.file_id,'FILE','FOR SHARE');
   if(f.project_id!==p.id||f.current_status!=='READY'||f.data.media_type!==(v.data.stage==='SCRIPT'?'text/plain':'video/mp4'))throw error('PRODUCTION_FILE_NOT_READY',409);
   await require('../privacy/restrictions').assertUnrestricted(tx,'ASSET',f.id);
-  await require('../media/policy').receipt(tx,f,'MODERATE_FILE');
-  if(v.data.stage!=='SCRIPT')await require('../media/policy').receipt(tx,f,'MARK_VIDEO',{variant});
+  const required=!!f.data.phase3_transfer_id;
+  await require('../media/policy').receipt(tx,f,'MODERATE_FILE',{required});
+  if(v.data.stage!=='SCRIPT')await require('../media/policy').receipt(tx,f,'MARK_VIDEO',{variant,required});
   return f;
+ }
+ async function fileAccess(tx,a,p,party,f) {
+  if (f.data?.upload_origin==='OPERATOR_ASSISTED'&&party===p.data.merchant_party_id) {
+   const handover=await require('../phase3/store').find(tx,'HANDOVER',p.id);
+   if(handover?.data.mode!=='OPERATOR_ASSISTED')throw error('PROJECT_HANDOVER_ACTION_FORBIDDEN',403);
+   await access(tx,a,p,party,'merchant');
+  } else await access(tx,a,p,party,'producer');
+  await usable(tx,p,f.data?.phase3_transfer_id?{artistPurpose:'PROJECT_PRODUCTION'}:undefined);
+ }
+ async function versionAccess(tx,a,p,input) {
+  if(input.party_id===p.data.merchant_party_id&&(await member(tx,a,input.party_id,false)).role_code==='OWNER') {
+   const files=[];
+   for(const key of [input.file_id,input.preview_file_id])files.push(await load(tx,key,'FILE','FOR SHARE'));
+   if(files.every(f=>f.project_id===p.id&&f.data.upload_origin==='OPERATOR_ASSISTED')){
+    for(const file of files)await fileAccess(tx,a,p,input.party_id,file);
+    return;
+   }
+  }
+  await access(tx,a,p,input.party_id,'producer');
  }
  const api={
  async create(ctx,input){shape(input,['party_id','order_id','line_id','script_version_id','license_project_id','assignee_account_id','purpose','territory','consent_ids','evidence_asset_id','fulfillment','operation_key']);input=policy.copy(input);id(input.assignee_account_id);ref(input.line_id);label(input.purpose,100);label(input.territory,100);if(!Array.isArray(input.consent_ids)||input.consent_ids.length>20||new Set(input.consent_ids).size!==input.consent_ids.length)throw error('INVALID_CONSENTS',400);input.consent_ids.forEach(id);
@@ -92,18 +112,38 @@ function createProductionRepository(db,{resolvePrincipal=async()=>null}={}){
  async assertMediaProducer(ctx,{project_id,party_id}){return db.withTransaction(async tx=>{const a=await actor(tx,ctx),p=await locked(tx,project_id,'PROJECT');await access(tx,a,p,party_id,'producer');await usable(tx,p);return p;});},
  async processingFile(ctx,{record_id,party_id,variant,source_kind},transaction){if(!['preview','final'].includes(variant)||!['PRODUCTION_FILE','PRODUCTION_VERSION'].includes(source_kind))throw error('MEDIA_SOURCE_INVALID',400);const read=async tx=>{
   const a=await actor(tx,ctx),r=await locked(tx,record_id,source_kind==='PRODUCTION_FILE'?'FILE':'VERSION'),p=await project(tx,r);
-  await access(tx,a,p,party_id,'producer');await usable(tx,p);
   if(r.kind==='VERSION')await require('../privacy/restrictions').assertUnrestricted(tx,'PRODUCTION_VERSION',r.id);
   const f=r.kind==='FILE'?r:await load(tx,variant==='preview'?r.data.preview_file_id:r.data.file_id,'FILE','FOR SHARE');
   if(f.project_id!==p.id||f.current_status!=='READY')throw error('PRODUCTION_FILE_NOT_READY',409);
+  await fileAccess(tx,a,p,party_id,f);
   await require('../privacy/restrictions').assertUnrestricted(tx,'ASSET',f.id);return f;
  };return transaction?read(transaction):db.withTransaction(read);},
  async reserveFile(ctx,input){const {body,...meta}=input;shape(meta,['party_id','project_id','media_type','operation_key']);if(!Buffer.isBuffer(body)||!body.length||body.length>50*1024*1024||!['text/plain','video/mp4','audio/mpeg','image/png','application/pdf'].includes(meta.media_type))throw error('INVALID_PRODUCTION_FILE',400);const hash=createHash('sha256').update(body).digest('hex');return db.withTransaction(async tx=>{const a=await actor(tx,ctx),p=await locked(tx,input.project_id,'PROJECT');await access(tx,a,p,input.party_id,'producer');await usable(tx,p);let fresh=false;const record=await command(tx,a,'FILE',{...meta,content_sha256:hash,byte_size:body.length},()=>{fresh=true;return insert(tx,a,'FILE',p.id,p.order_id,'UPLOADING',{object_key:'private/production/'+p.id+'/'+randomUUID(),media_type:meta.media_type,byte_size:body.length,content_sha256:hash});});return {record,fresh};});},
- async finishFile(ctx,input){return db.withTransaction(async tx=>{const a=await actor(tx,ctx),r=await locked(tx,input.record_id,'FILE'),p=await project(tx,r);await access(tx,a,p,input.party_id,'producer');await usable(tx,p);if(r.current_status!=='UPLOADING')throw error('UPLOAD_RECONCILIATION_REQUIRED',409);return save(tx,a,r,input.success?'READY':'FAILED',r.data,'FILE_UPLOAD_RESULT');});},
- async submitVersion(ctx,input){shape(input,['record_id','party_id','expected_version','stage','file_id','preview_file_id','note','operation_key']);policy.stage(input.stage);label(input.note,2000);return mutate(ctx,input,'VERSION','producer',async(tx,a,r,p,i)=>{
-  if(r.kind!=='PROJECT')throw error('PRODUCTION_NOT_FOUND',404);const order=await usable(tx,p);await require('./customization-state').beforeVersion(tx,p,i,order);const basis=policy.predecessor(p.data.current,p.data.accepted,i.stage),files=[];
+ async reserveProcessedFile(ctx,{party_id,project_id,source_file_id,byte_size,content_sha256,operation_key,variant}) {
+  const limit=variant==='preview'?500000000:2000000000;
+  if(!['preview','final'].includes(variant)||!Number.isSafeInteger(byte_size)||byte_size<1||byte_size>limit||
+     !/^[a-f0-9]{64}$/.test(content_sha256))throw error('INVALID_PRODUCTION_FILE',400);
+  return db.withTransaction(async tx=>{
+   const a=await actor(tx,ctx),p=await locked(tx,project_id,'PROJECT'),source=await load(tx,source_file_id,'FILE','FOR SHARE');
+   if(source.project_id!==p.id||source.current_status!=='READY'||!source.data.phase3_transfer_id)throw error('PRODUCTION_FILE_NOT_READY',409);
+   await fileAccess(tx,a,p,party_id,source);
+   return command(tx,a,'PHASE3_MARKED_FILE',{party_id,project_id,source_file_id,byte_size,content_sha256,operation_key,variant},()=>
+    insert(tx,a,'FILE',p.id,p.order_id,'UPLOADING',{object_key:'private/phase3/marked/'+randomUUID(),media_type:'video/mp4',
+     byte_size,content_sha256,phase3_transfer_id:source.data.phase3_transfer_id,upload_origin:source.data.upload_origin}));
+  });
+ },
+ async finishFile(ctx,input){return db.withTransaction(async tx=>{const a=await actor(tx,ctx),r=await locked(tx,input.record_id,'FILE'),p=await project(tx,r);await fileAccess(tx,a,p,input.party_id,r);if(r.current_status!=='UPLOADING')throw error('UPLOAD_RECONCILIATION_REQUIRED',409);return save(tx,a,r,input.success?'READY':'FAILED',r.data,'FILE_UPLOAD_RESULT');});},
+ async submitVersion(ctx,input){shape(input,['record_id','party_id','expected_version','stage','file_id','preview_file_id','note','operation_key']);policy.stage(input.stage);label(input.note,2000);return mutate(ctx,input,'VERSION',versionAccess,async(tx,a,r,p,i)=>{
+  if(r.kind!=='PROJECT')throw error('PRODUCTION_NOT_FOUND',404);
+  const basis=policy.predecessor(p.data.current,p.data.accepted,i.stage),files=[];
   for(const fileId of [i.file_id,i.preview_file_id]){const f=await load(tx,fileId,'FILE','FOR SHARE');if(f.project_id!==p.id||f.current_status!=='READY'||f.data.media_type!==(i.stage==='SCRIPT'?'text/plain':'video/mp4'))throw error('PRODUCTION_FILE_NOT_READY',409);files.push(f);}
-  for(const [n,f] of files.entries()){await require('../media/policy').receipt(tx,f,'MODERATE_FILE');if(i.stage!=='SCRIPT')await require('../media/policy').receipt(tx,f,'MARK_VIDEO',{variant:n?'preview':'final'});}
+  const order=await usable(tx,p,files.some(f=>f.data.phase3_transfer_id)?{artistPurpose:'PROJECT_PRODUCTION'}:undefined);
+  await require('./customization-state').beforeVersion(tx,p,i,order);
+  for(const [n,f] of files.entries()){
+   const required=!!f.data.phase3_transfer_id;
+   await require('../media/policy').receipt(tx,f,'MODERATE_FILE',{required});
+   if(i.stage!=='SCRIPT')await require('../media/policy').receipt(tx,f,'MARK_VIDEO',{variant:n?'preview':'final',required});
+  }
   if((i.stage==='FINAL'||i.stage!=='SCRIPT'&&await require('./customization-state').get(tx,p))&&files[0].data.content_sha256===files[1].data.content_sha256)throw error('DISTINCT_PREVIEW_REQUIRED',409);
   if(p.current_status==='ACCEPTED')throw error('FINAL_ALREADY_ACCEPTED',409);const revision=(p.data.revisions[i.stage]||0)+1;
   const v=await insert(tx,a,'VERSION',p.id,p.order_id,'IN_REVIEW',{stage:i.stage,revision,file_id:i.file_id,preview_file_id:i.preview_file_id,basis_version_id:basis,note:i.note,review:null});
@@ -187,6 +227,7 @@ function createProductionRepository(db,{resolvePrincipal=async()=>null}={}){
  });},
  async evidence(ctx,{record_id}){return db.withTransaction(async tx=>{const a=await actor(tx,ctx);await reviewer(tx,a,null);const p=await locked(tx,record_id,'PROJECT'),row=await one(tx,"SELECT * FROM supply_assets WHERE id=? AND current_status='READY' FOR SHARE",[p.data.evidence_asset_id]);if(!row)throw error('EVIDENCE_NOT_READY',409);return row;});},
  };
+ Object.assign(api,require('../phase3/handover').handoverMethods({db,actor,locked,access,usable,insert}));
  const customization=require('./customization-workflow').createCustomizationWorkflow({db,actor,locked,project,access,reviewer,load,save,insert,command,match,usable,deliveryFile});Object.assign(api,customization.api);
  return Object.freeze(api);
 }

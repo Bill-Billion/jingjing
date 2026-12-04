@@ -226,9 +226,9 @@ void main() {
         ModalRoute.of(tester.element(find.byType(MainScaffold)))?.settings.name,
         '/my');
     expect(find.text('旧业务入口'), findsNothing); // Old private routes are removed.
-    await tester.scrollUntilVisible(find.text('认证与成长'), 300,
+    await tester.scrollUntilVisible(find.text('信用与成长'), 300,
         scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.text('认证与成长'));
+    await tester.tap(find.text('信用与成长'));
     await frames(tester);
     await tester.scrollUntilVisible(find.text('账号与机构'), 300,
         scrollable: find.byType(Scrollable).first);
@@ -555,9 +555,9 @@ void main() {
         findsOneWidget);
     await tester.tap(find.byKey(const Key('app-tab-4')));
     await frames(tester);
-    await tester.scrollUntilVisible(find.text('认证与成长'), 300,
+    await tester.scrollUntilVisible(find.text('信用与成长'), 300,
         scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.text('认证与成长'));
+    await tester.tap(find.text('信用与成长'));
     await frames(tester);
     await tester.scrollUntilVisible(find.text('账号与机构'), 300,
         scrollable: find.byType(Scrollable).first);

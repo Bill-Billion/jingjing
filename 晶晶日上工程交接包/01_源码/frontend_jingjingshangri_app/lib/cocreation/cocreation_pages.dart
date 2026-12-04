@@ -1041,7 +1041,8 @@ class _CocreationState extends CommunityPageState<_Cocreation> {
               purpose: 'AVATAR_MATERIAL',
               ids: materials,
               maxFiles: 20,
-              enabled: enabled && canEdit,
+              controlsBusy: materialBusy,
+              enabled: super.enabled && !checking && canEdit,
               onBusy: (v) => setState(() => materialBusy = v),
               onChanged: canEdit
                   ? (v) => setState(() {

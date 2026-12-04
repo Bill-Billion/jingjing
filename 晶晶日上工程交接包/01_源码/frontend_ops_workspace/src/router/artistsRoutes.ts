@@ -2,6 +2,7 @@ import type { RouteRecordRaw } from 'vue-router'
 const component = () => import('@/views/ArtistsView.vue')
 const route = (path:string,name:string,artistsView:string,title:string):RouteRecordRaw => ({path,name,component,meta:{artistsView,title}})
 export const artistsRoutes:RouteRecordRaw[] = [
+ {path:'/artists/reviews/phase3/:recordId?',name:'artists-phase3-review',component:()=>import('@/views/Phase3ReviewsView.vue'),meta:{title:'定妆照与模卡独立审核'}},
  route('/artists/people','artists-people','people','真人与数字人'),
  route('/artists/people/new','artists-new-person','person-new','建立本人档案'),
  route('/artists/catalog/:listingId','artists-public-detail','catalog','公开艺人详情'),

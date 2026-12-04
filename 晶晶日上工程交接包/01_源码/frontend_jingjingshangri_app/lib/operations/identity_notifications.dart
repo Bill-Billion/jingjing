@@ -3,8 +3,14 @@ import 'package:provider/provider.dart';
 import '../account/account_api.dart';
 import '../account/account_session.dart';
 import '../account/account_theme.dart';
+import '../artists/artists_api.dart';
 import '../engagement/community_support.dart';
 import '../trade/trade_widgets.dart';
+import '../production/production_api.dart';
+import '../production/production_models.dart';
+import '../production/production_widgets.dart' show productionVersionTitle;
+
+import '../support/tickets.dart' show supportTicket;
 import 'operation_api.dart';
 import 'operation_models.dart';
 import 'operation_widgets.dart';
@@ -65,6 +71,17 @@ String? notificationTargetRoute(Map<String, dynamic> target) {
   };
 }
 
+String? productionNotificationAction(ProductionRecord version,
+    ProductionRecord project, {required String party, required bool owner}) {
+  if (!owner || !project.buyer(party) || version.kind != 'VERSION' ||
+      version.projectId != project.id || version.status != 'APPROVED' ||
+      !version.current(project) || version.accepted(project) ||
+      !['READY', 'IN_PROGRESS'].contains(project.status)) {
+    return null;
+  }
+  return '审阅当前${productionStages[version.stage]}版本';
+}
+
 class IdentityNotificationsPage extends StatelessWidget {
   const IdentityNotificationsPage({super.key, this.embedded = false});
   final bool embedded;
@@ -105,6 +122,9 @@ class _NotificationsState extends State<_Notifications> {
   int? cursor;
   bool busy = false, unread = false;
   int ticket = 0;
+  final verifiedActions = <int, ({String title, String next})>{};
+  bool readingActions = false;
+  bool actionsOnly = false;
   final seen = <int>{};
   List<Map<String, dynamic>> get pending => widget.session.operationsPending
       .where((op) => (op['path'] as String).contains('/notifications/'))
@@ -123,6 +143,8 @@ class _NotificationsState extends State<_Notifications> {
       rows = [];
       cursor = null;
       snapshot = null;
+      verifiedActions.clear();
+      readingActions = false;
     } else {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && visible == true) load();
@@ -158,6 +180,8 @@ class _NotificationsState extends State<_Notifications> {
         cursor = null;
         snapshot = null;
         countError = null;
+        verifiedActions.clear();
+        readingActions = false;
         seen.clear();
       }
     });
@@ -190,6 +214,7 @@ class _NotificationsState extends State<_Notifications> {
           rows = [...rows, ...items];
           cursor = d['next_cursor'];
         });
+        if (actionsOnly) await loadActions(t);
       }
     } catch (e) {
       if (mounted && t == ticket) setState(() => error = communityError(e));
@@ -236,12 +261,77 @@ class _NotificationsState extends State<_Notifications> {
     }
   }
 
+  Future<void> loadActions(int request) async {
+    final session = widget.session;
+    final epoch = session.epoch;
+    final party = session.partyId;
+    if (party == null || readingActions) return;
+    setState(() { verifiedActions.clear(); readingActions = true; });
+    bool current() => mounted && visible != false && ticket == request &&
+        session.epoch == epoch && session.partyId == party;
+    final targets = <String>{};
+    try {
+      for (final row in List.of(rows)) {
+        if (!current()) return;
+        final target = communityMap(row['target']);
+        final id = target['record_id'] as String, domain = target['domain'];
+        if (!targets.add('$domain/$id')) continue;
+        ({String title, String next})? action;
+        try {
+          if (domain == 'SUPPORT') {
+            final item = supportTicket(await session.read('/api/v1/support/tickets/$id', actingParty: party), session);
+            if (item['id'] == id && item['current_status'] == 'NEEDS_INFO') {
+              action = (title: item['title'] as String, next: '按客服要求补充说明或附件');
+            }
+          } else if (domain == 'PRODUCTION' && session.isOwner &&
+              ['VERSION_CREATED', 'INDEPENDENT_REVIEW'].contains(row['event_code'])) {
+            final production = ProductionApi(session);
+            final version = await production.record(id);
+            if (version.kind == 'VERSION' && version.projectId != null) {
+              final project = await production.record(version.projectId!, kind: 'PROJECT');
+              final next = productionNotificationAction(version, project, party: party, owner: session.isOwner);
+              if (next != null) action = (title: productionVersionTitle(version), next: next);
+            }
+          }
+        } on AccountError {
+          // An inaccessible or superseded target cannot become an action.
+        }
+        if (current() && action != null) setState(() => verifiedActions[row['id']] = action!);
+      }
+    } finally {
+      if (mounted && ticket == request) setState(() => readingActions = false);
+    }
+  }
+
+  Future<String> _artistUpdateRoute(String avatarId) async {
+    final artists = ArtistsApi(widget.session);
+    String? cursor;
+    final seen = <String>{};
+    do {
+      final people = await artists.people(cursor: cursor);
+      for (final person in people.items) {
+        final detail = await artists.person(person.id);
+        if (detail.avatars.any((avatar) => avatar.id == avatarId)) {
+          return '/artists/avatar?personId=${person.id}&avatarId=$avatarId';
+        }
+      }
+      cursor = people.cursor;
+      if (cursor != null && !seen.add(cursor)) break;
+    } while (cursor != null);
+    throw const AccountError(404, 'ARTIST_AVATAR_NOT_FOUND');
+  }
+
   Future<void> open(Map<String, dynamic> n) async {
     setState(() => busy = true);
     try {
       final target = communityMap(n['target']);
-      final route = notificationTargetRoute(target) ??
-          (await api.source(target['domain'], target['record_id'])).route;
+      final eventCode = n['event_code'] as String;
+      final artistUpdate = target['domain'] == 'SUPPLY' &&
+          (eventCode.startsWith('ARTIST_CARD_') || eventCode.startsWith('ARTIST_PORTRAITS_'));
+      final route = artistUpdate
+          ? await _artistUpdateRoute(target['record_id'])
+          : notificationTargetRoute(target) ??
+              (await api.source(target['domain'], target['record_id'])).route;
       if (!mounted) return;
       await Navigator.pushNamed(context, route);
       if (mounted && visible == true) await load();
@@ -300,7 +390,25 @@ class _NotificationsState extends State<_Notifications> {
                                   ? AccountTheme.text : AccountTheme.muted),
                           child: Text('${c.value}${snapshot == null ? '' : ' · ${c.key == null ? snapshot!['total'] : communityMap(snapshot!['channels'])[c.key]}'}')))),
           ])),
-      SwitchListTile(
+      Wrap(spacing: 8, children: [
+        ChoiceChip(label: const Text('通知记录'), selected: !actionsOnly,
+            onSelected: locked ? null : (_) => setState(() => actionsOnly = false)),
+        ChoiceChip(label: const Text('可继续办理'), selected: actionsOnly,
+            onSelected: locked || readingActions ? null : (_) {
+              setState(() { actionsOnly = true; });
+              if (unread) {
+                unread = false;
+                load();
+              } else {
+                loadActions(ticket);
+              }
+            }),
+      ]),
+      if (actionsOnly)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: Text('核对当前已读入通知的制作审阅和客服补件。已读通知也可以对应待办。')),
+      if (!actionsOnly) SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('只看未读'),
           value: unread,
@@ -336,7 +444,10 @@ class _NotificationsState extends State<_Notifications> {
                   : () => write(op['path'], communityMap(op['body']),
                       recovery: true)),
         ]),
-      for (final n in rows)
+      if (actionsOnly && readingActions) const LinearProgressIndicator(),
+      if (actionsOnly && !readingActions && !busy && verifiedActions.isEmpty)
+        const Text('当前已读入的通知中，尚未核对到可办的制作审阅或客服补件。'),
+      for (final n in rows.where((n) => !actionsOnly || verifiedActions.containsKey(n['id'])))
         Container(
             decoration: const BoxDecoration(border: Border(
                 bottom: BorderSide(color: AccountTheme.border))),
@@ -352,8 +463,11 @@ class _NotificationsState extends State<_Notifications> {
               const SizedBox(width: 12),
               Expanded(child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(operationEvent(n['event_code']),
+                Text(verifiedActions[n['id']]?.title ?? operationEvent(n['event_code']),
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                if (verifiedActions[n['id']] case final action?)
+                  Text(action.next, style: const TextStyle(color: AccountTheme.accent)),
+
                 const SizedBox(height: 4),
                 Text(notificationChannels[n['channel']]!,
                     style: const TextStyle(fontSize: 12, color: AccountTheme.muted)),

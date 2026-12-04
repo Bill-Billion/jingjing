@@ -41,12 +41,14 @@ class ArtistPublicPortrait extends StatefulWidget {
       required this.listing,
       this.media,
       this.aspectRatio = 1,
+      this.previewEdge = 640,
       this.circular = false,
       this.onUnavailable});
   final AccountSession session;
   final Map<String, dynamic> listing;
   final ArtistPublicMedia? media;
   final double aspectRatio;
+  final int previewEdge;
   final bool circular;
   final VoidCallback? onUnavailable;
 
@@ -97,7 +99,8 @@ class _ArtistPublicPortraitState extends State<ArtistPublicPortrait> {
     }
     if (oldWidget.session != widget.session ||
         oldWidget.listing != widget.listing ||
-        oldWidget.media != widget.media) {
+        oldWidget.media != widget.media ||
+        oldWidget.previewEdge != widget.previewEdge) {
       _context = _currentContext;
       unawaited(_load());
     }
@@ -126,8 +129,8 @@ class _ArtistPublicPortraitState extends State<ArtistPublicPortrait> {
       artistRequire(media.listingId == listing['listing_id']);
       final portrait = media.portrait;
       if (portrait == null) return;
-      final bytes = await api.publicPreview(media.listingId, portrait.id,
-          metadata: portrait);
+      final bytes = await api.publicPortraitPreview(
+          media.listingId, portrait, widget.previewEdge);
       if (!current()) return;
       final image = await _verifiedImage(bytes, portrait.type, width: 256);
       if (!current()) {
