@@ -5,7 +5,7 @@ import { privatePhase3 } from '@/api/modules/phase3'
 import { usePhase3 } from '@/composables/usePhase3'
 import ApiErrorAlert from './ApiErrorAlert.vue'
 
-const props = defineProps<{ path: string; label: string; independent?: boolean; revision?: number; reviewVideo?: boolean; handover?: boolean }>()
+const props = defineProps<{ path: string; label: string; independent?: boolean; revision?: number; reviewVideo?: boolean; handover?: boolean; contentSha256?: string }>()
 const url = ref(''), mime = ref('')
 let discard: (() => Promise<void>) | undefined
 function revoke() {
@@ -14,12 +14,15 @@ function revoke() {
   void discard?.()
   discard = undefined
 }
-const ui = usePhase3(revoke, () => [props.path, props.revision, props.independent, props.reviewVideo, props.handover].join(':'))
+const ui = usePhase3(revoke, () => [props.path, props.revision, props.independent, props.reviewVideo, props.handover, props.contentSha256].join(':'))
 watch(() => ui.error.value, error => { if (error) revoke() })
 async function read(save: boolean) {
   revoke()
   await ui.run(async (i, signal) => {
-    if (props.handover) return { file: await readHandoverMaterial(i, props.path, signal) }
+    if (props.handover) {
+      if (!props.contentSha256) throw new Error('缺少素材校验值，请重新读取交接记录。')
+      return { file: await readHandoverMaterial(i, props.path, signal, props.contentSha256) }
+    }
     if (!props.reviewVideo) return { file: await privatePhase3(i, props.path, !!props.independent, signal) }
     const staged = await stageIndependentReviewVideo(i, props.path, signal)
     if (signal.aborted) { await staged.discard(); signal.throwIfAborted() }

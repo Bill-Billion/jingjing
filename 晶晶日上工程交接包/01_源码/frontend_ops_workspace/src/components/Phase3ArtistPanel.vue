@@ -14,6 +14,9 @@ const endpoint = computed(() => artistScope(props.person.id, props.avatar))
 const foundation = ref<Foundation | null>(null), portraits = ref<Portrait | null>(null), cards = ref<Card[]>([])
 const cardCursor = ref<string | null>(null), services = ref<ServiceStates | null>(null)
 const variants = ref<ArtistRecord[]>([]), grants = ref<ArtistRecord[]>([])
+type CardGrant = { id: string; valid_until: string }
+type CardPage = Page<Card> & { archive_grants?: CardGrant[] }
+const archiveGrants = ref<CardGrant[]>([])
 const look = ref(''), voice = ref(''), cardConsent = ref(''), portraitConsent = ref(''), source = ref('')
 const photo = ref<string[]>([]), document = ref<string | null>(null), video = ref<string | null>(null)
 const references = ref<Partial<Record<Position, string>>>({})
@@ -24,6 +27,7 @@ const portraitOperation = ref<ReturnType<typeof command> | null>(null)
 const ui = usePhase3(() => {
   foundation.value = portraits.value = services.value = null
   cards.value = variants.value = grants.value = []
+  archiveGrants.value = []
   look.value = voice.value = cardConsent.value = portraitConsent.value = source.value = notice.value = portraitNotice.value = ''
   photo.value = []; document.value = video.value = null; references.value = {}
   replacement.value = undefined; cardCursor.value = null; smallPending.value = undefined; portraitOperation.value = null
@@ -32,7 +36,6 @@ const adult = computed(() => props.person.current_status === 'ACTIVE' && props.p
 const editable = computed(() => props.canManage && adult.value && !ui.busy.value && !ui.pending.value && !smallPending.value)
 const looks = computed(() => variants.value.filter(v => v.kind === 'LOOK'))
 const voices = computed(() => variants.value.filter(v => v.kind === 'VOICE'))
-const archiveGrants = computed(() => grants.value.filter(v => v.kind === 'CONSENT' && v.data.features.includes('FACE') && v.data.purposes.includes('PRIVATE_ARCHIVE') && v.data.grantee_party_id === props.person.owner_party_id))
 const generationGrants = computed(() => grants.value.filter(v => v.kind === 'CONSENT' && v.data.features.includes('FACE') && v.data.purposes.includes('NEW_GENERATION')))
 const referencePositions = computed(() => !props.self ? [] : portraits.value
   ? (portraits.value.replaceable_positions ?? []).filter(position => Object.hasOwn(positions, position))
@@ -64,13 +67,15 @@ async function load() {
       return all
     }
     const [saved, group, serviceStates, lookRows, voiceRows, rights] = await Promise.all([
-      phase3<Page<Card>>(i, withCursor(endpoint.value + '/card-imports', null), { signal }),
+      phase3<CardPage>(i, withCursor(endpoint.value + '/card-imports', null), { signal }),
       phase3<Portrait | null>(i, endpoint.value + '/portraits', { signal }),
       phase3<ServiceStates>(i, '/artists/phase3/services', { signal }),
-      records('LOOK'), records('VOICE'), records('CONSENT'),
+      records('LOOK'), records('VOICE'), props.self ? records('CONSENT') : Promise.resolve([]),
     ])
     signal.throwIfAborted()
     cards.value = saved.items; cardCursor.value = saved.next_cursor; services.value = serviceStates
+    archiveGrants.value = (saved.archive_grants ?? []).filter(grant =>
+      /^[a-f0-9-]{36}$/.test(grant.id) && Date.parse(grant.valid_until) > Date.now())
     observePortrait(group)
     variants.value = [...lookRows, ...voiceRows].filter(v => v.current_status === 'RECORDED')
     grants.value = rights.filter(v => v.kind === 'CONSENT' && v.current_status === 'APPROVED' && Date.parse(v.data.valid_from) <= Date.now() && Date.parse(v.data.valid_until) > Date.now())
@@ -245,7 +250,7 @@ function updatePortrait(action: 'resume' | 'supplements') {
           <button v-if="video" type="button" class="outline" :disabled="!editable" @click="video = null">移除短片引用</button>
           <button type="button" class="outline" :disabled="!editable" @click="clearCard">清空模卡表单</button>
         </div>
-        <label>本人私档授权<select v-model="cardConsent" :disabled="!editable"><option value="">选择当前有效授权</option><option v-for="grant in archiveGrants" :key="grant.id" :value="grant.id">{{ grantLabel(grant) }}</option></select></label>
+        <label>本人私档授权<select v-model="cardConsent" :disabled="!editable"><option value="">选择当前有效授权</option><option v-for="grant in archiveGrants" :key="grant.id" :value="grant.id">本人私档授权 · 至 {{ new Date(grant.valid_until).toLocaleDateString('zh-CN') }}</option></select></label>
         <label>真实来源与许可说明<textarea v-model="source" maxlength="2000" :disabled="!editable"/></label>
         <button type="button" class="primary" :disabled="!editable || !photo.length || !cardConsent || !source.trim()" @click="submitCard">{{ replacement ? '提交原模卡补件' : '送审现成模卡' }}</button>
       </details>

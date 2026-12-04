@@ -165,7 +165,7 @@ const needsConfirmation=computed(()=>['CONSENT','DELEGATION','HALO','LISTING','R
       <h3>已审核模卡与已交付定妆照</h3>
       <button type="button" class="outline" :disabled="!form.avatar_id || !validSupplyId(form.consent_id?.trim()) || listingReading" @click="readListingOptions">读取当前数字人的可选预览</button>
       <p v-if="listingError" role="alert">{{ listingError }}</p>
-      <p v-if="listingOptions.length" class="muted">添加后仍须提交本次公开申请并通过审核。定妆照可明确选作原尺寸预览，缩略封面暂不可选。</p>
+      <p v-if="listingOptions.length" class="muted">添加后仍须提交公开申请并通过审核。正面半身照可作为本次展示封面，也可改选其他图片。</p>
       <p v-if="includesGenerated" class="muted">此申请附带公开标签“AI 生成定妆照”。</p>
       <div v-for="item in listingOptions" :key="item.asset.id" class="supply-actions">
         <span>{{ item.label }}</span>

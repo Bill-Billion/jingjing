@@ -39399,6 +39399,17 @@ components:
                 $ref: '#/components/schemas/P3Card'
               minItems: 0
               maxItems: 100
+            archive_grants:
+              description: Current avatar archive authorization choices on the first page. Evidence and terms stay private.
+              type: array
+              maxItems: 100
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, valid_until]
+                properties:
+                  id: {type: string, format: uuid}
+                  valid_until: {type: string, format: date-time}
             next_cursor:
               anyOf:
               - type: string

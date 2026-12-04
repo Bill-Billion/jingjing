@@ -35,7 +35,7 @@ class _Phase3ArtistPanelState extends State<Phase3ArtistPanel> {
   late final path = Phase3Api.artist(widget.person.id, widget.avatar);
   final source = TextEditingController();
   Map<String, dynamic>? foundation, group, services, replacement;
-  List<Map<String, dynamic>> cards = [];
+  List<Map<String, dynamic>> cards = [], cardGrants = [];
   List<ArtistRecord> looks = [], voices = [], grants = [];
   List<String> photos = [], document = [], video = [];
   final references = <String, String>{};
@@ -84,6 +84,7 @@ class _Phase3ArtistPanelState extends State<Phase3ArtistPanel> {
   void reset() {
     foundation = group = services = replacement = null;
     cards = [];
+    cardGrants = [];
     looks = [];
     voices = [];
     grants = [];
@@ -154,7 +155,7 @@ class _Phase3ArtistPanelState extends State<Phase3ArtistPanel> {
         final page = await api.read('$path/card-imports');
         final readiness = await api.read('/api/v1/artists/phase3/services');
         final variants = await Future.wait([
-          for (final kind in ['LOOK', 'VOICE', 'CONSENT'])
+          for (final kind in ['LOOK', 'VOICE', if (self) 'CONSENT'])
             artists.allRecords(widget.person.id, kind),
         ]);
         if (!mounted || !api.current || !widget.canManage) return;
@@ -166,7 +167,14 @@ class _Phase3ArtistPanelState extends State<Phase3ArtistPanel> {
           services = readiness;
           looks = variants[0].where(versionApplies).toList();
           voices = variants[1].where(versionApplies).toList();
-          grants = variants[2]
+          cardGrants = (page['archive_grants'] as List? ?? [])
+              .map(phase3Map)
+              .where((grant) =>
+                  artistId(grant['id']) &&
+                  grant['valid_until'] is String &&
+                  (DateTime.tryParse(grant['valid_until'])?.isAfter(now) ?? false))
+              .toList();
+          grants = (self ? variants[2] : const <ArtistRecord>[])
               .where((r) =>
                   (r.avatarId == null || r.avatarId == widget.avatar) &&
                   r.status == 'APPROVED' &&
@@ -610,8 +618,20 @@ class _Phase3ArtistPanelState extends State<Phase3ArtistPanel> {
                                 }))
                       ]),
               ],
-              pick('本人私档授权', cardConsent, rights('PRIVATE_ARCHIVE'), rightTitle,
-                  (id) => setState(() => cardConsent = id)),
+              DropdownButtonFormField<String>(
+                  key: ValueKey([cardConsent, ...cardGrants.map((g) => g['id'])].join()),
+                  initialValue: cardGrants.any((g) => g['id'] == cardConsent)
+                      ? cardConsent
+                      : null,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: '本人私档授权'),
+                  items: [
+                    for (final grant in cardGrants)
+                      DropdownMenuItem(
+                          value: grant['id'] as String,
+                          child: Text('有效至 ${tradeDate(grant['valid_until'])}')),
+                  ],
+                  onChanged: editable ? (id) => setState(() => cardConsent = id) : null),
               TextField(
                   controller: source,
                   maxLength: 2000,

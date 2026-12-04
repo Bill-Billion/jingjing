@@ -52,6 +52,27 @@ function cardView(r) {
   return {id:r.id,avatar_id:r.scope_id,person_id:r.data.person_id,object_version:r.object_version,status:r.current_status,material:r.data.material,review_note:r.data.review_note};
 }
 
+async function cardGrants(tx,p,avatarId) {
+  const at=await C.now(tx);
+  try { P.adult(p,at); }
+  catch (e) {
+    if (![403,409].includes(e.status)) throw e;
+    return [];
+  }
+  const [rows]=await tx.execute(`SELECT * FROM artist_records
+    WHERE person_id=? AND avatar_id=? AND kind='CONSENT' AND current_status='APPROVED'
+      AND JSON_UNQUOTE(JSON_EXTRACT(data_json,'$.grantee_party_id'))=?
+      AND JSON_CONTAINS(data_json,JSON_QUOTE('FACE'),'$.features')
+      AND JSON_CONTAINS(data_json,JSON_QUOTE('PRIVATE_ARCHIVE'),'$.purposes')
+      AND JSON_UNQUOTE(JSON_EXTRACT(data_json,'$.valid_from'))<=?
+      AND JSON_UNQUOTE(JSON_EXTRACT(data_json,'$.valid_until'))>?
+    ORDER BY created_at DESC,id DESC LIMIT 100 FOR SHARE`,[p.id,avatarId,p.owner_party_id,at,at]);
+  return rows.map(raw=>{
+    const grant=C.checked(raw);
+    return {id:grant.id,valid_until:grant.data.valid_until};
+  });
+}
+
 async function cardValid(tx,p,avatarId,material) {
   shape(material,['photo_asset_ids','document_asset_id','display_video_asset_id','consent_id','source_note']);
   P.list(material.photo_asset_ids,id,12);
@@ -121,7 +142,8 @@ function createArtistPhase3(db,resolvePrincipal) {
           try { items.push(await checkedCard(tx,p,r)); }
           catch (e) { if (e.code!=='PHASE3_CARD_MATERIAL_RESTRICTED') throw e; }
         }
-        return {items,next_cursor:rows.length>limit?rows[limit-1].id:null};
+        return {items,next_cursor:rows.length>limit?rows[limit-1].id:null,
+          ...(!after?{archive_grants:await cardGrants(tx,p,input.avatar_id)}:{})};
       });
     },
     async submitCard(ctx,input) {

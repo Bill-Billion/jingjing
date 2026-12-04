@@ -300,6 +300,48 @@ try {
     } finally { globalThis.fetch = realFetch }
   })
 
+  await test('single handover preview and save require the listed digest', async () => {
+    const bytes = Uint8Array.of(7, 8)
+    const path = api.projectScope(id(42)) + '/handover/materials/' + id(43) + '/content'
+    const saved = [], urls = []
+    const originalDocument = globalThis.document
+    const originalURL = URL.createObjectURL
+    const originalRevoke = URL.revokeObjectURL
+    const digest = createHash('sha256').update(bytes).digest('hex')
+    const mounts = []
+    let calls = 0
+    try {
+      globalThis.fetch = async () => {
+        calls++
+        return new Response(bytes, {status:206, headers:{
+          'Content-Type':'text/plain','Content-Length':'2','Content-Range':'bytes 0-1/2',
+        }})
+      }
+      URL.createObjectURL = () => {
+        urls.push('blob:synthetic-handover')
+        return urls.at(-1)
+      }
+      URL.revokeObjectURL = () => {}
+      globalThis.document = {createElement: () => ({click() { saved.push(this.href) }})}
+      for (const contentSha256 of [undefined, '0'.repeat(64), digest]) {
+        const mounted = await mountPhase3('/src/components/Phase3PrivateAsset.vue',
+          {path, label:'synthetic', handover:true, contentSha256})
+        mounts.push(mounted)
+        await mounted.state.read(false)
+        await mounted.state.read(true)
+      }
+      assert.equal(calls, 4)
+      assert.deepEqual(urls, ['blob:synthetic-handover', 'blob:synthetic-handover'])
+      assert.deepEqual(saved, ['blob:synthetic-handover'])
+    } finally {
+      mounts.forEach(m => m.close())
+      URL.createObjectURL = originalURL
+      URL.revokeObjectURL = originalRevoke
+      globalThis.document = originalDocument
+      globalThis.fetch = realFetch
+    }
+  })
+
   await test('RECHECK requires a current pending candidate and a server action', () => {
     const review = {allowed_actions:['RECHECK','RETURN'], max_attempts_per_position:2}
     const slot = {state:'AUDIT_PENDING', candidate_asset_id:id(11), attempts:[{candidate_asset_id:id(11)}]}

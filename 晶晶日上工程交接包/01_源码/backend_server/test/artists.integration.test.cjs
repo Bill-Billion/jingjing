@@ -89,7 +89,10 @@ test('artist rights and delegated access in isolated MySQL',{skip:!process.env.J
    {photo_asset_ids:[face.id],document_asset_id:null,display_video_asset_id:null,consent_id:grant.id,source_note:'synthetic proven provenance'},
    artist.personal_party_id,headers()));
   assert.equal(card.status,'IN_REVIEW');
-  assert.equal(ok(await p3('GET',root+'/card-imports','P3CardPageResponse')).items[0].id,card.id);
+  const cardPage=ok(await p3('GET',root+'/card-imports','P3CardPageResponse'));
+  assert.equal(cardPage.items[0].id,card.id);
+  assert.deepEqual(cardPage.archive_grants,[{id:grant.id,valid_until:until}]);
+  assert.equal((await p3('GET',root+'/card-imports','P3CardPageResponse',stranger)).status,404);
   const cardUrl='/phase3/card-imports/'+card.id;
   assert.equal(ok(await p3('GET',cardUrl,'P3CardResponse',reviewer,undefined,null)).id,card.id);
   assert.equal((await p3('GET',cardUrl,'P3CardResponse',stranger,undefined,null)).status,403);

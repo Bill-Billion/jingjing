@@ -1441,7 +1441,7 @@ class _ArtistFormState extends State<_ArtistForm> {
               if (listingOptionsRead && listingOptions.isEmpty)
                 const Text('当前数字人没有符合本次展示规格的已审核材料。'),
               if (listingOptions.isNotEmpty)
-                const Text('添加后仍须提交本次公开申请并通过审核。定妆照可明确选作原尺寸预览，缩略封面暂不可选。'),
+                const Text('添加后仍须提交公开申请并通过审核。正面半身照可作为本次展示封面，也可改选其他图片。'),
               if (files.any((id) => importedListingFiles[id] == true))
                 const Text('此申请附带公开标签“AI 生成定妆照”。'),
               for (final entry in listingOptions.entries) ...[

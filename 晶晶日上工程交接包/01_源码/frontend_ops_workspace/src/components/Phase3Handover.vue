@@ -125,7 +125,7 @@ async function saveSelected() {
       <p v-if="!record.materials.length">当前身份没有可读取的项目材料。</p>
       <ul v-else><li v-for="item in record.materials" :key="item.asset_id">
         <label><input v-model="selected" type="checkbox" :value="item.asset_id" :disabled="ui.busy.value || ui.pending.value">{{ item.title }}</label>
-        <Phase3PrivateAsset v-if="canReadMaterial" :path="materialPath(item.asset_id)" label="项目私有材料" :revision="record.object_version" handover/>
+        <Phase3PrivateAsset v-if="canReadMaterial" :path="materialPath(item.asset_id)" label="项目私有材料" :revision="record.object_version" :content-sha256="item.content_sha256" handover/>
       </li></ul>
       <button v-if="canReadMaterial" type="button" class="outline" :disabled="!selected.length || ui.busy.value || ui.pending.value" @click="saveSelected">重新核权并下载所选材料</button>
       <div v-if="partyState.length" class="trade-fields two">
