@@ -1,3 +1,5 @@
+import '../phase3/phase3_api.dart';
+import '../phase3/phase3_transfer_widget.dart';
 import '../rights/rights_models.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -180,9 +182,16 @@ class _ArtistFormState extends State<_ArtistForm> {
           : 'REVIEW_EVIDENCE';
   Map<String, dynamic>? get pending =>
       _titles.containsKey(mode) ? api.pending(path) : null;
-  bool get unresolvedFile =>
-      detail != null &&
-      api.pending('${api.personPath(detail!.person.id)}/assets') != null;
+  bool get unresolvedFile {
+    final person = detail?.person;
+    if (person == null) return false;
+    try {
+      return api.pending('${api.personPath(person.id)}/assets') != null;
+    } on AccountError {
+      // The picker can finish after the form's identity has been revoked.
+      return false;
+    }
+  }
   bool get locked =>
       busy || fileBusy || portraitBusy || pending != null || unresolvedFile;
   bool get enabled => !locked && !conflict && allowed;
@@ -618,8 +627,8 @@ class _ArtistFormState extends State<_ArtistForm> {
                     ? const ['image/png', 'image/jpeg', 'application/pdf']
                     : const ['image/png', 'image/jpeg'],
                 maxFiles: entry.key == 'model_card_asset_id' ? 1 : 10,
+                controlsBusy: fileBusy,
                 enabled: !busy &&
-                    !fileBusy &&
                     !conflict &&
                     allowed &&
                     (uploadingCategory == null ||
@@ -912,8 +921,10 @@ class _ArtistFormState extends State<_ArtistForm> {
           person: detail!.person,
           purpose: purpose,
           ids: files,
+          allowedMediaTypes: mode != 'VARIANT' ? null : variantKind == 'LOOK'
+              ? const ['image/jpeg', 'image/png'] : const ['audio/wav', 'audio/mpeg'],
+          controlsBusy: fileBusy,
           enabled: !busy &&
-              !fileBusy &&
               pending == null &&
               !conflict &&
               allowed &&
@@ -1099,9 +1110,22 @@ class _ArtistFormState extends State<_ArtistForm> {
               (v) => previous = v == '' ? null : v),
           consentInput(),
           tradeSection('这一版私人材料', [
-            if (self || actions.contains('MANAGE_MATERIALS'))
-              fileInput()
-            else
+            if (self || actions.contains('MANAGE_MATERIALS')) ...[
+              fileInput(),
+              if (detail != null)
+                ExpansionTile(
+                  title: const Text('上传更大的私有脸声原件'),
+                  maintainState: true,
+                  children: [Phase3TransferForm(
+                    key: ValueKey((api.session.epoch, variantKind)),
+                    api: Phase3Api(api.session),
+                    target: detail!.person.id,
+                    purpose: variantKind == 'LOOK' ? 'ARTIST_PHOTO' : 'ARTIST_VOICE',
+                    enabled: enabled && files.length < 30,
+                    onFile: (id) => change(() => files = {...files, id}.toList()),
+                  )],
+                ),
+            ] else
               text('existingMaterials', '本人已提供的材料编号',
                   lines: 2, max: 1500, hint: '多个材料编号以逗号分隔。当前委托未允许代传材料。')
           ]),

@@ -199,6 +199,9 @@ class JingjingShangriApp extends StatelessWidget {
                 const ArtistPeoplePage(),
               '/artists/person' => ArtistPersonPage(
                   personId: uri.queryParameters['personId'] ?? ''),
+              '/artists/avatar' => ArtistAvatarPage(
+                  personId: uri.queryParameters['personId'] ?? '',
+                  avatarId: uri.queryParameters['avatarId'] ?? ''),
               '/artists/records' => ArtistRecordsPage(
                   personId: uri.queryParameters['personId'] ?? '',
                   kind: uri.queryParameters['kind'] ?? 'CONSENT'),

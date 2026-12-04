@@ -172,16 +172,27 @@ class ProductionRecord {
           _text(d['note'], 2000) &&
           (!d.containsKey('last_feedback_id') || _id(d['last_feedback_id'])));
     } else if (r['kind'] == 'FILE') {
-      _keys(d, ['object_key', 'media_type', 'byte_size', 'content_sha256']);
-      productionRequire(_text(d['object_key'], 512) &&
+      _keys(d, ['object_key', 'media_type', 'byte_size', 'content_sha256'],
+          ['phase3_transfer_id', 'declared_purpose', 'upload_origin']);
+      final multipart = _id(d['phase3_transfer_id']);
+      const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      final limit = !multipart ? 52428800 : d['media_type'] != 'video/mp4'
+          ? 20 * 1024 * 1024
+          : d['declared_purpose'] == 'PROJECT_PREVIEW' ? 500000000 : 2000000000;
+      productionRequire((d['phase3_transfer_id'] == null ||
+              multipart && ['DIRECT', 'OPERATOR_ASSISTED'].contains(d['upload_origin'])) &&
+          (d['declared_purpose'] == null ||
+              multipart && ['PROJECT_PREVIEW', 'PROJECT_FINAL', 'PROJECT_DOCUMENT'].contains(d['declared_purpose'])) &&
+          _text(d['object_key'], 512) &&
           [
             'text/plain',
             'video/mp4',
             'audio/mpeg',
             'image/png',
-            'application/pdf'
+            'application/pdf',
+            if (multipart) docx,
           ].contains(d['media_type']) &&
-          _number(d['byte_size'], min: 1, max: 52428800) &&
+          _number(d['byte_size'], min: 1, max: limit) &&
           _hash(d['content_sha256']));
     } else if (r['kind'] == 'FEEDBACK') {
       _keys(d, ['version_id', 'stage', 'decision', 'note', 'checklist'],

@@ -72,6 +72,11 @@ const additionalBusinessPrefixes = [
   '/api/v1/invoices/',
 ];
 
+final _phase3Path = RegExp(
+    r'^/api/v1/(?:artists/(?:people/[a-f0-9-]{36}/avatars/[a-f0-9-]{36}/(?:foundation|portraits|card-imports)|phase3/.+)|production/projects/[a-f0-9-]{36}/(?:handover(?:/.*)?|assignee-options)|media/transfers(?:/.*)?)$');
+
+bool phase3RequestPath(String path) => _phase3Path.hasMatch(path);
+
 bool _privateRequestPath(String path) => [
       '/api/v1/customization-requests',
       '/api/v1/artists/',
@@ -245,6 +250,8 @@ class AccountApi {
   String _newKey() =>
       'app-${List.generate(24, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
 
+  String get transferEndpoint => _dio.options.baseUrl;
+
   Future<Map<String, dynamic>> request(
     String method,
     String path, {
@@ -258,6 +265,7 @@ class AccountApi {
     Uint8List? bytes,
     void Function(int sent, int total)? onSendProgress,
     FutureOr<void> Function(Map<String, dynamic>)? validate,
+    CancelToken? cancelToken,
   }) async {
     final started = _supplyEpoch;
     final store = _tradeRecovery;
@@ -305,7 +313,7 @@ class AccountApi {
       }
     }
     return _request(method, path,
-        accountId: recoverable ? accountId : null,
+        accountId: recoverable || phase3RequestPath(path) ? accountId : null,
         token: token,
         party: party,
         body: body,
@@ -314,7 +322,8 @@ class AccountApi {
         operationKey: operationKey,
         bytes: bytes,
         onSendProgress: onSendProgress,
-        validate: validate);
+        validate: validate,
+        cancelToken: cancelToken);
   }
 
   Future<Map<String, dynamic>> _request(
@@ -330,6 +339,7 @@ class AccountApi {
     Uint8List? bytes,
     void Function(int sent, int total)? onSendProgress,
     FutureOr<void> Function(Map<String, dynamic>)? validate,
+    CancelToken? cancelToken,
   }) {
     // This POST is a private, ephemeral read. Keep its body out of command
     // fingerprints, retry state and persistent recovery.
@@ -352,10 +362,27 @@ class AccountApi {
         !(method == 'POST' && path == '/api/v1/privacy/usage/pulse');
     if (operationKey != null &&
         (!writing ||
-            !RegExp(r'^/api/v1/cocreation/(?:rooms/[0-9a-f-]{36}/invite-links|invite-links/(?:claim|[0-9a-f-]{36}/revoke))$')
-                .hasMatch(path) ||
+            !phase3RequestPath(path) &&
+                !RegExp(r'^/api/v1/cocreation/(?:rooms/[0-9a-f-]{36}/invite-links|invite-links/(?:claim|[0-9a-f-]{36}/revoke))$')
+                    .hasMatch(path) ||
             !RegExp(r'^app-[a-f0-9]{48}$').hasMatch(operationKey))) {
       return Future.error(const AccountError(400, 'INVALID_OPERATION_KEY'));
+    }
+    // Multipart recovery owns its own write-ahead keys and reads the server
+    // before deciding whether the previous version needs to be replayed.
+    if (path == '/api/v1/media/transfers' ||
+        path.startsWith('/api/v1/media/transfers/')) {
+      if (writing && operationKey == null) {
+        return Future.error(const AccountError(400, 'INVALID_OPERATION_KEY'));
+      }
+      return _send(method, path,
+          token: token,
+          phase3AccountId: accountId,
+          party: party,
+          body: body,
+          version: version,
+          key: operationKey,
+          cancelToken: cancelToken);
     }
     final supply = _privateRequestPath(path) && !usage;
     final started = _supplyEpoch;
@@ -411,6 +438,7 @@ class AccountApi {
       }
       return _send(method, path,
           token: token,
+          phase3AccountId: phase3RequestPath(path) ? accountId : null,
           party: party,
           body: body,
           query: query,
@@ -456,7 +484,7 @@ class AccountApi {
           key: key);
     }
 
-    final durable = writing && accountId != null && _tradeRecovery != null;
+    final durable = writing && !phase3RequestPath(path) && !path.endsWith('/distance-location') && accountId != null && _tradeRecovery != null;
     Map<String, dynamic> recoveryRow() => {
           'account': accountId,
           'party': party,
@@ -556,6 +584,7 @@ class AccountApi {
     String method,
     String path, {
     String? token,
+    String? phase3AccountId,
     String? party,
     Map<String, dynamic>? body,
     Map<String, dynamic>? query,
@@ -563,6 +592,7 @@ class AccountApi {
     String? key,
     Uint8List? bytes,
     void Function(int sent, int total)? onSendProgress,
+    CancelToken? cancelToken,
   }) async {
     final uri = Uri.tryParse(_dio.options.baseUrl);
     if (uri == null ||
@@ -576,7 +606,11 @@ class AccountApi {
         data: bytes ?? body,
         queryParameters: query,
         onSendProgress: onSendProgress,
-        options: Options(method: method, headers: {
+        cancelToken: cancelToken,
+        options: Options(method: method,
+            receiveTimeout: phase3RequestPath(path) && path.endsWith('/complete')
+                ? const Duration(seconds: 190) : null,
+            headers: {
           'Content-Type':
               bytes == null ? 'application/json' : 'application/octet-stream',
           if (token != null) 'Authorization': 'Bearer $token',
@@ -587,6 +621,20 @@ class AccountApi {
       );
       final status = response.statusCode ?? 0;
       final envelope = response.data;
+      if (status >= 200 && status < 300 && phase3RequestPath(path)) {
+        final meta = envelope is Map ? envelope['meta'] : null;
+        if (meta is! Map ||
+            meta['actor'] is! Map ||
+            meta['actor']['account_id'] != phase3AccountId ||
+            phase3AccountId == null ||
+            meta['acting_party'] != party ||
+            meta['request_id'] is! String ||
+            envelope is! Map ||
+            !envelope.containsKey('data')) {
+          throw AccountError(status, 'INVALID_RESPONSE', uncertain: method != 'GET');
+        }
+        if (method == 'GET' && envelope['data'] == null) return {};
+      }
       if (status >= 200 &&
           status < 300 &&
           envelope is Map &&
@@ -627,15 +675,104 @@ class AccountApi {
     }
   }
 
+  Future<Uint8List> readProductionRange(String path, {
+    required String token, required String party, required String variant,
+    required int start, required int end, required int size,
+  }) async {
+    final uri = Uri.tryParse(_dio.options.baseUrl);
+    if (uri == null || !uri.hasAuthority || !['http', 'https'].contains(uri.scheme)) {
+      throw const AccountError(503, 'ACCOUNT_API_NOT_CONFIGURED');
+    }
+    if (!RegExp(r'^/api/v1/production/versions/[a-f0-9-]{36}/content$').hasMatch(path) ||
+        !const {'preview', 'final'}.contains(variant) || start < 0 || end < start ||
+        end >= size || end - start + 1 > 8 * 1024 * 1024) {
+      throw const AccountError(400, 'INVALID_RANGE');
+    }
+    try {
+      final request = await _dio.get<ResponseBody>(path,
+          queryParameters: {'variant': variant},
+          options: Options(responseType: ResponseType.stream, followRedirects: false, headers: {
+            'Authorization': 'Bearer $token',
+            'X-Acting-Party': party,
+            'Range': 'bytes=$start-$end',
+          }));
+      final status = request.statusCode ?? 0;
+      final body = request.data?.stream;
+      if (body == null) throw AccountError(status, 'PRIVATE_CONTENT_MISMATCH');
+      final length = end - start + 1;
+      if (status != 206 ||
+          request.headers.value('content-range') != 'bytes $start-$end/$size' ||
+          request.headers.value('content-length') != '$length' ||
+          request.headers.value('content-type')?.split(';').first != 'video/mp4') {
+        await body.listen((_) {}).cancel();
+        throw AccountError(status, 'PRIVATE_CONTENT_MISMATCH');
+      }
+      final bytes = BytesBuilder(copy: false);
+      await for (final part in body) {
+        if (bytes.length + part.length > length) {
+          throw const AccountError(503, 'PRIVATE_CONTENT_MISMATCH');
+        }
+        bytes.add(part);
+      }
+      if (bytes.length != length) throw const AccountError(503, 'PRIVATE_CONTENT_MISMATCH');
+      return bytes.takeBytes();
+    } on DioException {
+      throw const AccountError(0, 'NETWORK_UNKNOWN');
+    }
+  }
+
   Future<Uint8List> readBytes(String path,
       {required String token,
       String? party,
-      Map<String, dynamic>? query}) async {
+      Map<String, dynamic>? query,
+      void Function(String type)? onMediaType}) async {
     final uri = Uri.tryParse(_dio.options.baseUrl);
     if (uri == null ||
         !uri.hasAuthority ||
         !['http', 'https'].contains(uri.scheme)) {
       throw const AccountError(503, 'ACCOUNT_API_NOT_CONFIGURED');
+    }
+    final productionContent = RegExp(
+        r'^/api/v1/production/versions/[a-f0-9-]{36}/content$').hasMatch(path);
+    final artistContent = RegExp(r'^/api/v1/artists/assets/[a-f0-9-]{36}/content$').hasMatch(path);
+    final artistType = query?['artist_checked_type'];
+    if (phase3RequestPath(path) || productionContent && query?['phase3_text'] == true ||
+        artistContent && artistType is String) {
+      final params = query == null ? null : (Map.of(query)..remove('phase3_text')..remove('artist_checked_type'));
+      try {
+        final response = await _dio.get<ResponseBody>(path,
+            queryParameters: params,
+            options: Options(
+                responseType: ResponseType.stream,
+                headers: {
+                  'Authorization': 'Bearer $token',
+                  if (party != null) 'X-Acting-Party': party,
+                      }));
+        final status = response.statusCode ?? 0;
+        final stream = response.data?.stream;
+        if (stream == null) throw AccountError(status, 'INVALID_BINARY_RESPONSE');
+        final type = response.headers.value('content-type')?.split(';').first;
+        if (status != 200 || !{if (productionContent) 'text/plain',
+          if (artistContent && artistType is String) artistType,
+          if (!productionContent) ...['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif',
+              'audio/mpeg', 'audio/wav', 'audio/mp4', 'audio/x-m4a'],
+          'application/octet-stream'}.contains(type)) {
+          await stream.listen((_) {}).cancel();
+          throw AccountError(status, 'PRIVATE_MATERIAL_UNAVAILABLE');
+        }
+        const limit = 25 * 1024 * 1024;
+        final buffer = BytesBuilder(copy: false);
+        await for (final chunk in stream) {
+          if (buffer.length + chunk.length > limit) {
+            throw const AccountError(413, 'PRIVATE_MATERIAL_TOO_LARGE_FOR_PREVIEW');
+          }
+          buffer.add(chunk);
+        }
+        if (type != null) onMediaType?.call(type);
+        return buffer.takeBytes();
+      } on DioException {
+        throw const AccountError(0, 'NETWORK_UNKNOWN');
+      }
     }
     try {
       final response = await _dio.get<List<int>>(path,

@@ -25,6 +25,7 @@ const _readAndFormRoutes = <String>{
   '/agreement',
   '/ai-create',
   '/artists',
+  '/artists/avatar',
   '/artists/catalog',
   '/artists/form',
   '/artists/person',
