@@ -1,6 +1,9 @@
 {
   "version": "0.31.83-rc.1",
   "isolated_tested_operations": [
+    "P3SupplementPortraits",
+    "P3ResumePortraits",
+    "P3MaterialOptions",
     "P3CompleteTransfer",
     "P3PreparePart",
     "P3DownloadMaterial",
@@ -1790,6 +1793,24 @@
         "operation_id": "P3CancelTransfer",
         "method": "POST",
         "path": "/api/v1/media/transfers/{record_id}/cancel",
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
+      },
+      {
+        "operation_id": "P3SupplementPortraits",
+        "method": "POST",
+        "path": "/api/v1/artists/people/{person_id}/avatars/{avatar_id}/portraits/supplements",
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
+      },
+      {
+        "operation_id": "P3ResumePortraits",
+        "method": "POST",
+        "path": "/api/v1/artists/people/{person_id}/avatars/{avatar_id}/portraits/resume",
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
+      },
+      {
+        "operation_id": "P3MaterialOptions",
+        "method": "GET",
+        "path": "/api/v1/production/projects/{record_id}/handover/material-options",
         "status": "IMPLEMENTED_ISOLATED_TESTS"
       }
     ],

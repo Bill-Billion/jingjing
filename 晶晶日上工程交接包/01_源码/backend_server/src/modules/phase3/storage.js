@@ -57,7 +57,13 @@ function readRange(raw,len) {
 }
 
 async function sendPrivate(req,res,storage,file,recheck) {
-  const data=file.data||file,range=readRange(req.get('Range'),data.byte_size);
+  const data=file.data||file;
+  let range;
+  try { range=readRange(req.get('Range'),data.byte_size); }
+  catch (e) {
+    if (e.status===416) res.set('Content-Range','bytes */'+data.byte_size);
+    throw e;
+  }
   const result=await storage.streamWithHeaders(data,range);
   try {
     const received=await recheck(),verified=received.data||received;

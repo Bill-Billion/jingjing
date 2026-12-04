@@ -37357,6 +37357,112 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/P3PortraitInput'
+  /api/v1/artists/people/{person_id}/avatars/{avatar_id}/portraits/supplements:
+    post:
+      operationId: P3SupplementPortraits
+      summary: Replace eligible reference photos without generation
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      parameters:
+      - in: path
+        name: person_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: avatar_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3PortraitResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '412':
+          $ref: '#/components/responses/P3Error'
+        '428':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/P3PortraitSupplementInput'
+  /api/v1/artists/people/{person_id}/avatars/{avatar_id}/portraits/resume:
+    post:
+      operationId: P3ResumePortraits
+      summary: Resume a persisted waiting portrait group
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      parameters:
+      - in: path
+        name: person_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: avatar_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3PortraitResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '412':
+          $ref: '#/components/responses/P3Error'
+        '428':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/P3EmptyInput'
   /api/v1/artists/phase3/portrait-groups/{record_id}:
     get:
       operationId: P3GetPortraitsForReview
@@ -37559,6 +37665,57 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/P3AssigneeResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+  /api/v1/production/projects/{record_id}/handover/material-options:
+    get:
+      operationId: P3MaterialOptions
+      summary: Project-authorized handover material options
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      parameters:
+      - in: path
+        name: record_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+      - in: query
+        name: mode
+        schema: {type: string, enum: [DIRECT, OPERATOR_ASSISTED]}
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3MaterialOptionsResponse'
         '400':
           $ref: '#/components/responses/P3Error'
         '401':
@@ -38494,6 +38651,22 @@ components:
         consent_id:
           type: string
           format: uuid
+    P3PortraitSupplementInput:
+      type: object
+      additionalProperties: false
+      required: [reference_assets]
+      properties:
+        reference_assets:
+          type: object
+          additionalProperties: false
+          minProperties: 1
+          properties:
+            FRONT_HALF: {type: string, format: uuid}
+            FRONT_FULL: {type: string, format: uuid}
+            SIDE_HEAD: {type: string, format: uuid}
+    P3EmptyInput:
+      type: object
+      additionalProperties: false
     P3PortraitAttempt:
       type: object
       additionalProperties: false
@@ -38626,9 +38799,18 @@ components:
             - APPROVE
             - RETURN
             - REGENERATE
+            - RECHECK
           minItems: 0
-          maxItems: 3
+          maxItems: 4
           uniqueItems: true
+        replaceable_positions:
+          type: array
+          uniqueItems: true
+          items: {type: string, enum: [FRONT_HALF, FRONT_FULL, SIDE_HEAD]}
+        suggested_cover_asset_id:
+          description: Private FRONT_HALF suggestion. Public use requires existing consent and listing approval.
+          type: [string, 'null']
+          format: uuid
         reference_assets:
           description: Visible to an independent content reviewer only.
           type: object
@@ -38658,6 +38840,7 @@ components:
           - APPROVE
           - RETURN
           - REGENERATE
+          - RECHECK
         reason:
           type: string
           minLength: 1
@@ -38693,8 +38876,11 @@ components:
         asset_id:
           type: string
           format: uuid
-        consent_id:
+        source_kind:
           type: string
+          enum: [ARTIST_VARIANT, PROJECT_SCRIPT, STORY_ATTACHMENT]
+        consent_id:
+          type: [string, 'null']
           format: uuid
         variant_id:
           type: string
@@ -38703,6 +38889,44 @@ components:
           type: string
           minLength: 1
           maxLength: 120
+    P3MaterialOption:
+      type: object
+      additionalProperties: false
+      required:
+      - asset_id
+      - consent_id
+      - variant_id
+      - title
+      - media_type
+      - byte_size
+      properties:
+        asset_id:
+          type: string
+          format: uuid
+        source_kind:
+          type: string
+          enum: [ARTIST_VARIANT, PROJECT_SCRIPT, STORY_ATTACHMENT]
+        consent_id:
+          type: [string, 'null']
+          format: uuid
+        variant_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        media_type: {type: string, minLength: 1}
+        byte_size: {type: integer, minimum: 1}
+    P3MaterialOptions:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/P3MaterialOption'}
+        next_cursor: {type: [string, 'null'], format: uuid}
     P3HandoverInput:
       type: object
       additionalProperties: false
@@ -39176,6 +39400,17 @@ components:
               - type: string
                 format: uuid
               - type: 'null'
+    P3MaterialOptionsResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          $ref: '#/components/schemas/P3MaterialOptions'
     P3HandoverResponse:
       type: object
       additionalProperties: false

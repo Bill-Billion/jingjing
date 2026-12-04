@@ -12,10 +12,10 @@ async function target(tx,kind,key){
  const [[r]]=await tx.execute(`SELECT * FROM ${def.table} WHERE id=? ${def.kind?'AND kind=? ':''}FOR SHARE`,[id(key),...(def.kind?[def.kind]:[])]);
  if(!r)throw error('PRIVACY_TARGET_NOT_FOUND',404);return r;
 }
-async function assertUnrestricted(tx,kind,key){
+async function assertUnrestricted(tx,kind,key,{avatarId}={}){
  if(!targets[kind])throw error('PRIVACY_TARGET_KIND_INVALID',400);
  const [[r]]=await tx.execute("SELECT id FROM content_restrictions WHERE target_kind=? AND target_id=? AND current_status='ACTIVE' LIMIT 1 FOR SHARE",[kind,id(key)]);
- if(kind==='ASSET') await require('../phase3/portrait-access').assertCurrent(tx,key);
+ if(kind==='ASSET') await require('../phase3/portrait-access').assertCurrent(tx,key,avatarId);
  if(r||await (async()=>{const [[x]]=await tx.execute('SELECT id FROM infringement_cases WHERE target_kind=? AND target_id=? AND restriction_active=TRUE LIMIT 1 FOR SHARE',[kind,id(key)]);return x;})())throw error('CONTENT_RESTRICTED',409);
 }
 async function reviewConflict(tx,kind,r,account){

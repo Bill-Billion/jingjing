@@ -25,7 +25,7 @@ function createAccountApi({db,secret,sms,authSettings={},allowedOrigins=[],gover
  });
  app.use((req,res,next)=>{
   const origin=req.get('Origin');
-  if(origin&&allowedOrigins.includes(origin)){res.set('Access-Control-Allow-Origin',origin);res.vary('Origin');res.set('Access-Control-Allow-Headers','Authorization, Content-Type, X-Request-Id, X-Acting-Party, Idempotency-Key, If-Match');res.set('Access-Control-Allow-Methods','GET,POST,PATCH,DELETE,OPTIONS');res.set('Access-Control-Expose-Headers','X-Request-Id, ETag, Retry-After');}
+  if(origin&&allowedOrigins.includes(origin)){res.set('Access-Control-Allow-Origin',origin);res.vary('Origin');res.set('Access-Control-Allow-Headers','Authorization, Content-Type, X-Request-Id, X-Acting-Party, Idempotency-Key, If-Match, Range');res.set('Access-Control-Allow-Methods','GET,POST,PUT,PATCH,DELETE,OPTIONS');res.set('Access-Control-Expose-Headers','X-Request-Id, ETag, Retry-After, Content-Range, Accept-Ranges, Content-Length, Content-Disposition');}
   if(req.method==='OPTIONS'){if(!origin||!allowedOrigins.includes(origin))return next(error('ORIGIN_NOT_ALLOWED',403));return res.status(204).end();}next();
  });
  const trade=require('./trade-routes').createTradeRouters({db,resolvePrincipal:async req=>principals.get(req)||null,env:tradeEnv,providersFactory:tradeProvidersFactory,storageFactory:supplyStorageFactory});

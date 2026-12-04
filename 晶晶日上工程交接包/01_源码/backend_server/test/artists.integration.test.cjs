@@ -128,21 +128,46 @@ test('artist rights and delegated access in isolated MySQL',{skip:!process.env.J
   // Only this disposable worker uses injected suppliers. The HTTP instance installed above remains unconfigured.
   const {createPortraits,createPortraitHandlers}=require('../src/modules/phase3/portraits');
   const mock={party:artist.personal_party_id,approvedId:'synthetic-fixed-attempts',limit:3,async state(){return 'VERIFIED';},async ready(){}};
-  const available=createPortraits({db,resolvePrincipal,provider:mock});
-  const approve=await available.requestPortraits(artist.ctx,{...photos,person_id:person.id,avatar_id:standalone.id,
-   party_id:artist.personal_party_id,operation_key:ph['Idempotency-Key']});
+  const path=root+'/portraits';
+  const replacement=await store('image/jpeg','synthetic improved side reference');
+  const replaced=ok(await p3('POST',path+'/supplements','P3PortraitResponse',artist,
+   {reference_assets:{SIDE_HEAD:replacement.id}},artist.personal_party_id,headers(portrait)));
+  assert.equal(replaced.id,portrait.id);
+  assert.equal(replaced.slots[2].attempts.length,0);
+  assert.equal(ok(await p3('POST',path+'/resume','P3PortraitResponse',artist,{},artist.personal_party_id,headers(replaced))).status,'WAITING_SERVICE');
+  const readiness=require('../src/modules/providers/readiness').createReadinessRepository(db,{authorizeChange:async()=>true,verifyEvidence:async()=>true});
+  const moderationIdentity={provider_kind:'ModerationProvider',provider_code:'aliyun-green',capability_code:'file_review',environment:'SANDBOX'};
+  await readiness.record({...moderationIdentity,current_status:'SANDBOX_VERIFIED',config_revision:'synthetic-green',
+   expected_version:0,evidence_ref:'synthetic:local-test'},{actor_ref:'synthetic:test'});
+  let generated=0,moderated=0,pendingAsset;
+  const moderation={identity:moderationIdentity,inspect:()=>({implemented:true,configured:true,config_revision:'synthetic-green'}),
+   async run(i){moderated++;if(moderated===1){pendingAsset=i.data_id;throw Error('synthetic review unavailable');}
+    return {decision:'PASS',automated:true,provider_request_id:'synthetic-review'};}};
+  const available=createPortraits({db,resolvePrincipal,provider:mock,moderation});
+  const command={person_id:person.id,avatar_id:standalone.id,party_id:artist.personal_party_id,expected_version:replaced.object_version,
+   operation_key:key()};
+  const approve=await available.resumePortraits(artist.ctx,command);
   assert.equal(approve.status,'IN_PROGRESS');
-  let generated=0;
+  assert.equal((await available.resumePortraits(artist.ctx,command)).id,approve.id);
   const workerStorage={buffer:async k=>bytes.get(k),put:async(k,body,type)=>storageFactory().put({key:k,body,contentType:type})};
   const handlers=createPortraitHandlers({db,storage:workerStorage,provider:{...mock,
-   async submit(position){generated++;return {body:Buffer.from('synthetic verified adapter result '+position),provider_request_id:'synthetic-image'};}},
-   moderation:{async run(){return {decision:'PASS',automated:true,provider_request_id:'synthetic-review'};}}});
+   async submit(position,photo){generated++;if(position==='SIDE_HEAD')assert.equal(photo.toString(),'synthetic improved side reference');
+    return {body:Buffer.from('synthetic verified adapter result '+position),provider_request_id:'synthetic-image'};}},moderation});
   const repoJobs=require('../src/infrastructure/jobs/repository').createJobRepository(db);
   const worker=require('../src/worker/runner').createWorker({repository:repoJobs,handlers});
   for(let n=0;n<3;n++)assert.equal(await worker.tick(),true);
   const rw='/phase3/portrait-groups/'+portrait.id;
   let approval=ok(await p3('GET',rw,'P3PortraitResponse',reviewer,undefined,null));
   assert.equal(approval.status,'REVIEW');
+  const target=approval.slots.find(s=>s.candidate_asset_id===pendingAsset);
+  const retry={record_id:approval.id,position:target.position,decision:'RECHECK',reason:'synthetic review recovery',
+   operation_key:key(),expected_version:approval.object_version};
+  await available.decidePortrait(reviewer.ctx,retry);
+  await available.decidePortrait(reviewer.ctx,retry);
+  assert.equal(await worker.tick(),true);
+  assert.equal(moderated,4);
+  assert.equal(generated,3);
+  approval=ok(await p3('GET',rw,'P3PortraitResponse',reviewer,undefined,null));
   assert.ok(ok(await p3('GET',root+'/portraits','P3PortraitResponse')).slots.every(s=>s.candidate_asset_id===null));
   for(const slot of approval.slots){
    approval=ok(await p3('POST',rw+'/decisions','P3PortraitResponse',reviewer,
@@ -150,6 +175,9 @@ test('artist rights and delegated access in isolated MySQL',{skip:!process.env.J
   }
   assert.equal(approval.status,'DELIVERED');
   const delivered=ok(await p3('GET',root+'/portraits','P3PortraitResponse')).slots[0].candidate_asset_id;
+  assert.equal(approval.suggested_cover_asset_id,delivered);
+  assert.equal((await p3('POST',path+'/supplements','P3PortraitResponse',artist,{reference_assets:{FRONT_HALF:replacement.id}},
+   artist.personal_party_id,headers(approval))).status,409);
   assert.equal((await p3('GET','/assets/'+delivered+'/content')).response.status,200);
   ok(await call('POST','/people/'+person.id+'/records/'+grant.id+'/withdrawals',artist,{reason:'synthetic scope withdrawn'},
    artist.personal_party_id,headers(grant)));

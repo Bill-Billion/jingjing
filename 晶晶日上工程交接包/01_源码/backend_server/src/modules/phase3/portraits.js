@@ -8,6 +8,9 @@ const P=require('../artists/policy');
 const {consentFor}=require('../artists/archive-materials');
 const {artistScope,asset,reviewAccess,foundationValid}=require('./artist');
 const S=require('./store');
+const {createJobRepository}=require('../../infrastructure/jobs/repository');
+const {createReadinessRepository,assertUsable}=require('../providers/readiness');
+const replaceable=s=>s.state==='WAITING_SERVICE'||canRetry.includes(s.state)&&s.attempts.length<2;
 
 const positions=['FRONT_HALF','FRONT_FULL','SIDE_HEAD'];
 const open=['QUEUED','SUBMITTING','UNKNOWN','AUDIT_PENDING'];
@@ -26,6 +29,7 @@ function view(r,review=false) {
   if (review) for (const s of r.data.slots) {
     if (s.state==='AUDIT_PENDING'&&s.candidate?.decision==='PASS') allowed.add('APPROVE');
     if (s.state==='AUDIT_PENDING') allowed.add('RETURN');
+    if (s.state==='AUDIT_PENDING'&&s.candidate?.decision==='PENDING'&&!s.candidate.moderation_job_id) allowed.add('RECHECK');
     if (canRetry.includes(s.state)&&s.attempts.length<2) allowed.add('REGENERATE');
   }
   return {id:r.id,person_id:r.data.person_id,avatar_id:r.scope_id,object_version:r.object_version,status:r.current_status,
@@ -33,13 +37,17 @@ function view(r,review=false) {
     slots:r.data.slots.map(s=>({position:s.position,state:s.state,candidate_asset_id:visible?s.candidate?.id||null:null,
       attempts:s.attempts.map(a=>({number:a.number,status:a.status,error_code:a.error_code||null,
         candidate_asset_id:visible&&a.number===s.attempts.length?s.candidate?.id||null:null}))})),
-    allowed_actions:[...allowed],...(review?{reference_assets:r.data.reference_assets}:{})};
+    allowed_actions:[...allowed],suggested_cover_asset_id:r.current_status==='DELIVERED'?
+      r.data.slots.find(s=>s.position==='FRONT_HALF')?.candidate?.id||null:null,replaceable_positions:r.current_status==='RESTRICTED'?[]:r.data.slots.filter(replaceable).map(s=>s.position),...(review?{reference_assets:r.data.reference_assets}:{})};
 }
 
-async function validateSources(tx,p,avatar,d,providerParty) {
+async function validateGrant(tx,p,avatar,d,providerParty) {
   const grant=await A.load(tx,d.consent_id,'CONSENT');
   await consentFor(tx,p,d.consent_id,{avatar_id:avatar,feature:'FACE',purpose:'NEW_GENERATION',
     grantee:providerParty||grant.data.grantee_party_id},await A.now(tx));
+}
+async function validateSources(tx,p,avatar,d,providerParty) {
+  await validateGrant(tx,p,avatar,d,providerParty);
   const files=[];
   for (const pos of positions) {
     const f=await asset(tx,p,d.reference_assets[pos],['image/jpeg']);
@@ -62,13 +70,26 @@ function setSlot(s,state,patch={}) {
 async function queue(tx,db,provider,r,s) {
   await reserve(tx,provider);
   const number=s.attempts.length+1;
-  const job=await require('../../infrastructure/jobs/repository').createJobRepository(db).enqueue({
+  const job=await createJobRepository(db).enqueue({
     task_type:'PHASE3_PORTRAIT',business_key:[r.id,s.position,number].join(':'),provider:'volcengine-ark',payload_ref:r.id,max_attempts:2,
   },tx);
   return {...s,state:'QUEUED',candidate:null,attempts:[...s.attempts,{number,status:'QUEUED',job_id:job.id,error_code:null}]};
 }
 
-function createPortraits({db,resolvePrincipal,provider}) {
+function createPortraits({db,resolvePrincipal,provider,moderation}) {
+  async function activate(tx,a,r) {
+    if(r.current_status!=='WAITING_SERVICE')return r;
+    const slots=[];
+    for(const s of r.data.slots)slots.push(await queue(tx,db,provider,r,s));
+    return S.save(tx,a,r,status(slots),{...r.data,generation_party_id:provider.party,slots});
+  }
+  async function existing(tx,ctx,i) {
+    const a=await actor(tx,ctx),p=await artistScope(tx,a,i);
+    await A.self(tx,a,p,i.party_id);
+    const r=await S.find(tx,'PORTRAIT_GROUP',i.avatar_id);
+    if(!r)throw error('PHASE3_RECORD_NOT_FOUND',404);
+    return {a,p,r};
+  }
   const actor=A.createActor(resolvePrincipal);
   return {
     async getPortraits(ctx,i) {
@@ -79,7 +100,12 @@ function createPortraits({db,resolvePrincipal,provider}) {
         try { await validateSources(tx,p,i.avatar_id,r.data,provider.party); }
         catch (e) {
           if (![403,404,409].includes(e.status)) throw e;
-          return view({...r,current_status:'RESTRICTED'});
+          try { await validateGrant(tx,p,i.avatar_id,r.data,provider.party); }
+          catch (grantError) {
+            if (![403,404,409].includes(grantError.status)) throw grantError;
+            return view({...r,current_status:'RESTRICTED'});
+          }
+          return {...view({...r,current_status:'RESTRICTED'}),replaceable_positions:r.data.slots.filter(replaceable).map(s=>s.position)};
         }
         return view(r);
       });
@@ -106,10 +132,48 @@ function createPortraits({db,resolvePrincipal,provider}) {
           return {id:r.id};
         });
         const r=await S.find(tx,'PORTRAIT_GROUP',i.avatar_id);
-        if (!ready||r.current_status!=='WAITING_SERVICE') return view(r);
-        const slots=[];
-        for (const s of r.data.slots) slots.push(await queue(tx,db,provider,r,s));
-        return view(await S.save(tx,a,r,status(slots),{...r.data,generation_party_id:provider.party,slots}));
+        return view(ready?await activate(tx,a,r):r);
+      });
+    },
+    async resumePortraits(ctx,i) {
+      const ready=await provider.state()==='VERIFIED';
+      return db.withTransaction(async tx=>{
+        const {a,p,r}=await existing(tx,ctx,i);
+        await validateSources(tx,p,r.scope_id,r.data,provider.party);
+        if(!ready||r.current_status!=='WAITING_SERVICE')return view(r);
+        const base=await S.find(tx,'FOUNDATION',r.scope_id);
+        if(!base||base.object_version!==r.data.source_version)throw error('PORTRAIT_FOUNDATION_CHANGED',409);
+        await foundationValid(tx,p,r.scope_id,base.data);
+        await A.command(tx,a,'P3_PORTRAIT_RESUME',r.id,i,async()=>{
+          S.match(r,i.expected_version);
+          await activate(tx,a,r);
+          return {id:r.id};
+        });
+        return view(await S.get(tx,'PORTRAIT_GROUP',r.id));
+      });
+    },
+    async supplementPortraits(ctx,i) {
+      shape(i.reference_assets,positions);
+      const keys=Object.keys(i.reference_assets);
+      if(!keys.length)throw error('INVALID_INPUT',400);
+      keys.forEach(k=>id(i.reference_assets[k]));
+      return db.withTransaction(async tx=>{
+        const {a,p,r}=await existing(tx,ctx,i);
+        await validateGrant(tx,p,r.scope_id,r.data,provider.party);
+        await A.command(tx,a,'P3_PORTRAIT_SUPPLEMENT',r.id,i,async()=>{
+          S.match(r,i.expected_version);
+          if(keys.some(k=>!replaceable(r.data.slots.find(s=>s.position===k))))throw error('PORTRAIT_SUPPLEMENT_NOT_AVAILABLE',409);
+          const reference_assets={...r.data.reference_assets,...i.reference_assets};
+          if(new Set(Object.values(reference_assets)).size!==3)throw error('DISTINCT_PORTRAIT_REFERENCES_REQUIRED',400);
+          const data={...r.data,reference_assets};
+          for(const k of keys) {
+            const file=await asset(tx,p,reference_assets[k],['image/jpeg']);
+            if(file.byte_size>8388608)throw error('PORTRAIT_REFERENCE_TOO_LARGE',409);
+          }
+          await S.save(tx,a,r,r.current_status,data);
+          return {id:r.id};
+        });
+        return view(await S.get(tx,'PORTRAIT_GROUP',r.id));
       });
     },
     async getPortraitsForReview(ctx,i) {
@@ -121,7 +185,7 @@ function createPortraits({db,resolvePrincipal,provider}) {
     },
     async decidePortrait(ctx,i) {
       label(i.reason,2000);
-      if (!positions.includes(i.position)||!['APPROVE','RETURN','REGENERATE'].includes(i.decision)) throw error('INVALID_REVIEW_DECISION',400);
+      if (!positions.includes(i.position)||!['APPROVE','RETURN','REGENERATE','RECHECK'].includes(i.decision)) throw error('INVALID_REVIEW_DECISION',400);
       const ready=i.decision==='REGENERATE'&&await provider.state()==='VERIFIED';
       return db.withTransaction(async tx=>{
         const a=await actor(tx,ctx),r=await S.get(tx,'PORTRAIT_GROUP',i.record_id),p=await reviewAccess(tx,a,r);
@@ -134,6 +198,16 @@ function createPortraits({db,resolvePrincipal,provider}) {
             if (!canRetry.includes(s.state)||s.attempts.length>=2) throw error('PORTRAIT_REGENERATION_NOT_AVAILABLE',409);
             if (!ready) throw error('PORTRAIT_PROVIDER_WAITING_APPROVAL',409);
             next=await queue(tx,db,provider,r,s);
+          } else if(i.decision==='RECHECK') {
+            if(s.state!=='AUDIT_PENDING'||s.candidate?.decision!=='PENDING'||s.candidate.moderation_job_id)
+              throw error('PORTRAIT_RECHECK_NOT_AVAILABLE',409);
+            const original=await A.one(tx,"SELECT status FROM platform_jobs WHERE id=? FOR SHARE",[s.attempts.at(-1).job_id]);
+            if(!original||!['BLOCKED','FAILED','SUCCEEDED'].includes(original.status))throw error('PORTRAIT_RECHECK_NOT_AVAILABLE',409);
+            if(!moderation)throw error('PORTRAIT_MODERATION_PENDING',409);
+            await assertUsable(createReadinessRepository(db),moderation.identity,moderation.inspect());
+            const job=await createJobRepository(db).enqueue({task_type:'PHASE3_PORTRAIT_RECHECK',
+              business_key:s.candidate.id,provider:'aliyun-green',payload_ref:r.id,max_attempts:2},tx);
+            next={...s,candidate:{...s.candidate,moderation_job_id:job.id}};
           } else {
             if (s.state!=='AUDIT_PENDING'||i.decision==='APPROVE'&&s.candidate?.decision!=='PASS')
               throw error('PORTRAIT_CONTENT_REVIEW_REQUIRED',409);
@@ -164,12 +238,12 @@ async function publish(tx,a,p,r,c) {
   await A.audit(tx,a,p,c.id,'PHASE3_PORTRAIT_PRIVATE_DELIVERY',1,{group:r.id,source_version:r.data.source_version});
 }
 
-async function findAttempt(tx,job) {
+async function findAttempt(tx,job,recheck=false) {
   const leased=await A.one(tx,`SELECT id FROM platform_jobs WHERE id=? AND status='RUNNING' AND lease_owner=?
     AND lease_token=? AND lease_until>CURRENT_TIMESTAMP(6) FOR SHARE`,[job.id,job.lease_owner,job.lease_token]);
   if (!leased) throw error('WORKER_LEASE_LOST',409);
   const r=await S.get(tx,'PORTRAIT_GROUP',job.payload_ref);
-  const s=r.data.slots.find(x=>x.attempts.at(-1)?.job_id===job.id);
+  const s=r.data.slots.find(x=>recheck?x.candidate?.moderation_job_id===job.id:x.attempts.at(-1)?.job_id===job.id);
   if (!s) throw error('PORTRAIT_JOB_MISMATCH',409);
   const a=await A.one(tx,"SELECT * FROM identity_accounts WHERE id=? AND current_status='ACTIVE' FOR SHARE",[r.created_by]);
   if (!a) throw error('ACCOUNT_NOT_ACTIVE',403);
@@ -243,7 +317,38 @@ function createPortraitHandlers({db,provider,storage,moderation}) {
       return {status:'SUCCEEDED',result_ref:assetId};
     } catch { return recover(job); }
   }
-  return new Map([['PHASE3_PORTRAIT',{execute,recover}]]);
+  async function moderateAgain(job) {
+    const c=await db.withTransaction(async tx=>{
+      const {r,s,a}=await findAttempt(tx,job,true);
+      if(s.state!=='AUDIT_PENDING'||s.candidate.decision!=='PENDING')throw error('PORTRAIT_RECHECK_NOT_AVAILABLE',409);
+      const p=await A.person(tx,r.data.person_id);
+      await A.self(tx,a,p,r.data.acting_party_id);
+      await validateSources(tx,p,r.scope_id,r.data,provider.party);
+      return s.candidate;
+    });
+    const checked=await moderation.run({media_type:'image/jpeg',object_key:c.object_key,data_id:c.id});
+    if(checked.automated!==true||!checked.provider_request_id||!['PASS','REVIEW','REJECT'].includes(checked.decision))
+      return {status:'BLOCKED',error_code:'PORTRAIT_MODERATION_PENDING'};
+    return db.withTransaction(async tx=>{
+      const {r,s,a}=await findAttempt(tx,job,true);
+      const p=await A.person(tx,r.data.person_id);
+      await validateSources(tx,p,r.scope_id,r.data,provider.party);
+      if(s.state!=='AUDIT_PENDING'||s.candidate.id!==c.id)throw error('PORTRAIT_RECHECK_NOT_AVAILABLE',409);
+      const candidate={...s.candidate,decision:checked.decision,moderation_receipt:checked.provider_request_id};
+      const next=checked.decision==='REJECT'?setSlot(s,'REJECTED'):s;
+      const slots=r.data.slots.map(x=>x===s?{...next,candidate}:x);
+      await S.save(tx,a,r,status(slots),{...r.data,slots});
+      return {status:'SUCCEEDED',result_ref:c.id};
+    });
+  }
+  async function recoverReview(job) {
+    return db.withTransaction(async tx=>{
+      const {s}=await findAttempt(tx,job,true);
+      if(s.candidate.moderation_receipt)return {status:'SUCCEEDED',result_ref:s.candidate.id};
+      return {status:'BLOCKED',error_code:'PORTRAIT_MODERATION_PENDING'};
+    });
+  }
+  return new Map([['PHASE3_PORTRAIT',{execute,recover}],['PHASE3_PORTRAIT_RECHECK',{execute:moderateAgain,recover:recoverReview}]]);
 }
 
 module.exports={createPortraits,createPortraitHandlers,validateSources};

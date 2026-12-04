@@ -16,7 +16,7 @@ const {createProductionRepository}=require('../modules/production/repository');
 function createPhase3Router({db,resolvePrincipal,env,storageFactory}) {
   const router=express.Router(),storage=createStorage(db,env,storageFactory);
   const artist=createArtistPhase3(db,resolvePrincipal),provider=createPortraitProvider(db,env);
-  const portraits=createPortraits({db,resolvePrincipal,provider}),moderation=createModerationProvider(db,env);
+  const moderation=createModerationProvider(db,env),portraits=createPortraits({db,resolvePrincipal,provider,moderation});
   const production=createProductionRepository(db,{resolvePrincipal});
   const approved=env.PM04_PRIVATE_MULTIPART_APPROVED==='true';
   const transfers=createTransfers({db,resolvePrincipal,production,storage,approved,ffprobe:env.MEDIA_FFPROBE});
@@ -28,7 +28,7 @@ function createPhase3Router({db,resolvePrincipal,env,storageFactory}) {
       acting_party:req.actingParty||null},data});
   }
   function input(req,fields=[],options={}) {
-    const {write=false,account=false,version=false,initial=false,page=false,kind=false,optional=[]}=options;
+    const {write=false,account=false,version=false,initial=false,page=false,kind=false,mode=false,optional=[]}=options;
     const result={};
     if (account) {
       if (req.get('X-Acting-Party')) throw error('ACTING_PARTY_NOT_ALLOWED',400);
@@ -37,13 +37,14 @@ function createPhase3Router({db,resolvePrincipal,env,storageFactory}) {
       result.party_id=req.actingParty=id(req.get('X-Acting-Party'));
     }
     for (const [k,v] of Object.entries(req.params)) result[k]=id(v);
-    shape(req.query,[...(page?['cursor','limit']:[]),...(kind?['kind']:[])]);
+    shape(req.query,[...(page?['cursor','limit']:[]),...(kind?['kind']:[]),...(mode?['mode']:[])]);
     if (page) {
       if (req.query.limit!==undefined&&!/^[1-9][0-9]{0,2}$/.test(req.query.limit)) throw error('INVALID_LIMIT',400);
       result.after=req.query.cursor===undefined?'':id(req.query.cursor);
       result.limit=req.query.limit===undefined?20:Number(req.query.limit);
     }
     if (kind) result.kind=req.query.kind;
+    if (mode) result.mode=req.query.mode;
     if (write) {
       shape(req.body,[...fields,...optional]);
       if (fields.some(field=>!Object.hasOwn(req.body,field))) throw error('INVALID_INPUT',400);
@@ -72,6 +73,8 @@ function createPhase3Router({db,resolvePrincipal,env,storageFactory}) {
   mount('post',ops+'/card-imports/:record_id/decisions',artist.decideCard,['decision','reason'],{...account,...version});
   mount('get',assetScope+'/portraits',portraits.getPortraits);
   mount('post',assetScope+'/portraits',portraits.requestPortraits,['reference_assets','consent_id']);
+  mount('post',assetScope+'/portraits/supplements',portraits.supplementPortraits,['reference_assets'],version);
+  mount('post',assetScope+'/portraits/resume',portraits.resumePortraits,[],version);
   mount('get',ops+'/portrait-groups/:record_id',portraits.getPortraitsForReview,[],account);
   mount('post',ops+'/portrait-groups/:record_id/decisions',portraits.decidePortrait,['position','decision','reason'],{...account,...version});
 
@@ -143,6 +146,7 @@ function createPhase3Router({db,resolvePrincipal,env,storageFactory}) {
 
   const project='/production/projects/:record_id';
   mount('get',project+'/assignee-options',production.p3Assignees,[],{page:true});
+  mount('get',project+'/handover/material-options',production.p3MaterialOptions,[],{page:true,mode:true});
   mount('get',project+'/handover',production.p3Get);
   mount('put',project+'/handover',production.p3Save,['mode','materials','external_team_label'],initial);
   mount('post',project+'/handover/events',production.p3Event,['action','asset_ids','note'],version);
