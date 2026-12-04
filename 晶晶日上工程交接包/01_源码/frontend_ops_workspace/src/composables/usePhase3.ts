@@ -35,17 +35,25 @@ export function usePhase3(reset: () => void, scope: () => string) {
       const failure = e instanceof Error && !(e instanceof ApiError)
         ? new ApiError({ status: 0, code: 'CLIENT_PHASE3', message: e.message })
         : asApiError(e)
-      if ([401, 403, 404, 412, 428].includes(failure.status)) reset()
+      if ([401, 403, 404, 412, 428].includes(failure.status)) {
+        commands = new Phase3Commands()
+        pending.value = false
+        reset()
+      }
       error.value = failure
     } finally {
       if (!captured.aborted) busy.value = false
     }
   }
 
-  async function write<T>(operation: ReturnType<typeof command> | null, use: (value: T) => void) {
+  async function write<T>(operation: ReturnType<typeof command> | null, use: (value: T) => void,
+    before?: (i: Phase3Identity, signal: AbortSignal) => Promise<void>) {
     await run(async (i, signal) => {
-      try { return await commands.send<T>(i, operation, signal) }
-      finally { if (!signal.aborted) pending.value = !!commands.pending }
+      const current = commands
+      await before?.(i, signal)
+      signal.throwIfAborted()
+      try { return await current.send<T>(i, operation, signal) }
+      finally { if (!signal.aborted) pending.value = !!current.pending }
     }, use)
   }
   return { busy, error, pending, clear, run, write }

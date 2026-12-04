@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:jingjingshangri_app/account/account_session.dart';
 import 'package:jingjingshangri_app/account/read_failure_widgets.dart';
 import 'package:jingjingshangri_app/artists/artists_forms.dart';
+import 'package:jingjingshangri_app/artists/artists_files.dart';
 import 'package:jingjingshangri_app/artists/artists_pages.dart';
 import '../account/fake_account_api.dart';
 import '../navigation/app_navigation_test.dart' as nav;
@@ -107,6 +108,96 @@ Future<void> dateInput(WidgetTester t, String key, DateTime value) async {
 }
 
 void main() {
+  testWidgets('数字人原页重开后继续等待任务，未知回包先重读再以原键恢复', (t) async {
+    final path = '$artistRoot/people/$personKey/avatars/$avatarKey/portraits';
+    final requests = <String>[];
+    String? sentKey;
+    var writes = 0, supplements = 0;
+    final group = {
+      'id': recordKey,
+      'person_id': personKey,
+      'avatar_id': avatarKey,
+      'object_version': 7,
+      'source_version': 1,
+      'status': 'WAITING_SERVICE',
+      'slots': [
+        {'position': 'FRONT_HALF', 'state': 'WAITING_SERVICE', 'attempts': []},
+        {'position': 'FRONT_FULL', 'state': 'WAITING_SERVICE', 'attempts': []},
+        {'position': 'SIDE_HEAD', 'state': 'WAITING_SERVICE', 'attempts': []},
+      ],
+      'replaceable_positions': ['FRONT_HALF'],
+    };
+    final meta = {
+      'request_id': 'portrait-resume-test',
+      'actor': {'account_id': accountId},
+      'acting_party': personId,
+    };
+    final adapter = artistAdapter(override: (r) {
+      if (r.path == path) {
+        requests.add('GET');
+        return envelopeWithMeta(group, meta);
+      }
+      if (r.path == '$path/supplements') {
+        requests.add('SUPPLEMENT');
+        supplements++;
+        expect(r.headers['X-Acting-Party'], personId);
+        expect(r.headers['If-Match'], '"7"');
+        expect(r.data, {'reference_assets': {'FRONT_HALF': assetKey}});
+        return envelopeWithMeta(group, meta);
+      }
+      if (r.path == '$artistRoot/assets/$assetKey') {
+        return envelope(assetData(bytes: artistBytes, purpose: 'AVATAR_MATERIAL')
+          ..['media_type'] = 'image/jpeg');
+      }
+      if (r.path == '$path/resume') {
+        requests.add('POST');
+        expect(r.headers['X-Acting-Party'], personId);
+        expect(r.headers['If-Match'], '"7"');
+        expect(r.data, isEmpty);
+        final key = r.headers['Idempotency-Key'] as String;
+        if (++writes == 1) {
+          sentKey = key;
+          return envelope({'code': 'COMMIT_OUTCOME_UNKNOWN'}, status: 503, error: true);
+        }
+        expect(key, sentKey);
+        return envelopeWithMeta(group, meta);
+      }
+      if (r.path.endsWith('/foundation')) return envelopeWithMeta(null, meta);
+      if (r.path.endsWith('/card-imports')) {
+        return envelopeWithMeta({'items': [], 'next_cursor': null}, meta);
+      }
+      if (r.path.endsWith('/phase3/services')) {
+        return envelopeWithMeta({'image_generation': 'WAITING_APPROVAL'}, meta);
+      }
+      return null;
+    });
+    final session = (await t.runAsync(() => artistSession(adapter)))!;
+    const route = '/artists/avatar?personId=$personKey&avatarId=$avatarKey';
+    await nav.openApp(t, session, route: route);
+    await show(t, find.text('核对原任务并继续'));
+    expect(requests, ['GET']);
+    await t.pumpWidget(const SizedBox.shrink());
+    await nav.openApp(t, session, route: route);
+    await show(t, find.text('替换正面半身参考图'));
+    expect(find.text('替换正面全身参考图'), findsNothing);
+    await press(t, find.text('核对原任务并继续'));
+    await press(t, find.text('恢复原材料、请求编号及版本'));
+    expect(requests, ['GET', 'GET', 'GET', 'POST', 'GET', 'POST']);
+    expect(writes, 2);
+    await show(t, find.text('核对原任务并继续'));
+    expect(find.textContaining('等待服务条件'), findsWidgets);
+    expect(find.textContaining('整组已交付'), findsNothing);
+    final picker = t.widget<ArtistFiles>(find.byWidgetPredicate(
+        (widget) => widget is ArtistFiles && widget.portraitSlot == '$avatarKey:FRONT_HALF'));
+    // The JPEG bridge is exercised independently. Deliver its private asset ID here.
+    picker.onChanged!([assetKey]);
+    await t.pumpAndSettle();
+    await press(t, find.text('提交已选参考图补件'));
+    expect(requests.sublist(6), ['GET', 'SUPPLEMENT']);
+    expect(supplements, 1);
+    expect(writes, 2);
+    expect(t.takeException(), isNull);
+  });
   testWidgets('公开艺人目录503用C06且返回保留城市标签，重读不创建业务', (t) async {
     var failed = true;
     final a = artistAdapter(

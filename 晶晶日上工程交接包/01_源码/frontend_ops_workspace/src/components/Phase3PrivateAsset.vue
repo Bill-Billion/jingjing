@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { stageIndependentReviewVideo } from '@/api/phase3ProductionRead'
+import { readHandoverMaterial, stageIndependentReviewVideo } from '@/api/phase3ProductionRead'
 import { privatePhase3 } from '@/api/modules/phase3'
 import { usePhase3 } from '@/composables/usePhase3'
 import ApiErrorAlert from './ApiErrorAlert.vue'
 
-const props = defineProps<{ path: string; label: string; independent?: boolean; revision?: number; reviewVideo?: boolean }>()
+const props = defineProps<{ path: string; label: string; independent?: boolean; revision?: number; reviewVideo?: boolean; handover?: boolean }>()
 const url = ref(''), mime = ref('')
 let discard: (() => Promise<void>) | undefined
 function revoke() {
@@ -14,11 +14,12 @@ function revoke() {
   void discard?.()
   discard = undefined
 }
-const ui = usePhase3(revoke, () => [props.path, props.revision, props.independent, props.reviewVideo].join(':'))
+const ui = usePhase3(revoke, () => [props.path, props.revision, props.independent, props.reviewVideo, props.handover].join(':'))
 watch(() => ui.error.value, error => { if (error) revoke() })
 async function read(save: boolean) {
   revoke()
   await ui.run(async (i, signal) => {
+    if (props.handover) return { file: await readHandoverMaterial(i, props.path, signal) }
     if (!props.reviewVideo) return { file: await privatePhase3(i, props.path, !!props.independent, signal) }
     const staged = await stageIndependentReviewVideo(i, props.path, signal)
     if (signal.aborted) { await staged.discard(); signal.throwIfAborted() }

@@ -19,6 +19,12 @@ ResponseBody envelope(Map<String, dynamic> data,
           Headers.contentTypeHeader: ['application/json']
         });
 
+ResponseBody envelopeWithMeta(Object? data, Map<String, dynamic> meta) =>
+    ResponseBody.fromString(jsonEncode({'meta': meta, 'data': data}), 200,
+        headers: {
+          'content-type': ['application/json']
+        });
+
 Map<String, dynamic> identity(String id,
         {bool owner = true, String name = '测试机构'}) =>
     {

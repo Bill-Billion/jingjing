@@ -39,9 +39,9 @@ class _Phase3ArtistPanelState extends State<Phase3ArtistPanel> {
   List<ArtistRecord> looks = [], voices = [], grants = [];
   List<String> photos = [], document = [], video = [];
   final references = <String, String>{};
-  String? look, voice, cardConsent, portraitConsent, error, cursor;
+  String? look, voice, cardConsent, portraitConsent, error, cursor, portraitNotice;
   bool busy = false, loaded = false, advanceUpload = false;
-  Phase3Command? pending, waiting;
+  Phase3Command? pending;
   final previews = <String, Uint8List>{};
 
   bool get self => widget.person.owner == api.party;
@@ -92,9 +92,9 @@ class _Phase3ArtistPanelState extends State<Phase3ArtistPanel> {
     video = [];
     references.clear();
     clearPreview();
-    look = voice = cardConsent = portraitConsent = cursor = error = null;
+    look = voice = cardConsent = portraitConsent = cursor = error = portraitNotice = null;
     source.clear();
-    pending = waiting = null;
+    pending = null;
     loaded = false;
   }
 
@@ -160,7 +160,7 @@ class _Phase3ArtistPanelState extends State<Phase3ArtistPanel> {
         if (!mounted || !api.current || !widget.canManage) return;
         final now = DateTime.now();
         setState(() {
-          group = current.isEmpty ? null : current;
+          observeGroup(current);
           cards = (page['items'] as List).map(phase3Map).toList();
           cursor = page['next_cursor'] as String?;
           services = readiness;
@@ -202,20 +202,69 @@ class _Phase3ArtistPanelState extends State<Phase3ArtistPanel> {
         });
       });
 
+  List<String> replaceable(Map<String, dynamic>? current) => [
+        if (self)
+          for (final position in (current?['replaceable_positions'] as List? ?? []))
+            if (position is String && phase3Positions.containsKey(position))
+              position,
+      ];
+
+  void observeGroup(Map<String, dynamic> current) {
+    if (group?['id'] != current['id'] ||
+        group?['object_version'] != current['object_version'] ||
+        group?['status'] != current['status']) {
+      references.clear();
+      clearPreview();
+    }
+    group = current.isEmpty ? null : current;
+  }
+
   Future<void> write(Phase3Command operation) => run(() async {
-        setState(() => pending = operation);
+        final retry = identical(pending, operation);
+        final groupPath = '$path/portraits';
+        final versionedPortrait = operation.path.startsWith('$groupPath/');
+        if (versionedPortrait) {
+          final id = group?['id'];
+          final current = await api.read(groupPath);
+          if (!mounted || !api.current || !self || !widget.canManage ||
+              !widget.person.adultVerified) {
+            return;
+          }
+          setState(() => observeGroup(current));
+          if (current['id'] == null || current['id'] != id ||
+              current['avatar_id'] != widget.avatar ||
+              current['person_id'] != widget.person.id) {
+            setState(() => pending = null);
+            throw const AccountError(409, 'PORTRAIT_SCOPE_CHANGED');
+          }
+          if (!retry && (operation.version != phase3Version(current) ||
+              (operation.path.endsWith('/resume') && current['status'] != 'WAITING_SERVICE') ||
+              (operation.path.endsWith('/supplements') &&
+                  !((operation.body['reference_assets'] as Map).keys.every(replaceable(current).contains))))) {
+            throw const AccountError(409, 'PORTRAIT_STATE_CHANGED');
+          }
+        }
+        setState(() {
+          pending = operation;
+          if (versionedPortrait) portraitNotice = null;
+        });
         try {
           final result = await api.write(operation);
-          if (!mounted || !api.current) return;
+          if (!mounted || !api.current || !widget.canManage) return;
           phase3Version(result);
           setState(() {
             pending = null;
             clearPreview();
             if (operation.path.endsWith('/foundation')) {
               foundation = result;
-            } else if (operation.path.endsWith('/portraits')) {
-              group = result;
-              if (result['status'] != 'WAITING_SERVICE') waiting = null;
+            } else if (operation.path == groupPath || versionedPortrait) {
+              observeGroup(result);
+              references.clear();
+              if (operation.path.endsWith('/supplements')) {
+                portraitNotice = '已补交参考图。本次操作只更新参考资料。';
+              } else if (operation.path.endsWith('/resume') && result['status'] == 'WAITING_SERVICE') {
+                portraitNotice = '原任务仍在等待服务条件。';
+              }
             } else {
               cards = [result, ...cards.where((r) => r['id'] != result['id'])];
               resetCard();
@@ -223,10 +272,7 @@ class _Phase3ArtistPanelState extends State<Phase3ArtistPanel> {
           });
         } on AccountError catch (e) {
           if (mounted && api.current && !e.uncertain) {
-            setState(() {
-              pending = null;
-              if (operation == waiting && group == null) waiting = null;
-            });
+            setState(() => pending = null);
           }
           rethrow;
         }
@@ -240,14 +286,25 @@ class _Phase3ArtistPanelState extends State<Phase3ArtistPanel> {
   }
 
   void requestPortraits() {
-    if (!editable || !self) return;
-    if (group == null && readyToRequest) {
-      waiting ??= Phase3Command('$path/portraits', 'POST', {
-        'reference_assets': Map<String, String>.from(references),
-        'consent_id': portraitConsent,
-      });
+    if (!editable || !self || group != null || !readyToRequest) return;
+    write(Phase3Command('$path/portraits', 'POST', {
+      'reference_assets': Map<String, String>.from(references),
+      'consent_id': portraitConsent,
+    }));
+  }
+
+  void updatePortrait(String action) {
+    final current = group;
+    if (!editable || !self || current == null) return;
+    final body = <String, dynamic>{};
+    if (action == 'resume') {
+      if (current['status'] != 'WAITING_SERVICE') return;
+    } else {
+      if (references.isEmpty || !references.keys.every(replaceable(current).contains)) return;
+      body['reference_assets'] = Map<String, String>.from(references);
     }
-    if (waiting != null) write(waiting!);
+    write(Phase3Command('$path/portraits/$action', 'POST', body,
+        version: phase3Version(current)));
   }
 
   bool get readyToRequest =>
@@ -349,6 +406,7 @@ class _Phase3ArtistPanelState extends State<Phase3ArtistPanel> {
           ValueChanged<List<String>> change,
           {int maximum = 1, String? position}) =>
       ArtistFiles(
+          key: position == null ? null : ValueKey((position, group?['object_version'])),
           api: artists,
           person: widget.person,
           purpose: 'AVATAR_MATERIAL',
@@ -358,6 +416,18 @@ class _Phase3ArtistPanelState extends State<Phase3ArtistPanel> {
           enabled: editable,
           portraitSlot: position == null ? null : '${widget.avatar}:$position',
           onChanged: change);
+
+  Widget referenceFiles(String position) => files(
+      [if (references[position] case final id?) id],
+      ['image/jpeg'],
+      (ids) => setState(() {
+            if (ids.isEmpty) {
+              references.remove(position);
+            } else {
+              references[position] = ids.single;
+            }
+          }),
+      position: position);
 
   @override
   Widget build(BuildContext context) {
@@ -415,6 +485,7 @@ class _Phase3ArtistPanelState extends State<Phase3ArtistPanel> {
       if (widget.canManage)
         tradeSection('免费定妆照', [
           const Text('标准棚拍 · 正面半身、正面全身、90° 侧面头肩'),
+          if (portraitNotice != null) appNotice(portraitNotice!),
           if (services != null)
             Text('图片生成 · ${phase3Label(services!['image_generation'])}'),
           if (current != null) ...[
@@ -426,6 +497,8 @@ class _Phase3ArtistPanelState extends State<Phase3ArtistPanel> {
               if (self &&
                   current['status'] == 'DELIVERED' &&
                   row['candidate_asset_id'] is String) ...[
+                if (row['candidate_asset_id'] == current['suggested_cover_asset_id'])
+                  const Text('私有建议封面'),
                 if (previews[row['candidate_asset_id']] case final bytes?)
                   Image.memory(bytes,
                       fit: BoxFit.contain,
@@ -449,8 +522,15 @@ class _Phase3ArtistPanelState extends State<Phase3ArtistPanel> {
                       outline: true),
               ],
             ],
-            if (current['status'] == 'WAITING_SERVICE' && waiting != null)
-              tradeButton('按原申请核对并继续', editable ? requestPortraits : null,
+            for (final position in replaceable(current)) ...[
+              Text('替换${phase3Positions[position]}参考图'),
+              referenceFiles(position),
+            ],
+            if (replaceable(current).isNotEmpty)
+              tradeButton('提交已选参考图补件',
+                  editable && references.isNotEmpty ? () => updatePortrait('supplements') : null),
+            if (self && current['status'] == 'WAITING_SERVICE')
+              tradeButton('核对原任务并继续', editable ? () => updatePortrait('resume') : null,
                   outline: true),
             tradeButton('联系平台反馈本组结果',
                 busy ? null : () => Navigator.pushNamed(context, '/support'),
@@ -460,17 +540,7 @@ class _Phase3ArtistPanelState extends State<Phase3ArtistPanel> {
                 '选择三个不同位置的真人照片。JPEG 参考副本长边不超过 3072 像素、每张不超过 8 MiB。原文件保留在设备上。'),
             for (final position in phase3Positions.entries) ...[
               Text(position.value),
-              files(
-                  [if (references[position.key] case final id?) id],
-                  ['image/jpeg'],
-                  (ids) => setState(() {
-                        if (ids.isEmpty) {
-                          references.remove(position.key);
-                        } else {
-                          references[position.key] = ids.single;
-                        }
-                      }),
-                  position: position.key),
+              referenceFiles(position.key),
             ],
             pick('本人另行生成授权', portraitConsent, rights('NEW_GENERATION'),
                 rightTitle, (id) => setState(() => portraitConsent = id)),

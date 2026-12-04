@@ -703,6 +703,29 @@ class AccountSession extends ChangeNotifier {
     }
   }
 
+  Future<({Uint8List bytes, String mediaType})> readHandoverMaterial(String path,
+      {required String party, required bool Function() visible}) async {
+    final started = epoch, token = _token;
+    if (token == null) throw const AccountError(401, 'AUTHENTICATION_REQUIRED');
+    void check() {
+      _check(started);
+      if (partyId != party || !visible()) {
+        throw const AccountError(0, 'CONTEXT_CHANGED');
+      }
+    }
+    check();
+    try {
+      return await api.readHandoverMaterial(path, token: token, party: party, check: check);
+    } on AccountError catch (e) {
+      if (e.status == 401 && started == epoch) {
+        _clear();
+        authNotice = '登录已失效，请重新验证手机号。';
+        notifyListeners();
+      }
+      rethrow;
+    }
+  }
+
   Future<Uint8List> readBytes(String path,
       {String? actingParty, Map<String, dynamic>? query,
       void Function(String type)? onMediaType}) async {
