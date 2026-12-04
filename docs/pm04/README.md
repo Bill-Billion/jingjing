@@ -1,5 +1,7 @@
 # PM04 当前执行入口
 
+**2026-12-04 当前入口。** [第三阶段统一仓库审查与差量收口](PM04_PHASE3_UNIFIED_CLOSEOUT_20261204.md)。独立候选已合树审查，前端差量待回传后核定联调准入。
+
 **2026-12-02 最新执行入口。** 项目负责人已授权 PM04 第三阶段。先 [最终需求冻结](PM04_PHASE3_REQUIREMENTS_FREEZE_20261202.md)，再 [双端施工计划](PM04_PHASE3_DUAL_TRACK_20261202.md)、[阶段准入](PM04_PHASE3_PLAN_20261202.md)、[工作台规格](PM04_PHASE3_WORKBENCH_20261202.md)、[验收增量](PM04_PHASE3_CHANGE_TRACE_DELTA_20261202.csv) 及 [外部服务节点](../operations/PM04_PHASE3_EXTERNAL_GATE_20261202.md)。[P3-1 契约交接](PM04_PHASE3_CONTRACT_HANDOFF_20261202.md) 固定前后端共享接口版本。旧草案的模型待选、角色/品牌/故事匹配与对标视频、UI 负责新业务设计及 OSS 最后采购已由本批决议替代。既有验收和 G2 状态保留。
 - [第三阶段后端集中候选、定向验证及真实服务待件](PM04_PHASE3_BACKEND_DELIVERY_20261202.md)
 
