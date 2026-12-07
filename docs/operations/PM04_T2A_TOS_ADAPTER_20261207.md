@@ -71,4 +71,4 @@
 
 - SDK 离线拦截测试覆盖普通和流式上传、分片初始化、读取已上传列表、合并、取消、Range、明确缺失和存储错误。预签名用官方 V4 固定向量验证，分片授权绑定方法、对象、UploadId、片号、长度及有效期，最长 120 秒。业务仍逐片核对服务端 PartNumber、Size 和 ETag，合并后回读原对象验证 SHA-256、字节数和文件类型。
   [V4 URL 签名](https://docs.volcengine.com/docs/torch-object-storage/url-contains-a-signature?lang=zh) · [UploadPart](https://docs.volcengine.com/docs/TorchObjectStorage/UploadPart?lang=en) · [ListParts](https://docs.volcengine.com/docs/TorchObjectStorage/ListParts?lang=en)
-- 本机定向测试 75 项通过（SDK、文件访问、隔离 MySQL 业务和隐私），离线配置审计 11 项通过，均无失败或跳过。真实桶 CORS、生命周期、IAM 配置及用量未实测、未修改。获批后先用短小合成文件验证私有读写、错误长度及过期签名拒绝、原分片断点续传、覆盖拒绝、Range、摘要、撤权及取消。确认实际浏览器预检及应用页权限后，按已批额度分别验证 500 MB 过程稿和 2 GB 成片，并记录请求回执、摘要及流量。
+- 本机定向测试 75 项通过（SDK、文件访问、隔离 MySQL 业务和隐私），离线配置审计 11 项通过，均无失败或跳过。2026-12-07 已在 jingjing-private 控制台保存并回读本页的 CORS 及未完成分片生命周期规则，生命周期规则 pm04-phase3-abort-incomplete 已启用。控制台提示规则在创建后 24 小时内加载。实际预检、分片清理、IAM 权限及用量仍待确认。获批后先用短小合成文件验证私有读写、错误长度及过期签名拒绝、原分片断点续传、覆盖拒绝、Range、摘要、撤权及取消。确认实际浏览器预检及应用页权限后，按已批额度分别验证 500 MB 过程稿和 2 GB 成片，并记录请求回执、摘要及流量。
