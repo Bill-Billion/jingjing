@@ -13,7 +13,7 @@
 - Windows 配置文件位于 %LOCALAPPDATA%\Jingjing\provider-config\pm04-t2a-tos.env。用文本编辑器直接填写 TOS_ACCESS_KEY_ID 和 TOS_ACCESS_KEY_SECRET，临时凭据另填 TOS_STS_TOKEN。它是后端的本地环境变量配置，与方舟、短信及 Green 凭据分别保管。启动受控后端时再通过 Node 的 --env-file 加载，保留原 MySQL 隔离配置，关闭 DEBUG、NODE_DEBUG 等可能记录签名或请求头的调试日志。
 - PM04_PRIVATE_MULTIPART_APPROVED 保持 false。私有存储准入须有 volcengine-tos / private_assets / SANDBOX 的同配置验证记录。在批准真实测试并取得真实回执后绑定当前配置，完成分片准入再打开测试开关。之前的 OSS 验证记录不适用于 TOS。
 - 切换不会搬迁旧对象或旧 UploadId。若有真实 OSS 文件、未合并分片或待办删除任务，正式切换前先核对存量、迁移与原任务归属。已有删除任务按原存储快照重新校验，不能直接指向新桶。
-- 真实 Green 媒体适配目前使用阿里 OSS 对象描述。TOS 上的媒体交给 Green 读取仍是 T2-B 独立验证项，保留原审核门禁。
+- 原 Green 媒体适配使用阿里 OSS 对象描述。T2-B 已转为 [火山内容风险识别适配及试用准备](PM04_T2B_VOLC_CONTENT_RISK_20261207.md)，单件私有取件待实测，沿用原审核门禁。
 
 ## 桶 CORS
 
