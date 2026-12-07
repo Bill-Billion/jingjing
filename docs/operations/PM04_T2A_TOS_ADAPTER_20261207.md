@@ -71,4 +71,24 @@
 
 - SDK 离线拦截测试覆盖普通和流式上传、分片初始化、读取已上传列表、合并、取消、Range、明确缺失和存储错误。预签名用官方 V4 固定向量验证，分片授权绑定方法、对象、UploadId、片号、长度及有效期，最长 120 秒。业务仍逐片核对服务端 PartNumber、Size 和 ETag，合并后回读原对象验证 SHA-256、字节数和文件类型。
   [V4 URL 签名](https://docs.volcengine.com/docs/torch-object-storage/url-contains-a-signature?lang=zh) · [UploadPart](https://docs.volcengine.com/docs/TorchObjectStorage/UploadPart?lang=en) · [ListParts](https://docs.volcengine.com/docs/TorchObjectStorage/ListParts?lang=en)
-- 本机定向测试 75 项通过（SDK、文件访问、隔离 MySQL 业务和隐私），离线配置审计 11 项通过，均无失败或跳过。2026-12-07 已在 jingjing-private 控制台保存并回读本页的 CORS 及未完成分片生命周期规则，生命周期规则 pm04-phase3-abort-incomplete 已启用。控制台提示规则在创建后 24 小时内加载。实际预检、分片清理、IAM 权限及用量仍待确认。获批后先用短小合成文件验证私有读写、错误长度及过期签名拒绝、原分片断点续传、覆盖拒绝、Range、摘要、撤权及取消。确认实际浏览器预检及应用页权限后，按已批额度分别验证 500 MB 过程稿和 2 GB 成片，并记录请求回执、摘要及流量。
+- 本机定向测试 75 项通过（SDK、文件访问、隔离 MySQL 业务和隐私），离线配置审计 11 项通过，均无失败或跳过。2026-12-07 已在 jingjing-private 控制台保存并回读本页的 CORS 及未完成分片生命周期规则，生命周期规则 pm04-phase3-abort-incomplete 已启用。控制台提示规则在创建后 24 小时内加载。首批小文件实测已按下述范围完成。生命周期自动执行仍待单独确认。
+
+## 首批小文件真实回执（2026-12-07）
+
+实测交付起点 9415f96c，运行源码 5c71bf0c。最终批次 t2a-live-20261207100740-2e262e42 的 8 组检查全部通过，36 个真实 HTTP 响应。隔离测试驱动使用真实 TOS SDK 和存储适配层，在两个实际 Chromium 浏览器来源上执行分片预检和上传。准入验证记录与身份撤权由测试驱动模拟，正式业务数据库和 App/Vue 页面未参与本次执行。
+
+| 检查 | 真实结果 |
+| --- | --- |
+| 私有单件与加密 | 55 字节合成文件写入并读回，响应为 AES256。匿名读取 403，同名覆盖 409，原字节未变。 |
+| 两个 Origin | 54846 与 54847 的 OPTIONS 均为 200，未允许的 54848 为 403。真实 Edge 在两个来源均完成预检和 PUT，且可读到 ETag 与 x-tos-request-id。 |
+| 同一分片任务恢复 | 首会话传 8,388,608 字节，关闭后在第二会话读取原分片列表，再传 2,048 字节。合并结果 8,390,656 字节，SHA-256 为 c0d74568bdce8c3d3e092c69562fb40806c9a818b593559f4aa703cb43f45b8a，Range 返回 206。 |
+| 长度、撤权与到期 | 错误长度返回 403 SignatureDoesNotMatch 且未产生分片。适配层撤权立即停止读取及新签发。已签 GET 在 TOS 侧到期后返回 403，扩展错误码 0002-00000032。本机时钟较 TOS 响应 Date 快约 10 秒，链接到期按 TOS 侧时间核验。 |
+| 清理 | 两个合成对象均删除并读回 NoSuchKey。带 1,024 字节分片的废弃任务已中止，未合并分片查询及原 PUT 链接均返回 404，无遗留。 |
+
+两次前置探测分别记录了本机 SDK HTTPS 代理错误，以及短签名按本机时间复查仍可读。对本次运行仅将该桶域名走直连，并用供应商响应时间复核签名失效。第一处对象后续确认未创建，第二处对象已删除。每次失败与清理分别保留。
+[结构化回执](../testing/evidence/pm04-t2a-tos-live-small-20261207/RESULT.json) · [TOS 过期签名错误码](https://docs.volcengine.com/docs/torch-object-storage/doc-2-15?lang=zh)
+
+费用上限 5 元。最终批次记录的对象下行 8,392,643 字节，包含整件回读、Range 和小件校验，账单还会按实际请求及存储量计费。若仅套用火山公开案例的 0.5 元/GB 计量，该批对象下行约 0.0042 元。账号账单金额尚未核实，公开案例仅作费用量级参考。
+[计费组成](https://docs.volcengine.com/docs/torch-object-storage/Billingoverview-2?lang=zh) · [公开流量计费案例](https://docs.volcengine.com/docs/information-delivery-network/using-tos-as-cdn-pseudo-sourcetooptimizecostanddistributionperformanceback-to?lang=zh)
+
+下一批按单独授权验证 500 MB 过程稿、2 GB 成片、业务端实际操作与正式准入。大文件前核对签名机时钟偏差及网络路由。自动生命周期按规则实际执行后单独核证。
