@@ -46,7 +46,7 @@ test('production actual HTTP: private versions, explicit acceptance and payment 
  await t.test('one project per order line; project approval is independent and requires evidence',async()=>{project=take(await api('POST','/projects',producer,projectInput));assert.equal(project.current_status,'IN_REVIEW');assert.equal((await api('POST','/projects',producer,projectInput)).status,409);assert.equal((await api('GET','/records/'+project.id,outsider)).status,404);assert.equal((await api('POST','/records/'+project.id+'/reviews',producer,{decision:'APPROVED',reason:'self',verification:{}},null,{'If-Match':'"1"'})).status,403);assert.equal((await api('GET','/projects/'+project.id+'/evidence',reviewer,undefined,null)).status,200);project=await review(project);});
  await t.test('phase 3 project pane: existing project, scoped assignee options and safe empty handover',async()=>{
   const uri='/projects/'+project.id;
-  const choices=take(await api('GET',uri+'/assignee-options'),'P3AssigneePageResponse');
+  const choices=take(await api('GET',uri+'/assignee-options'),'P3AssigneeResponse');
   assert.ok(choices.items.some(row=>row.account_id===producer.account_id));
   assert.equal((await api('GET',uri+'/assignee-options',buyer)).status,403);
   assert.equal(take(await api('GET',uri+'/handover',buyer),'P3HandoverResponse'),null);
