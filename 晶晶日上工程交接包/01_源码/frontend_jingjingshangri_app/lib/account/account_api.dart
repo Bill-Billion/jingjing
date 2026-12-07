@@ -609,7 +609,7 @@ class AccountApi {
         cancelToken: cancelToken,
         options: Options(method: method,
             receiveTimeout: phase3RequestPath(path) && path.endsWith('/complete')
-                ? const Duration(seconds: 190) : null,
+                ? const Duration(seconds: 570) : null,
             headers: {
           'Content-Type':
               bytes == null ? 'application/json' : 'application/octet-stream',

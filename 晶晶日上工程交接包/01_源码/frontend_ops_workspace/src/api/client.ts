@@ -125,7 +125,7 @@ export async function request<T>(path:string,options:RequestOptions={}):Promise<
  */
 export async function directRequest<T>(path: string, options: RequestOptions = {}): Promise<ApiResult<T>> {
   const { method = 'GET', body, rawBody, token, actingParty, idempotencyKey, ifMatch, signal, cache } = options
-  const timeout = method === 'POST' && /^\/media\/transfers\/[a-f0-9-]{36}\/complete$/.test(path) ? 190000 : 20000
+  const timeout = method === 'POST' && /^\/media\/transfers\/[a-f0-9-]{36}\/complete$/.test(path) ? 570000 : 20000
 
   const headers: Record<string, string> = {
     Accept: 'application/json',

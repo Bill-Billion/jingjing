@@ -112,7 +112,9 @@ async function verifyStream(stream,input,{ffprobe}={}) {
     done(null,chunk);
   }});
   try {
-    await pipeline(stream,counter,createWriteStream(file,{flags:'wx'}),{signal:AbortSignal.timeout(180000)});
+    // Large MP4s are reread once for integrity. Allow 4 MiB/s with setup margin.
+    const timeout=Math.max(180000,25000+Math.ceil(input.byte_size/(4*MiB))*1000);
+    await pipeline(stream,counter,createWriteStream(file,{flags:'wx'}),{signal:AbortSignal.timeout(timeout)});
     if (bytes!==input.byte_size||hash.digest('hex')!==input.content_sha256) throw error('PRIVATE_CONTENT_MISMATCH',409);
     await verifyFormat(file,head,input,ffprobe);
   } finally {
