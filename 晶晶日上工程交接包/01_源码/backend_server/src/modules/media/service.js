@@ -14,6 +14,8 @@ function createMediaService(db,{resolvePrincipal=async()=>null,env={},storageFac
   return spool.verify(stream,file,destination);
  }
  const moderator=moderationFactory?moderationFactory():require('./moderation-provider').createModerationProvider(db,env),jobs=require('../../infrastructure/jobs/repository').createJobRepository(db);
+ const moderationProvider=moderator.identity?.provider_code||'aliyun-green';
+ const usesTrialProvider=typeof moderator.resume==='function';
  async function actor(ctx){const principal=await resolvePrincipal(ctx);if(!principal)throw error('AUTHENTICATION_REQUIRED',401);const [[a]]=await db.execute("SELECT * FROM identity_accounts WHERE subject_ref=? AND current_status='ACTIVE'",[ref(principal.subject_ref)]);if(!a)throw error('ACCOUNT_NOT_ACTIVE',403);return a;}
  async function source(ctx,i){let r;
   if(i.source_kind==='SUPPLY_ASSET'){r=await supply.assetAccess(ctx,id(i.source_id),id(i.party_id));if(r.owner_party_id!==i.party_id||!['AVATAR_MATERIAL','WORK_CONTENT'].includes(r.purpose))throw error('MEDIA_SOURCE_FORBIDDEN',403);}
@@ -22,7 +24,7 @@ function createMediaService(db,{resolvePrincipal=async()=>null,env={},storageFac
   await db.withTransaction(tx=>require('../privacy/restrictions').assertUnrestricted(tx,'ASSET',r.id));return r;
  }
  async function storageDescriptor(){const info=await storage.inspect?.();if(!info?.configured||!info.implemented||!storage.identity)throw error('MEDIA_STORAGE_NOT_CONFIGURED',503);return {identity:storage.identity,config_revision:info.config_revision};}
- async function descriptor(kind){return {storage:await storageDescriptor(),processor:kind==='MODERATE_FILE'?await moderator.inspect():{processor:'ffmpeg-drawtext-v1',revision:env.MEDIA_PROCESSOR_REVISION||null,ffmpeg:env.MEDIA_FFMPEG||null,ffprobe:env.MEDIA_FFPROBE||null,font:env.MEDIA_FONT_FILE||null}};}
+ async function descriptor(kind){return {storage:await storageDescriptor(),processor:kind==='MODERATE_FILE'?{...await moderator.inspect(),...(usesTrialProvider?{provider_code:moderationProvider}:{})}:{processor:'ffmpeg-drawtext-v1',revision:env.MEDIA_PROCESSOR_REVISION||null,ffmpeg:env.MEDIA_FFMPEG||null,ffprobe:env.MEDIA_FFPROBE||null,font:env.MEDIA_FONT_FILE||null}};}
  async function call(operation,key,fn){const c={};caps.set(c,{operation,key});try{return await fn(c);}finally{caps.delete(c);}}
  async function readBody(file){const b=await call('get',file.object_key,c=>storage.getBuffer(file.object_key,c));if(!Buffer.isBuffer(b)||b.length!==file.byte_size||sha(b)!==file.content_sha256)throw error('PRIVATE_CONTENT_MISMATCH',503);return b;}
  async function dto(r,tx){const j=tx?(await tx.execute('SELECT status FROM platform_jobs WHERE id=?',[r.job_id]))[0][0]:await jobs.get(r.job_id);return {id:r.id,task_kind:r.task_kind,source_kind:r.source_kind,source_id:r.source_id,current_status:r.current_status,job_status:j?.status||null,result_sha256:r.result_sha256||null,result:r.result_json?checked(r.result_json,r.result_sha256):null};}
@@ -32,12 +34,12 @@ function createMediaService(db,{resolvePrincipal=async()=>null,env={},storageFac
   const a=await actor(ctx),f=await source(ctx,i),rule=await db.withTransaction(tx=>P.load(tx,i.policy_rule_id));
   if(i.task_kind==='MARK_VIDEO'&&f.media_type!=='video/mp4')throw error('MEDIA_FORMAT_UNSUPPORTED',409);
   const config=await descriptor(i.task_kind);if(i.task_kind==='MARK_VIDEO'&&(!config.processor.revision||!config.processor.ffmpeg||!config.processor.ffprobe||!config.processor.font))throw error('MEDIA_PROCESS_NOT_CONFIGURED',503);
-  if(i.task_kind==='MODERATE_FILE'&&(!config.processor.implemented||!config.processor.configured||rule.rules.provider_code!=='aliyun-green'))throw error('MODERATION_NOT_ENABLED',503);
+  if(i.task_kind==='MODERATE_FILE'&&(!config.processor.implemented||!config.processor.configured||rule.rules.provider_code!==moderationProvider))throw error('MODERATION_NOT_ENABLED',503);
   const input={...i,account_id:a.id,source_file_id:f.id,source_sha256:f.content_sha256,source_bytes:f.byte_size,policy:rule,config};delete input.operation_key;
   return db.withTransaction(async tx=>{
    const [[active]]=await tx.execute("SELECT id FROM identity_accounts WHERE id=? AND current_status='ACTIVE' FOR UPDATE",[a.id]);if(!active)throw error('ACCOUNT_NOT_ACTIVE',403);
    const cmd=digest([a.id,'MEDIA',ref(i.operation_key)]);const [[old]]=await tx.execute('SELECT * FROM media_tasks WHERE command_key=? FOR UPDATE',[cmd]);if(old){if(old.request_sha256!==digest(input))throw error('IDEMPOTENCY_CONFLICT',409);return dto(old,tx);}
-   const key=randomUUID(),job=await jobs.enqueue({task_type:'MEDIA_FILE_PROCESS',business_key:key,payload_ref:key,provider:i.task_kind==='MODERATE_FILE'?'aliyun-green':null,max_attempts:120},tx);
+   const key=randomUUID(),job=await jobs.enqueue({task_type:'MEDIA_FILE_PROCESS',business_key:key,payload_ref:key,provider:i.task_kind==='MODERATE_FILE'?moderationProvider:null,max_attempts:120},tx);
    await tx.execute('INSERT INTO media_tasks(id,command_key,account_id,party_id,task_kind,source_kind,source_id,request_json,request_sha256,job_id) VALUES (?,?,?,?,?,?,?,?,?,?)',[key,cmd,a.id,i.party_id,i.task_kind,i.source_kind,i.source_id,JSON.stringify(input),digest(input),job.id]);
    return {id:key,task_kind:i.task_kind,source_kind:i.source_kind,source_id:i.source_id,current_status:'QUEUED',job_status:'PENDING',result_sha256:null,result:null};
   });
@@ -87,27 +89,45 @@ function createMediaService(db,{resolvePrincipal=async()=>null,env={},storageFac
    // A restarted moderation task with unknown submission outcome must not submit again.
    const textCheckpoint=r.output_checkpoint_json?checked(r.output_checkpoint_json,r.output_checkpoint_sha256):null;
    const textProcessing=require('./moderation-text'),resumingText=textCheckpoint?.version===textProcessing.VERSION;
-   if(r.task_kind==='MODERATE_FILE'&&job.attempts>1&&!job.provider_task_id&&!resumingText)throw error('MODERATION_SUBMISSION_NEEDS_REVIEW',409);
+   if(r.task_kind==='MODERATE_FILE'&&job.provider!==moderationProvider)throw error('MEDIA_CONFIGURATION_CHANGED',409);
+   if(r.task_kind==='MODERATE_FILE'&&!usesTrialProvider&&job.attempts>1&&!job.provider_task_id&&!resumingText)throw error('MODERATION_SUBMISSION_NEEDS_REVIEW',409);
    const ctx={media_worker_account:r.account_id},a=await actor(ctx);if(a.id!==r.account_id)throw error('MEDIA_ACTOR_MISMATCH',403);
    const f=await source(ctx,i),policy=await db.withTransaction(tx=>P.load(tx,i.policy.id));if(policy.sha256!==i.policy.sha256||f.id!==i.source_file_id||f.content_sha256!==i.source_sha256||f.byte_size!==i.source_bytes)throw error('MEDIA_SOURCE_CHANGED',409);
    if(digest(await descriptor(r.task_kind))!==digest(i.config))throw error('MEDIA_CONFIGURATION_CHANGED',409);
-   const streamed=isStreamed(f),body=streamed?null:await readBody(f);let result;
+   const streamed=isStreamed(f);
+   let body,result;
    if(r.task_kind==='MODERATE_FILE'){
-    const textPlan=f.media_type==='text/plain'?textProcessing.plan(body):null;
-    if(resumingText&&!textPlan)throw error('MODERATION_TEXT_CHECKPOINT_MISMATCH',409);
-    const reply=textPlan?await textProcessing.execute({plan:textPlan,checkpoint:textCheckpoint,requestHash:r.request_sha256,sourceHash:f.content_sha256,taskId:r.id,
-     save:async checkpoint=>db.withTransaction(async tx=>{await fenced(tx);await tx.execute('UPDATE media_tasks SET output_checkpoint_json=?,output_checkpoint_sha256=? WHERE id=?',[JSON.stringify(checkpoint),digest(checkpoint),r.id]);}),
-     recheck:async()=>{await jobs.heartbeat(job,60000);const current=await source(ctx,i);if(current.content_sha256!==f.content_sha256||current.byte_size!==f.byte_size)throw error('MEDIA_SOURCE_CHANGED',409);const rule=await db.withTransaction(tx=>P.load(tx,i.policy.id));if(rule.sha256!==policy.sha256||digest(await descriptor(r.task_kind))!==digest(i.config))throw error('MEDIA_CONFIGURATION_CHANGED',409);},
-     inspect:input=>moderator.run(input)
-    }):await (streamed?spool.disposable(async dir=>{
-     const file=require('node:path').join(dir,'source.mp4');
-     await verifyRemote(f,file);
-     return moderator.run({media_type:f.media_type,verified_local_file:file,object_key:f.object_key,data_id:r.id,provider_task_id:job.provider_task_id});
-    }):moderator.run({media_type:f.media_type,body,object_key:f.object_key,data_id:r.id,provider_task_id:job.provider_task_id}));
+    const input={media_type:f.media_type,object_key:f.object_key,data_id:r.id,provider_task_id:job.provider_task_id,
+      source_sha256:f.content_sha256,source_bytes:f.byte_size,
+      sign_private:async expires=>{
+       await jobs.heartbeat(job,60000);
+       const current=await source(ctx,i);
+       if(current.id!==f.id||current.object_key!==f.object_key||current.content_sha256!==f.content_sha256)
+        throw error('MEDIA_SOURCE_CHANGED',409);
+       return call('sign',f.object_key,c=>storage.signedUrl(f.object_key,{expires},c));
+      }};
+    let reply=usesTrialProvider&&!resumingText?await moderator.resume(input):null;
+    if(!reply){
+     if(usesTrialProvider&&f.media_type!=='text/plain')await moderator.preflight(input);
+     body=streamed?null:await readBody(f);
+     const textPlan=f.media_type==='text/plain'?textProcessing.plan(body,moderator.textSegmentLimit):null;
+     if(resumingText&&!textPlan)throw error('MODERATION_TEXT_CHECKPOINT_MISMATCH',409);
+     reply=textPlan?await textProcessing.execute({plan:textPlan,checkpoint:textCheckpoint,requestHash:r.request_sha256,sourceHash:f.content_sha256,taskId:r.id,
+      recover:usesTrialProvider?segment=>moderator.resume(segment):undefined,
+      save:async checkpoint=>db.withTransaction(async tx=>{await fenced(tx);await tx.execute('UPDATE media_tasks SET output_checkpoint_json=?,output_checkpoint_sha256=? WHERE id=?',[JSON.stringify(checkpoint),digest(checkpoint),r.id]);}),
+      recheck:async()=>{await jobs.heartbeat(job,60000);const current=await source(ctx,i);if(current.content_sha256!==f.content_sha256||current.byte_size!==f.byte_size)throw error('MEDIA_SOURCE_CHANGED',409);const rule=await db.withTransaction(tx=>P.load(tx,i.policy.id));if(rule.sha256!==policy.sha256||digest(await descriptor(r.task_kind))!==digest(i.config))throw error('MEDIA_CONFIGURATION_CHANGED',409);},
+      inspect:async segment=>usesTrialProvider?(await moderator.resume(segment))||moderator.run(segment):moderator.run(segment)
+     }):await (streamed?spool.disposable(async dir=>{
+      const file=require('node:path').join(dir,'source.mp4');
+      await verifyRemote(f,file);
+      return moderator.run({...input,verified_local_file:file});
+     }):moderator.run({...input,body}));
+    }
     if(reply.pending===true){if(!reply.provider_task_id)throw error('MODERATION_RESULT_UNKNOWN',503);await jobs.saveProviderTask(job,reply.provider_task_id);return {status:'RETRY',error_code:'MODERATION_PENDING'};}
     if(reply.automated!==true||!['PASS','REVIEW','REJECT'].includes(reply.decision)||!reply.provider_request_id)throw error('MODERATION_RESULT_UNKNOWN',503);
     result={file_id:f.id,output_sha256:f.content_sha256,policy_sha256:policy.sha256,decision:reply.decision,provider_request_id:reply.provider_request_id,manual_review:'STILL_REQUIRED',...(reply.coverage?{coverage:reply.coverage}:{})};
    }else{
+    body=streamed?null:await readBody(f);
     let checkpoint=r.output_checkpoint_json?checked(r.output_checkpoint_json,r.output_checkpoint_sha256):null;
     if(!checkpoint){
      if(job.attempts>1)throw error('MEDIA_OUTPUT_RECONCILIATION_REQUIRED',409);
@@ -166,7 +186,7 @@ function createMediaService(db,{resolvePrincipal=async()=>null,env={},storageFac
    if(r.task_kind==='MODERATE_FILE'&&f.media_type==='text/plain')await readBody(current);
    await db.withTransaction(async tx=>{await fenced(tx);const [[active]]=await tx.execute("SELECT id FROM identity_accounts WHERE id=? AND current_status='ACTIVE' FOR SHARE",[r.account_id]);if(!active)throw error('ACCOUNT_NOT_ACTIVE',403);const livePolicy=await P.load(tx,i.policy.id);if(livePolicy.sha256!==i.policy.sha256)throw error('MEDIA_CONFIGURATION_CHANGED',409);await tx.execute("UPDATE media_tasks SET current_status='EXECUTED',result_json=?,result_sha256=? WHERE id=?",[JSON.stringify(result),digest(result),r.id]);});
    return {status:'SUCCEEDED',result_ref:r.id};
-  }catch(e){if(e.code==='LEASE_LOST')throw e;return {status:'BLOCKED',error_code:/^(MEDIA_|MODERATION_|PRIVATE_|PROVIDER_|CONTENT_|ACCOUNT_)[A-Z_]+$/.test(e.code||'')?e.code:'MEDIA_PROCESS_NEEDS_REVIEW'};}
+  }catch(e){if(e.code==='LEASE_LOST')throw e;return {status:'BLOCKED',error_code:/^(MEDIA_|MODERATION_|PRIVATE_|PROVIDER_|VOLC_CONTENT_|CONTENT_|ACCOUNT_)[A-Z_]+$/.test(e.code||'')?e.code:'MEDIA_PROCESS_NEEDS_REVIEW'};}
  }
  };
 }

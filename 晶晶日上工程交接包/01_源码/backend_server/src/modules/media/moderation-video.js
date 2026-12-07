@@ -13,6 +13,9 @@ async function inspectVideo(body,{ffprobe}={}) {
 async function inspectFile(file,{ffprobe}={}){
  if(typeof ffprobe!=='string'||!path.isAbsolute(ffprobe))throw error('MEDIA_PROCESS_NOT_CONFIGURED',503);
   const probe=JSON.parse((await run(ffprobe,['-v','error','-protocol_whitelist','file,pipe','-format_whitelist','mov','-enable_drefs','0','-show_streams','-show_format','-of','json',file],{timeout:30000})).toString('utf8'));
-  const info=videoInfo(probe);return {has_audio:probe.streams.some(s=>s.codec_type==='audio'),duration_ms:info.duration_ms};
+  const info=videoInfo(probe),video=probe.streams.find(s=>s.codec_type==='video');
+  const audio=probe.streams.filter(s=>s.codec_type==='audio');
+  return {has_audio:audio.length>0,duration_ms:info.duration_ms,width:video.width,height:video.height,
+    video_codec:video.codec_name,audio_codecs:audio.map(s=>s.codec_name)};
 }
 module.exports={inspectVideo,inspectFile};

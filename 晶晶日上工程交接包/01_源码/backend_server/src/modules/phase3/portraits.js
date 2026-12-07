@@ -204,9 +204,10 @@ function createPortraits({db,resolvePrincipal,provider,moderation}) {
             const original=await A.one(tx,"SELECT status FROM platform_jobs WHERE id=? FOR SHARE",[s.attempts.at(-1).job_id]);
             if(!original||!['BLOCKED','FAILED','SUCCEEDED'].includes(original.status))throw error('PORTRAIT_RECHECK_NOT_AVAILABLE',409);
             if(!moderation)throw error('PORTRAIT_MODERATION_PENDING',409);
-            await assertUsable(createReadinessRepository(db),moderation.identity,moderation.inspect());
+            if(moderation.ready)await moderation.ready();
+            else await assertUsable(createReadinessRepository(db),moderation.identity,moderation.inspect());
             const job=await createJobRepository(db).enqueue({task_type:'PHASE3_PORTRAIT_RECHECK',
-              business_key:s.candidate.id,provider:'aliyun-green',payload_ref:r.id,max_attempts:2},tx);
+              business_key:s.candidate.id,provider:moderation.identity?.provider_code||'aliyun-green',payload_ref:r.id,max_attempts:2},tx);
             next={...s,candidate:{...s.candidate,moderation_job_id:job.id}};
           } else {
             if (s.state!=='AUDIT_PENDING'||i.decision==='APPROVE'&&s.candidate?.decision!=='PASS')
@@ -251,6 +252,26 @@ async function findAttempt(tx,job,recheck=false) {
 }
 
 function createPortraitHandlers({db,provider,storage,moderation}) {
+  async function moderateCandidate(job,c,{recheck=false,body}={}) {
+    const input={media_type:'image/jpeg',object_key:c.object_key,data_id:c.id};
+    if(typeof moderation.resume!=='function')return moderation.run(input);
+    const validate=()=>db.withTransaction(async tx=>{
+      const {r,s,a}=await findAttempt(tx,job,recheck);
+      if(s.state!=='AUDIT_PENDING'||s.candidate?.id!==c.id||s.candidate.content_sha256!==c.content_sha256)throw error('PORTRAIT_RECHECK_NOT_AVAILABLE',409);
+      const person=await A.person(tx,r.data.person_id);
+      await A.self(tx,a,person,r.data.acting_party_id);
+      await validateSources(tx,person,r.scope_id,r.data,provider.party);
+      await require('../privacy/restrictions').assertUnrestricted(tx,'ASSET',c.id);
+    });
+    await validate();
+    Object.assign(input,{data_id:recheck?job.id:c.id,source_sha256:c.content_sha256,source_bytes:c.byte_size});
+    const recovered=await moderation.resume(input);
+    if(recovered)return recovered;
+    await moderation.preflight(input);
+    return moderation.run({...input,body:body||await storage.buffer(c.object_key),
+      sign_private:async expires=>{await validate();return storage.sign(c.object_key,expires);}});
+  }
+
   async function observe(job,next,candidate=null,code=null) {
     return db.withTransaction(async tx=>{
       const {r,s,a}=await findAttempt(tx,job);
@@ -308,7 +329,7 @@ function createPortraitHandlers({db,provider,storage,moderation}) {
       // Once privately archived, keep the image even if moderation temporarily fails.
       await observe(job,'AUDIT_PENDING',c);
       let checked;
-      try { checked=await moderation.run({media_type:'image/jpeg',object_key:key,data_id:assetId}); }
+      try { checked=await moderateCandidate(job,c,{body:result.body}); }
       catch { return {status:'BLOCKED',error_code:'PORTRAIT_MODERATION_PENDING'}; }
       if (checked.automated!==true||!checked.provider_request_id||!['PASS','REVIEW','REJECT'].includes(checked.decision))
         return {status:'BLOCKED',error_code:'PORTRAIT_MODERATION_PENDING'};
@@ -326,7 +347,10 @@ function createPortraitHandlers({db,provider,storage,moderation}) {
       await validateSources(tx,p,r.scope_id,r.data,provider.party);
       return s.candidate;
     });
-    const checked=await moderation.run({media_type:'image/jpeg',object_key:c.object_key,data_id:c.id});
+    if(job.provider!==(moderation.identity?.provider_code||'aliyun-green'))return {status:'BLOCKED',error_code:'PORTRAIT_MODERATION_PENDING'};
+    let checked;
+    try{checked=await moderateCandidate(job,c,{recheck:true});}
+    catch{return {status:'BLOCKED',error_code:'PORTRAIT_MODERATION_PENDING'};}
     if(checked.automated!==true||!checked.provider_request_id||!['PASS','REVIEW','REJECT'].includes(checked.decision))
       return {status:'BLOCKED',error_code:'PORTRAIT_MODERATION_PENDING'};
     return db.withTransaction(async tx=>{

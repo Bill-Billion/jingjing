@@ -1,6 +1,7 @@
 "use strict";
 const {digest}=require('../governance/content'),{error}=require('../party/policy');
 const {createAdapter}=require('../providers/adapter');
+const {failure}=require('../providers/readiness');
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const nonempty=v=>typeof v==='string'&&v.trim().length>0;
 const knownRisk=v=>['none','low','medium','high'].includes(v);
@@ -30,6 +31,9 @@ function decision(body,{dataId,taskId,video=false,hasAudio}={}){
  return {decision:verdict,provider_request_id:body.requestId,provider_task_id:d.taskId||null,automated:true,...coverage?{coverage}:{}};
 }
 function createModerationProvider(db,env={},clientFactory){
+ if(env.MEDIA_MODERATION_PROVIDER==='volcengine-content-risk')
+  return require('./moderation-volc').createVolcModeration(db,env,clientFactory);
+ if(env.MEDIA_MODERATION_PROVIDER&&env.MEDIA_MODERATION_PROVIDER!=='aliyun-green')throw failure('INVALID_MEDIA_MODERATION_PROVIDER');
  const environment=env.MODERATION_ENVIRONMENT==='PRODUCTION'?'PRODUCTION':'SANDBOX';
  const config={result_revision:'VIDEO_FRAME_AUDIO_V1_AUDIO_SLICES_V1_TEXT_SEGMENTS_V1',ffprobe:env.MEDIA_FFPROBE||null,environment,region:env.MODERATION_REGION||null,accessKeyId:env.MODERATION_ACCESS_KEY_ID||null,accessKeySecret:env.MODERATION_ACCESS_KEY_SECRET||null,text:env.MODERATION_TEXT_SERVICE||null,image:env.MODERATION_IMAGE_SERVICE||null,video:env.MODERATION_VIDEO_SERVICE||null,audio:env.MODERATION_AUDIO_SERVICE||null,bucket:env.OSS_BUCKET||null,ossRegion:env.OSS_REGION||null};
  const configured=env.MEDIA_MODERATION_ENABLED==='true'&&['cn-shanghai','cn-beijing','cn-hangzhou','cn-shenzhen','cn-chengdu'].includes(config.region)&&!!config.accessKeyId&&!!config.accessKeySecret&&environment===(env.NODE_ENV==='production'?'PRODUCTION':'SANDBOX');
