@@ -17,7 +17,7 @@ const api = await server.ssrLoadModule('/src/api/modules/phase3.ts')
 const transfer = await server.ssrLoadModule('/src/api/phase3Transfer.ts')
 const { sha256File } = await server.ssrLoadModule('/src/api/sha256Stream.ts')
 const { portraitDimensions, portraitSource, portraitJpeg } = await server.ssrLoadModule('/src/api/portraitJpeg.ts')
-const { readHandoverMaterial, stageIndependentReviewVideo } = await server.ssrLoadModule('/src/api/phase3ProductionRead.ts')
+const { readHandoverMaterial, stageIndependentReviewVideo, stageProductionFile } = await server.ssrLoadModule('/src/api/phase3ProductionRead.ts')
 const journal = new Map()
 const realLocks = Object.getOwnPropertyDescriptor(navigator, 'locks')
 const realStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
@@ -549,6 +549,12 @@ try {
       }
       await assert.rejects(stageIndependentReviewVideo(identity, '/artists/phase3/review-assets/' + id(3) + '/' + id(4), signal()), /分段长度/)
       assert.equal(deleted, 1)
+      const file = { byte_size: 3, media_type: 'video/mp4', content_sha256: '0'.repeat(64) }
+      const reviewer = { ...identity, partyId: null }
+      await assert.rejects(stageProductionFile(reviewer, id(3), 'preview', file, signal(), true), /分段长度/)
+      assert.equal(deleted, 2)
+      await assert.rejects(stageProductionFile(reviewer, id(3), 'preview', file, signal()), /当前办理身份/)
+      assert.equal(deleted, 3)
     } finally {
       globalThis.fetch = realFetch
       if (realStorageManager) Object.defineProperty(navigator, 'storage', realStorageManager)

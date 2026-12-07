@@ -80,7 +80,7 @@ async function stageVideo(signal: AbortSignal, store: (sink: FileSystemWritableF
 }
 
 export function stageProductionFile(i: Phase3Identity, version: string, variant: 'preview' | 'final',
-  metadata: {byte_size: number; media_type: string; content_sha256: string}, signal: AbortSignal) {
+  metadata: {byte_size: number; media_type: string; content_sha256: string}, signal: AbortSignal, independent = false) {
   const size = metadata.byte_size
   if (!Number.isSafeInteger(size) || size < 1 || size > uploadPolicies.PROJECT_FINAL[1]
       || metadata.media_type !== 'video/mp4' || !/^[0-9a-f]{64}$/.test(metadata.content_sha256)) {
@@ -90,7 +90,7 @@ export function stageProductionFile(i: Phase3Identity, version: string, variant:
   return stageVideo(signal, async sink => {
     for (let start = 0; start < size; start += partSize) {
       const end = Math.min(start + partSize, size) - 1
-      await sink.write((await privateRange(i, path, start, end, size, signal)).bytes)
+      await sink.write((await privateRange(i, path, start, end, size, signal, independent)).bytes)
     }
     return size
   }, metadata.content_sha256)
