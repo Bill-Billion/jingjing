@@ -231,7 +231,7 @@ function createPrivacyExecution({db,actor,operator,load,owned,command,change,mat
       if(digest(descriptor)!==digest(s.storage))throw error('PRIVACY_STORAGE_CONFIGURATION_CHANGED',409);
       await tx.execute("INSERT INTO privacy_tombstones(asset_id,execution_id,content_sha256,object_key,current_status) VALUES (?,?,?,?,'ERASURE_PENDING')",[f.id,r.id,f.content_sha256,f.object_key]);
       await tx.execute("UPDATE supply_assets SET current_status='ERASURE_PENDING' WHERE id=?",[f.id]);
-      const job=await require('../../infrastructure/jobs/repository').createJobRepository(db).enqueue({task_type:'PRIVACY_FILE_ERASURE',business_key:r.id,payload_ref:r.id,provider:'aliyun-oss',max_attempts:3},tx);
+      const job=await require('../../infrastructure/jobs/repository').createJobRepository(db).enqueue({task_type:'PRIVACY_FILE_ERASURE',business_key:r.id,payload_ref:r.id,provider:descriptor.provider_code,max_attempts:3},tx);
       await tx.execute('UPDATE privacy_executions SET job_id=? WHERE id=?',[job.id,r.id]);
       return save(tx,a,request,r,'QUEUED',{effect:'FILE_ACCESS_REMOVED',current_object_erasure:'NOT_CONFIRMED',versions_and_backups:'REVIEW_REQUIRED'});
      }else if(r.action_code==='RESTRICT_CONTENT'){

@@ -48,14 +48,13 @@ test('provider error bodies and logger metadata do not leak credentials or priva
  logger.error('private https://link',{password:'secret-credential',body:{idCard:'123'},url:'https://private/link',actor:'actor-1',provider_request_id:'request-oss-1'});
  assert.doesNotMatch(lines.join('\n'),/secret-credential|https:|idCard|password/);assert.equal(JSON.parse(lines.at(-1)).actor,'actor-1');
 });
-const ossEnv={NODE_ENV:'test',OSS_ENVIRONMENT:'SANDBOX',OSS_REGION:'oss-cn-hangzhou',OSS_BUCKET:'jx-synthetic-test',OSS_ACCESS_KEY_ID:'synthetic-id',OSS_ACCESS_KEY_SECRET:'synthetic-secret'};
+const tosEnv={NODE_ENV:'test',TOS_ENVIRONMENT:'SANDBOX',TOS_REGION:'cn-shanghai',TOS_BUCKET:'jx-synthetic-test',TOS_ACCESS_KEY_ID:'synthetic-id',TOS_ACCESS_KEY_SECRET:'synthetic-secret'};
 function privateFixture(options={}) {
  let api;const calls=[];const client={
-  put:async(...args)=>{calls.push(['put',...args]);return {res:{headers:{'x-oss-request-id':'oss-1'}}};},
-  get:async()=>({content:Buffer.from('private')}),delete:async()=>({}),
-  signatureUrlV4:async(...args)=>{calls.push(['sign',...args]);return 'https://private.example.test/object?signature=synthetic';},
+  putObject:async(input)=>{calls.push(input);return {requestId:'tos-1'};},
+  getObjectV2:async()=>({data:{content:Buffer.from('private')}}),deleteObject:async()=>({}),
  };
- api=createPrivateStorage({env:ossEnv,repository:{read:async()=>verifiedRepo(api.inspect().config_revision).read()},authorize:async()=>true,clientFactory:()=>client,logger:silent,...options});
+ api=createPrivateStorage({env:tosEnv,repository:{read:async()=>verifiedRepo(api.inspect().config_revision).read()},authorize:async()=>true,clientFactory:()=>client,logger:silent,...options});
  return {api,calls,client};
 }
 test('private files require permission and verified configuration, never local fallback',async()=>{
@@ -67,28 +66,136 @@ test('private files require permission and verified configuration, never local f
  await assert.rejects(missing.api.put({key:'private/party-1/a',body:Buffer.from('private')}),{code:'PROVIDER_NOT_CONFIGURED'});assert.equal(created,0);
  assert.throws(()=>forbidden.api.publicUrl(),{code:'PRIVATE_ASSET_HAS_NO_PUBLIC_URL'});
 });
-test('private OSS writes enforce private ACL and no overwrite; scoped URLs expire and calls are checked every time',async()=>{
+test('private TOS writes enforce private ACL and no overwrite; scoped URLs expire and calls are checked every time',async()=>{
  const checked=[];const {api,calls}=privateFixture({authorize:async(input)=>{checked.push(input);return input.context.acting_party==='party-1';}});
  const context={acting_party:'party-1'},key='private/party-1/asset.bin';
  const result=await api.put({key,body:Buffer.from('private')},context);
  assert.equal(result.size,7);assert.equal(result.sha256.length,64);assert.equal(result.url,undefined);
- assert.deepEqual(calls[0][3].headers,{'x-oss-object-acl':'private','x-oss-forbid-overwrite':'true'});
+ assert.equal(result.provider_request_id,'tos-1');assert.deepEqual(calls[0],{key,body:Buffer.from('private'),contentLength:7,contentType:'application/octet-stream',acl:'private',serverSideEncryption:'AES256',forbidOverwrite:true});
  assert.equal((await api.getBuffer(key,context)).toString(),'private');
- assert.equal((await api.signedUrl(key,{expires:60},context)).expires,60);assert.deepEqual(calls[1],['sign','GET',60,undefined,key]);
+ assert.equal((await api.signedUrl(key,{expires:60},context)).expires,60);
  await api.remove(key,context);assert.deepEqual(checked.map(x=>x.operation),['put','get','sign','remove']);
  await assert.rejects(api.signedUrl(key,{expires:901},context),{code:'INVALID_URL_EXPIRY'});
  await assert.rejects(api.signedUrl(key,{},{}),{code:'PRIVATE_ASSET_FORBIDDEN'});
  for(const bad of ['public/party-1/file','private/party-1/../file','private/party-1/a//b'])await assert.rejects(api.put({key:bad,body:Buffer.from('x')},context),{code:'INVALID_PRIVATE_OBJECT_KEY'});
  await assert.rejects(api.put({key,body:Buffer.from('x'),isPrivate:false},context),{code:'PRIVATE_STORAGE_ONLY'});
 });
-test('changing OSS credentials invalidates proof and real SDK signs V4 offline over HTTPS',async()=>{
+test('TOS rejects stale readiness and signs HTTPS downloads over the browser-accessible endpoint',async()=>{
  const first=privateFixture().api.inspect();
- const changed=privateFixture({env:{...ossEnv,OSS_ACCESS_KEY_SECRET:'changed-synthetic-secret'},repository:verifiedRepo(first.config_revision)}).api;
+ const changed=privateFixture({env:{...tosEnv,TOS_ACCESS_KEY_SECRET:'changed-synthetic-secret'},repository:verifiedRepo(first.config_revision)}).api;
  await assert.rejects(changed.put({key:'private/party-1/file',body:Buffer.from('x')}),{code:'PROVIDER_CONFIGURATION_CHANGED'});
- let real;real=createPrivateStorage({env:ossEnv,repository:{read:async()=>verifiedRepo(real.inspect().config_revision).read()},authorize:async()=>true,logger:silent});
- const result=await real.signedUrl('private/party-1/file');
- const url=new URL(result.url);assert.equal(url.protocol,'https:');assert.equal(url.searchParams.get('x-oss-expires'),'300');assert.ok(url.searchParams.get('x-oss-signature'));assert.equal(url.pathname,'/private/party-1/file');
+ for (const endpoint of ['https://tos-cn-shanghai.volces.com','tos-cn-beijing.volces.com','other.example.com']) {
+  assert.equal(privateFixture({env:{...tosEnv,TOS_ENDPOINT:endpoint}}).api.inspect().configured,false);
+ }
+ const {api}=privateFixture({env:{...tosEnv,TOS_ENDPOINT:'tos-cn-shanghai.ivolces.com'}});
+ const url=new URL((await api.signedUrl('private/party-1/file')).url);
+ assert.equal(api.identity.provider_code,'volcengine-tos');assert.equal(url.protocol,'https:');
+ assert.equal(url.hostname,'jx-synthetic-test.tos-cn-shanghai.volces.com');assert.equal(url.pathname,'/private/party-1/file');
+ assert.equal(url.searchParams.get('X-Tos-Expires'),'300');assert.ok(url.searchParams.get('X-Tos-Signature'));
 });
+test('TOS presigner matches the vendor V4 example and binds upload ID, part number and length',async()=>{
+ const {signTosUrl}=require('../src/modules/providers/tos-presign');
+ const sample=signTosUrl({bucket:'examplebucket',endpoint:'tos-cn-beijing.volces.com',region:'cn-beijing',
+  accessKeyId:'testAK',accessKeySecret:'testSK'},{key:'exampleobject',method:'GET',issued:Date.UTC(2022,0,1),expires:86400});
+ assert.equal(new URL(sample).searchParams.get('X-Tos-Signature'),'353aa55583eceb222aad4bdcb70d4045a202a4af9a3096f25a656b82c8ec2f56');
+ const {api}=privateFixture({env:{...tosEnv,TOS_STS_TOKEN:'synthetic+/=token'}});
+ const key='private/phase3/sample', uploadId='sample+/=upload', deadline=new Date(Date.now()+30_000).toISOString();
+ const first=await api.signPart(key,uploadId,1,1024,deadline);
+ const url=new URL(first.url);
+ assert.equal(url.searchParams.get('X-Tos-SignedHeaders'),'content-length;host');
+ assert.equal(url.searchParams.get('X-Tos-Security-Token'),'synthetic+/=token');
+ assert.equal(url.searchParams.get('uploadId'),uploadId);
+ assert.equal(url.searchParams.get('partNumber'),'1');
+ assert.ok(Number(url.searchParams.get('X-Tos-Expires'))<=30);
+ assert.deepEqual(first.headers,{'content-length':'1024'});
+ assert.ok(Date.parse(first.expires_at)<=Date.parse(deadline));
+ for(const [id,number,size] of [['different',1,1024],[uploadId,2,1024],[uploadId,1,1025]]){
+  const changed=new URL((await api.signPart(key,id,number,size,deadline)).url);
+  assert.notEqual(changed.searchParams.get('X-Tos-Signature'),url.searchParams.get('X-Tos-Signature'));
+ }
+ await assert.rejects(api.signPart(key,uploadId,1,1024,new Date(Date.now()-1000).toISOString()),{code:'PROVIDER_CALL_FAILED'});
+});
+
+test('pinned TOS SDK emits the expected private object and multipart HTTP requests offline',async(t)=>{
+ const {TosClient}=require('@volcengine/tos-sdk');
+ const {Readable}=require('node:stream');
+ const calls=[];
+ const key='private/phase3/sample';
+ const etag='"0123456789abcdef0123456789abcdef"';
+ let truncated=false,abortCode,readCode;
+ let ignoreRange=false;
+ const {api}=privateFixture({clientFactory(options){
+  const client=new TosClient(options);
+  client.opts.requestAdapter=async request=>{
+   const {baseURL,url,method,params,headers,data}=request;
+   calls.push({url,method,params,headers,data});
+   assert.equal(new URL(url,baseURL).hostname,'jx-synthetic-test.tos-cn-shanghai.volces.com');
+   assert.match(headers.authorization,/^TOS4-HMAC-SHA256 /);
+   if((method==='delete'&&abortCode)||(method==='get'&&readCode)){
+    const data=method==='get'?Readable.from([Buffer.from(JSON.stringify({Code:readCode}))]):{Code:abortCode};
+    const response={status:404,headers:{'x-tos-request-id':'mock-request'},data};
+    throw Object.assign(Error('mock missing'),{response,isAxiosError:true});
+   }
+   let body={};
+   let status=200;
+   const responseHeaders={'x-tos-request-id':'mock-request'};
+   if(method==='post'&&params.uploads==='')body={UploadId:'sample-upload'};
+   if(method==='get'&&params.uploadId)body={IsTruncated:truncated,Parts:[{PartNumber:1,Size:9,ETag:etag}]};
+   if(method==='get'&&!params.uploadId){
+    status=headers.range&&!ignoreRange?206:200;
+    Object.assign(responseHeaders,{'content-length':'3','content-range':'bytes 0-2/9'});
+    body=Readable.from([Buffer.from('abc')]);
+   }
+   if(method==='delete')status=204;
+   if (method==='put'&&data instanceof Readable) {
+    const chunks=[];
+    for await(const chunk of data)chunks.push(chunk);
+    assert.equal(Buffer.concat(chunks).toString(),Number(headers['content-length'])===12?'private file':'abc');
+   }
+   return {status,data:body,headers:responseHeaders,config:request};
+  };
+  return client;
+ }});
+ assert.equal((await api.put({key,body:Buffer.from('abc')})).provider_request_id,'mock-request');
+ assert.equal(await api.begin(key,'application/octet-stream'),'sample-upload');
+ assert.deepEqual(await api.parts(key,'sample-upload'),[{PartNumber:1,Size:9,ETag:etag}]);
+ await api.complete(key,'sample-upload',[{number:1,etag}]);
+ const range=await api.stream(key,'bytes=0-2');
+ assert.equal(range.headers['content-range'],'bytes 0-2/9');
+ for await(const part of range.stream)assert.equal(part.toString(),'abc');
+ assert.equal((await api.getBuffer(key)).toString(),'abc');
+ await api.abort(key,'sample-upload');
+ abortCode='NoSuchUpload';
+ await api.abort(key,'sample-upload');
+ abortCode='NoSuchBucket';
+ await assert.rejects(api.abort(key,'sample-upload'),{code:'PROVIDER_CALL_FAILED'});
+ ignoreRange=true;
+ await assert.rejects(api.stream(key,'bytes=0-2'),{code:'PROVIDER_CALL_FAILED'});
+ truncated=true;
+ await assert.rejects(api.parts(key,'sample-upload'),{code:'PROVIDER_CALL_FAILED'});
+ for(const request of calls.slice(0,2)){
+  assert.equal(request.headers['x-tos-acl'],'private');
+  assert.equal(request.headers['x-tos-server-side-encryption'],'AES256');
+  assert.equal(request.headers['x-tos-forbid-overwrite'],'true');
+ }
+ assert.equal(Number(calls[0].headers['content-length']),3);
+ assert.equal(calls[2].params['max-parts'],1000);
+ assert.equal(calls[3].headers['x-tos-forbid-overwrite'],'true');
+ assert.deepEqual(JSON.parse(calls[3].data),{Parts:[{ETag:etag,PartNumber:1}]});
+ assert.equal(calls[4].headers.range,'bytes=0-2');
+ readCode='NoSuchKey';
+ assert.equal(await api.getBufferIfExists(key),null);
+ assert.equal((await api.eraseCurrent(key,'a'.repeat(64))).current_object_absent,true);
+ readCode='NoSuchBucket';
+ await assert.rejects(api.getBufferIfExists(key),{code:'PROVIDER_CALL_FAILED'});
+ const fs=require('node:fs/promises'),path=require('node:path');
+ const root=await fs.mkdtemp(path.join(require('node:os').tmpdir(),'jx-offline-tos-'));
+ const file=path.join(root,'private.txt');
+ t.after(async()=>{await fs.unlink(file);await fs.rmdir(root);});
+ await fs.writeFile(file,'private file');
+ assert.deepEqual(await api.putFile(key,file,'text/plain'),{key,size:12,provider_request_id:'mock-request'});
+});
+
 function get(server,route,headers={}) {return new Promise((resolve,reject)=>{http.get({hostname:'127.0.0.1',port:server.address().port,path:route,headers},res=>{let text='';res.on('data',x=>text+=x);res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body:JSON.parse(text)}));}).on('error',reject);});}
 test('health stays up, readiness reflects actual dependencies, and concurrent request IDs stay separate',async(t)=>{
  const lines=[];const logger=createLogger(line=>lines.push(JSON.parse(line)));let state='no';
@@ -104,15 +211,15 @@ test('health stays up, readiness reflects actual dependencies, and concurrent re
  assert.doesNotMatch(JSON.stringify(lines),/forged|private-db-password/);
 });
 
-test('OSS failures never produce a successful or public result; revocation is checked before each read',async()=>{
+test('TOS failures never produce a successful or public result; revocation is checked before each read',async()=>{
  let allowed=true,calls=0;const lines=[];
- const {api}=privateFixture({authorize:async()=>allowed,logger:createLogger(line=>lines.push(line)),clientFactory:()=>({get:async()=>{calls++;throw Error('upstream secret-credential private-object');}})});
+ const {api}=privateFixture({authorize:async()=>allowed,logger:createLogger(line=>lines.push(line)),clientFactory:()=>({getObjectV2:async()=>{calls++;throw Error('upstream secret-credential private-object');}})});
  await assert.rejects(api.getBuffer('private/party-1/file'),{code:'PROVIDER_CALL_FAILED'});
  allowed=false;await assert.rejects(api.getBuffer('private/party-1/file'),{code:'PRIVATE_ASSET_FORBIDDEN'});assert.equal(calls,1);
  assert.ok(lines.some(x=>x.includes('private_asset_blocked')));assert.doesNotMatch(lines.join('\n'),/secret-credential|private-object/);
  const broken=privateFixture({authorize:async()=>{throw Error('authorization secret-credential');}}).api;
  await assert.rejects(broken.getBuffer('private/party-1/file'),{code:'PRIVATE_AUTHORIZATION_UNAVAILABLE'});
- const misconfigured=privateFixture({env:{...ossEnv,NODE_ENV:'production'}}).api;
+ const misconfigured=privateFixture({env:{...tosEnv,NODE_ENV:'production'}}).api;
  assert.equal(misconfigured.inspect().configured,false);
 });
 
@@ -137,8 +244,16 @@ test('legacy photo upload returns a clear failure and never creates a record whe
 test('verified erasure confirms only the exact current object; access errors and changed bytes never pass',async()=>{
  const body=Buffer.from('synthetic personal material'),hash=require('node:crypto').createHash('sha256').update(body).digest('hex');
  for(const mode of ['present','already-absent','forbidden','changed','still-present']){
-  let removed=false,calls=0;const missing=()=>Object.assign(Error('synthetic missing'),{code:'NoSuchKey',status:404});
-  const client={get:async()=>{if(mode==='already-absent')throw missing();if(mode==='forbidden')throw Object.assign(Error('synthetic denied'),{code:'AccessDenied',status:403});return {content:mode==='changed'?Buffer.from('different'):body};},delete:async()=>{calls++;removed=true;},head:async()=>{if(mode==='still-present')return {};if(removed||mode==='already-absent')throw missing();return {};}};
+  let removed=false,calls=0;
+  const missing=()=>Object.assign(Error('synthetic missing'),{code:'NoSuchKey',statusCode:404});
+  const client={
+   async getObjectV2({dataType}){
+    if(mode==='already-absent' || (removed && mode!=='still-present'))throw missing();
+    if(mode==='forbidden')throw Object.assign(Error('synthetic denied'),{code:'AccessDenied',statusCode:403});
+    return {data:{content:dataType==='stream'?require('node:stream').Readable.from(body):mode==='changed'?Buffer.from('different'):body}};
+   },
+   async deleteObject(){calls++;removed=true;},
+  };
   const {api}=privateFixture({clientFactory:()=>client});
   if(['present','already-absent'].includes(mode)){const r=await api.eraseCurrent('private/person/material',hash);assert.equal(r.current_object_absent,true);assert.equal(r.scope,'CURRENT_OBJECT_ONLY');assert.equal(r.versions_and_backups,'REVIEW_REQUIRED');assert.equal(calls,mode==='present'?1:0);}
   else{await assert.rejects(api.eraseCurrent('private/person/material',hash));if(['forbidden','changed'].includes(mode))assert.equal(calls,0);}
@@ -149,11 +264,11 @@ test('verified erasure confirms only the exact current object; access errors and
 test('private missing-object probe distinguishes exact absence from denied or uncertain reads',async()=>{
  const {api,client}=privateFixture();const key='private/party-1/probe';
  assert.equal((await api.getBufferIfExists(key)).toString(),'private');
- client.get=async()=>{throw Object.assign(Error('synthetic absent'),{code:'NoSuchKey',status:404});};
+ client.getObjectV2=async()=>{throw Object.assign(Error('synthetic absent'),{code:'NoSuchKey',statusCode:404});};
  assert.equal(await api.getBufferIfExists(key),null);
  await assert.rejects(api.getBuffer(key),{code:'PROVIDER_CALL_FAILED'});
- for(const cause of [{code:'NoSuchBucket',status:404},{code:'AccessDenied',status:403},{code:'NoSuchKey',status:503},{code:'ETIMEDOUT'}]){
-  client.get=async()=>{throw Object.assign(Error('synthetic provider failure'),cause);};
+ for(const cause of [{code:'NoSuchBucket',statusCode:404},{code:'AccessDenied',statusCode:403},{code:'NoSuchKey',statusCode:503},{code:'ETIMEDOUT'}]){
+  client.getObjectV2=async()=>{throw Object.assign(Error('synthetic provider failure'),cause);};
   await assert.rejects(api.getBufferIfExists(key),{code:'PROVIDER_CALL_FAILED'});
  }
  await assert.rejects(privateFixture({authorize:async()=>false}).api.getBufferIfExists(key),{code:'PRIVATE_ASSET_FORBIDDEN'});

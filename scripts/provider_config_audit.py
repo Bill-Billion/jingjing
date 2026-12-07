@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 GROUPS = {
     'base': ('服务器和MySQL', ['NODE_ENV','DB_CLIENT','MYSQL_HOST','MYSQL_PORT','MYSQL_USER','MYSQL_PASSWORD','MYSQL_DATABASE','MYSQL_SSL_MODE','AUTH_SECRET_BASE64','API_ALLOWED_ORIGINS'], None, True),
     'sms': ('短信登录', ['VOLC_ACCESS_KEY_ID','VOLC_SECRET_ACCESS_KEY','SMS_ACCOUNT','SMS_SIGN_NAME','SMS_LOGIN_TEMPLATE_ID','SMS_CONFIG_REVISION'], 'SMS_ENABLED', True),
-    'storage': ('私有文件存储（OSS）', ['OSS_REGION','OSS_BUCKET','OSS_ACCESS_KEY_ID','OSS_ACCESS_KEY_SECRET','OSS_ENVIRONMENT'], None, True),
+    'storage': ('私有文件存储（TOS）', ['TOS_REGION','TOS_BUCKET','TOS_ACCESS_KEY_ID','TOS_ACCESS_KEY_SECRET','TOS_ENVIRONMENT'], None, True),
     'alipay': ('支付宝', ['TRADE_ALIPAY_'+k for k in ['APP_ID','MERCHANT_ID','MERCHANT_PARTY_ID','PRIVATE_KEY','PUBLIC_KEY','NOTIFY_URL','CONFIG_REVISION']], 'TRADE_ALIPAY_ENABLED', True),
     'apple': ('Apple购买', ['TRADE_APPLE_'+k for k in ['BUNDLE_ID','APP_APPLE_ID','MERCHANT_PARTY_ID','PRIVATE_KEY','KEY_ID','ISSUER_ID','ROOT_CERT_PATHS','CONFIG_REVISION']], 'TRADE_APPLE_ENABLED', True),
     'models': ('模型和数字人（还需新版接入实现）', ['ARK_API_KEY','ARK_LLM_MODEL','ARK_T2I_MODEL','ARK_T2V_MODEL'], None, False),
@@ -75,10 +75,12 @@ def audit(env,environment):
                 except ValueError: issues.append('网页来源地址格式无效')
         if ident=='sms': issue(bool(env.get('DEBUG') or env.get('NODE_DEBUG')),'短信配置禁止开启DEBUG/NODE_DEBUG日志')
         if ident=='storage':
-            issue(env.get('OSS_ENVIRONMENT')!=('PRODUCTION' if environment=='production' else 'SANDBOX'),'OSS_ENVIRONMENT与目标环境不一致')
-            issue(bool(env.get('OSS_ENDPOINT')),'新版OSS_ENDPOINT必须留空')
-            if supplied(env.get('OSS_REGION')): issue(not re.fullmatch(r'oss-[a-z0-9-]+',env['OSS_REGION']),'OSS地域格式应为oss-开头')
-            if supplied(env.get('OSS_BUCKET')): issue(not re.fullmatch(r'[a-z0-9][a-z0-9-]{1,61}[a-z0-9]',env['OSS_BUCKET']),'OSS桶名格式无效')
+            issue(env.get('TOS_ENVIRONMENT')!=('PRODUCTION' if environment=='production' else 'SANDBOX'),'TOS_ENVIRONMENT与目标环境不一致')
+            region=env.get('TOS_REGION','')
+            if supplied(region): issue(not re.fullmatch(r'cn-[a-z0-9]+(?:-[a-z0-9]+)*',region),'TOS地域格式无效')
+            endpoint=env.get('TOS_ENDPOINT')
+            issue(bool(endpoint) and endpoint not in (f'tos-{region}.volces.com',f'tos-{region}.ivolces.com'),'TOS_ENDPOINT须为对应地域的官方访问域名')
+            if supplied(env.get('TOS_BUCKET')): issue(not re.fullmatch(r'[a-z0-9][a-z0-9-]{1,61}[a-z0-9]',env['TOS_BUCKET']),'TOS桶名格式无效')
         if ident=='alipay' and supplied(env.get('TRADE_ALIPAY_NOTIFY_URL')):
             u=urlsplit(env['TRADE_ALIPAY_NOTIFY_URL']);issue(u.scheme!='https' or not u.hostname or u.path!='/api/v1/trade/notifications/alipay','支付宝通知需HTTPS及新版通知路径')
         if ident=='apple' and supplied(env.get('TRADE_APPLE_ROOT_CERT_PATHS')):
@@ -95,7 +97,7 @@ def audit(env,environment):
             'real_service_verified':False})
     return {'environment':environment,'offline_only':True,'network_calls':0,'values_in_report':False,'groups':groups,
         'notes':['配置检查通过不代表密钥有效、权限开通、余额充足或服务已经启用。',
-                 '新版OSS不读取旧OSS_ENABLED开关；能否调用仍取决于完整配置和数据库中的服务验证记录。',
+                 'TOS能否调用仍取决于完整配置和数据库中的同环境服务验证记录。',
                  '旧ALIPAY_*只可作为字段迁移线索；平台商户主体ID必须另行核对。',
                  '实名、内容审核和电子签还需确定产品/接口与新版实现，不能仅靠环境变量声称接通。',
                  '本工具不检查证书真实性或读取证书内容、不验证合同及素材授权。']}
@@ -112,7 +114,7 @@ def write_draft(env,destination,environment):
             values[key]=value if supplied(value) else ''
     values.update({'NODE_ENV':'production' if environment=='production' else 'test','DB_CLIENT':'mysql',
         'MYSQL_SSL_MODE':'verify_identity' if environment=='production' else 'disabled',
-        'MYSQL_SSL_CA':'','OSS_ENVIRONMENT':'PRODUCTION' if environment=='production' else 'SANDBOX','OSS_ENDPOINT':'',
+        'MYSQL_SSL_CA':'','TOS_ENVIRONMENT':'PRODUCTION' if environment=='production' else 'SANDBOX','TOS_ENDPOINT':'',
         'SMS_ENABLED':'false','TRADE_ALIPAY_ENABLED':'false','TRADE_APPLE_ENABLED':'false'})
     # Never repurpose legacy database host/password or populate production by inference.
     for k in ['MYSQL_HOST','MYSQL_PORT','MYSQL_USER','MYSQL_PASSWORD','MYSQL_DATABASE','AUTH_SECRET_BASE64','API_ALLOWED_ORIGINS']:
@@ -120,7 +122,7 @@ def write_draft(env,destination,environment):
     # Funding decisions are not copied from legacy defaults.
     text=['# 本地待补草稿。未启用、未验证，不可直接作为正式环境。',
           '# 可能含真实凭证：禁止入Git、禁止发给软著撰写方。',
-          '# OSS_ENABLED不是新版开关；仅配置齐全不等于服务可用。']
+          '# TOS需完成同环境服务验证；仅配置齐全不等于服务可用。']
     for key,value in values.items():
         if any(c in value for c in ['\n','\r','"']): raise ValueError('DRAFT_VALUE_REQUIRES_MANUAL_ENTRY')
         text.append(f'{key}="{value}"')
