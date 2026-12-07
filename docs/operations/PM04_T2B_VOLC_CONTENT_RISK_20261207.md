@@ -15,7 +15,8 @@
 ### 授权前的配置与交接
 
 1. 提供该 APPID 可读取的四类送审、两类结果查询文档，或同应用脱敏样例。需要确认嵌套的场景、DataId、文本或取件地址字段，所有业务码，终态及各子项覆盖的证明字段，文件大小、时长、分辨率和编码限制，以及短链 GET、Range、最迟拉取时间等条件。公开 SDK 只能确认外层入参，官方应用手册当前要求登录。不要以其他产品规格代填。若正式字段与当前适配的回执结构不同，先更新合同映射并离线复验。
-2. 核实审核专用 IAM 用户能否限定上述 6 个动作及 APPID。以服务方策略编辑器或书面清单给出的 Action 与资源表达式为准。AK/SK 通过本地受限文件 `%LOCALAPPDATA%\Jingjing\provider-config\pm04-t2b-content-risk.env` 交接，临时凭据另填 `VOLC_CONTENT_STS_TOKEN`。TOS 和 Seedream 凭据继续独立保管。审核用户无需获得 TOS 桶权限。
+2. 本阶段暂用已有 IAM 用户 app-server，承接短信和内容审核，后续实名另按服务条件办理。jingjing-tos 继续用于私有存储，jingjing-seedream 继续用于方舟图片生成。仅在甲方明示同意后，为 app-server 添加 BusinessSecurityServiceOpenAPIAccess。该策略按项目方确认的控制台口径属于业务安全产品的 OpenAPI 读写权限。细粒度 Action 及应用资源授权具备时再收紧。控制台要求甲方验证码时保持现有权限，交甲方完成验证。
+   本地在 %LOCALAPPDATA%\Jingjing\provider-config\pm04-t2b-content-risk.env 设置 VOLC_CONTENT_CREDENTIAL_SOURCE=app-server，并在隔离进程载入已确认属于 app-server 的受控 VOLC_ACCESS_KEY_ID 和 VOLC_SECRET_ACCESS_KEY。程序不需要第二份明文密钥。历史短信材料的凭据归属待核，不能以字段齐全认定是当前 app-server。在甲方确认、生效回执及试用授权前保持 VOLC_CONTENT_TRIAL_ENABLED=false。原 APPID、六个操作、七项额度、11 次送审及停发规则继续生效。
 3. 在内容审核套餐页提供七项实际剩余量、单位、计量取整规则、结果查询和失败请求是否扣量、精确到期时间，以及是否能阻止超额后付费。已有测试包优先复用。按七项确认本轮最坏扣量与安全余量后，再明确授权审核调用和必要的 TOS 读流量。涉及真实 Seedream 生成时，另按图片生成预算授权。合成图片可先验证审核链。
 4. 后端将核准字段整理到本地 `VOLC_CONTENT_CONTRACT_FILE`。合同使用 `app_id`、`evidence_ref`、`fetch_ttl_seconds` 和 `modes`，每模态声明 `scene`、`service`、`parameters`、`success_code`、必要的 `pending_codes`、大小或媒体规格及覆盖字段。另由批准人确认 `VOLC_CONTENT_APPROVAL_FILE` 中的审批编号、隔离数据库名及实例 UUID、结束时刻、七项配额、各包到期时间、查询成本口径和合成样本 SHA-256。两个文件放本机受限目录，不提交仓库。每份批准样本注明可计量的各项最坏扣量。整批先固定合成样本和配置，再发第一条审核请求。Seedream 候选图须另行获准生成，先私存取摘要，再与其他样本一起冻结。已开始的试用批次更改批准编号或配置不能重置额度。
 5. 有独立授权后，在一次性隔离数据库用现有供应商就绪记录登记 `CONFIGURED / APPROVED_TRIAL` 和准确配置摘要。以真实回执核实后才能记录试用已验证。配置修改或退出时禁用试用开关，服务端无需配置公网回调和桶级自动扫描。

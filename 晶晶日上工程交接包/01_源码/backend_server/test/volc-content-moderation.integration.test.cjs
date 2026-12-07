@@ -74,7 +74,8 @@ test('Volcengine trial keeps four modalities, seven quotas and same-id recovery 
   assert.equal(parseApproval({...budget,package_ends_at:{...budget.package_ends_at,video_ocr:'2026-12-17T00:00:00Z'}}).stop_at,
     Date.parse('2026-12-16T00:00:00Z'));
   const local=async (file,value)=>{const p=path.join(pathRoot,file);await fs.writeFile(p,JSON.stringify(value));return p;};
-  const env={NODE_ENV:'test',VOLC_CONTENT_TRIAL_ENABLED:'true',VOLC_CONTENT_ACCESS_KEY_ID:'synthetic',VOLC_CONTENT_ACCESS_KEY_SECRET:'synthetic',
+  const env={NODE_ENV:'test',VOLC_CONTENT_TRIAL_ENABLED:'true',VOLC_CONTENT_CREDENTIAL_SOURCE:'app-server',
+    VOLC_ACCESS_KEY_ID:'synthetic-app-server',VOLC_SECRET_ACCESS_KEY:'synthetic-app-server-key',
     VOLC_CONTENT_CONTRACT_FILE:await local('contract.json',{app_id:appId,evidence_ref:'synthetic-spec',fetch_ttl_seconds:60,modes:profiles}),
     VOLC_CONTENT_APPROVAL_FILE:await local('approval.json',budget),TOS_BUCKET:'jingjing-private',TOS_REGION:'cn-shanghai',
     TOS_ENVIRONMENT:'SANDBOX',MEDIA_FFPROBE:process.env.JX_TEST_FFPROBE};
@@ -84,7 +85,8 @@ test('Volcengine trial keeps four modalities, seven quotas and same-id recovery 
   }))};
   const requests=[];
   let phase='normal';
-  const transport=async (_credential,request)=>{
+  const transport=async (credentials,request)=>{
+    assert.deepEqual(credentials,{accessKeyId:'synthetic-app-server',secretKey:'synthetic-app-server-key'});
     requests.push(request);
     const mode=Object.keys(modes).find(k=>[modes[k].submit[0],modes[k].query?.[0]].includes(request.action));
     const params=request.body?JSON.parse(request.body.Parameters):request.query;
@@ -110,6 +112,13 @@ test('Volcengine trial keeps four modalities, seven quotas and same-id recovery 
     data_id:'synthetic-'+key,source_sha256:digest(body[mode]),source_bytes:body[mode].length,body:body[mode],object_key:signedKey,
     sign_private:async seconds=>{assert.equal(seconds,60);return {url:signedUrl};}});
   try {
+    const dedicated={VOLC_CONTENT_ACCESS_KEY_ID:'synthetic-dedicated',VOLC_CONTENT_ACCESS_KEY_SECRET:'synthetic-dedicated-key'};
+    const dedicatedProvider=fresh({...dedicated,VOLC_CONTENT_CREDENTIAL_SOURCE:undefined});
+    assert.equal(dedicatedProvider.inspect().configured,true);
+    assert.notEqual(dedicatedProvider.inspect().config_revision,provider.inspect().config_revision);
+    assert.equal(fresh({VOLC_CONTENT_CREDENTIAL_SOURCE:undefined}).inspect().configured,false);
+    assert.equal(fresh({...dedicated,VOLC_SECRET_ACCESS_KEY:''}).inspect().configured,false);
+    assert.equal(fresh({VOLC_CONTENT_CREDENTIAL_SOURCE:'other'}).inspect().configured,false);
     await assert.rejects(provider.run(input('text')),{code:'PROVIDER_NOT_VERIFIED'});
     await repository.record(setup,{actor_ref:'synthetic-operator'});
     await assert.rejects(fresh({NODE_ENV:'production'}).run(input('text')),{code:'PROVIDER_NOT_CONFIGURED'});

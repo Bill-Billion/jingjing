@@ -72,8 +72,14 @@ function parseReceipt(raw,input,contract,inspection,{query=false}={}) {
 function createVolcModeration(db,env,{transport,repository=createReadinessRepository(db),now=Date.now}={}) {
   const identity=descriptor({provider_kind:'ModerationProvider',provider_code:providerCode,capability_code:'file_review',
     environment:env.NODE_ENV==='production'?'PRODUCTION':'SANDBOX'});
-  const credentials={accessKeyId:env.VOLC_CONTENT_ACCESS_KEY_ID?.trim(),secretKey:env.VOLC_CONTENT_ACCESS_KEY_SECRET?.trim(),
-    sessionToken:env.VOLC_CONTENT_STS_TOKEN?.trim()||undefined};
+  const credentialSource=env.VOLC_CONTENT_CREDENTIAL_SOURCE||'dedicated';
+  let credentials={};
+  if(credentialSource==='app-server'){
+    credentials={accessKeyId:env.VOLC_ACCESS_KEY_ID?.trim(),secretKey:env.VOLC_SECRET_ACCESS_KEY?.trim()};
+  }else if(credentialSource==='dedicated'){
+    credentials={accessKeyId:env.VOLC_CONTENT_ACCESS_KEY_ID?.trim(),secretKey:env.VOLC_CONTENT_ACCESS_KEY_SECRET?.trim(),
+      sessionToken:env.VOLC_CONTENT_STS_TOKEN?.trim()||undefined};
+  }
   let contract,approval;
   if(env.VOLC_CONTENT_TRIAL_ENABLED==='true'&&['development','test'].includes(env.NODE_ENV)&&!env.NODE_DEBUG&&!env.DEBUG){
     try{
@@ -82,6 +88,7 @@ function createVolcModeration(db,env,{transport,repository=createReadinessReposi
     }catch{ /* Missing or unverified operator configuration keeps transport closed. */ }
   }
   const settings={revision:'volc-content-v1',contract,approval,credentials,ffprobe:env.MEDIA_FFPROBE,
+    ...(credentialSource==='app-server'?{credential_source:credentialSource}:{}),
     bucket:env.TOS_BUCKET,region:env.TOS_REGION,storageEndpoint:env.TOS_ENDPOINT};
   const revision=digest(JSON.parse(JSON.stringify(settings)));
   const configured=Boolean(approval&&contract&&credentials.accessKeyId&&credentials.secretKey
