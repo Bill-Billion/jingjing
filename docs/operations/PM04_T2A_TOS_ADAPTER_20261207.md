@@ -17,7 +17,7 @@
 
 ## 桶 CORS
 
-在 TOS 控制台打开该桶的「权限管理 → 跨域访问设置」，逐条录入真实 Vue、Flutter Web 所使用的来源。来源应包含协议和端口，按浏览器请求的 Origin 原样填写。下面是本机示例，端口与实际联测入口有差异时替换。原生 App 不受浏览器的 CORS 限制。
+在 TOS 控制台打开该桶的「权限管理 → 跨域访问设置」，逐条录入真实 Vue、Flutter Web 所使用的来源。来源应包含协议和端口，按浏览器请求的 Origin 原样填写。本轮同机 TOS 联测固定为 Vue 127.0.0.1:54846 和 Flutter Web 127.0.0.1:54847。启动时显式指定对应端口和 127.0.0.1，后端 API 来源白名单同步加入这两个 Origin。端口不可用时先检查占用，避免网页自动切到其他端口。原生 App 不受浏览器的 CORS 限制。
 
 业务浏览器仅直传分片，桶放行 PUT 并处理相应 OPTIONS 预检。前端上传 Blob 时由浏览器提供 Content-Length，可发送 Content-Type。业务登录、授权、预览和下载仍由应用 API 控制，无需为这些操作开放桶级 CORS 方法。CORS 不提供桶访问授权。
 [PutBucketCORS](https://docs.volcengine.com/docs/torch-object-storage/put-bucket-cors?lang=zh)
