@@ -35,6 +35,7 @@ const deadline=Date.parse('2026-12-18T16:00:00Z');
 test('official response envelopes distinguish final results, gateway errors and incomplete coverage',()=>{
   const text={modality:'text',data_id:'test-text'};
   assert.equal(parseReceipt(response({Decision:'PASS',TextCount:4,Results:[]}),text,{}).decision,'PASS');
+  assert.equal(parseReceipt(response({Decision:'PASS',TextCount:4,DataId:'provider-text-id',Results:[]}),text,{}).decision,'PASS');
   assert.equal(parseReceipt(response({Decision:'PASS'}),text,{}).decision,'REVIEW');
   assert.throws(()=>parseReceipt({RequestId:'old',Code:0},text,{}),{code:'MODERATION_RESULT_UNKNOWN'});
   const gateway={...response({Decision:'PASS',TextCount:4}),ResponseMetadata:{Error:{Code:'AccessDenied',Message:'private details'}}};

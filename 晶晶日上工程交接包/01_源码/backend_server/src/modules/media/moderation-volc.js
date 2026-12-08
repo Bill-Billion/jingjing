@@ -34,7 +34,9 @@ function parseReceipt(raw,input,inspection,{query=false}={}) {
     throw error;
   }
   const {Code,Data,Message,RequestId}=result, asyncMode=modes[input.modality].query;
-  if(Data?.DataId!==undefined&&Data.DataId!==providerDataId(input))throw failure('MODERATION_RESULT_MISMATCH');
+  // TextSliceRisk does not send a media DataId. Its synchronous response may carry a provider-side ID.
+  if(input.modality!=='text'&&Data?.DataId!==undefined&&Data.DataId!==providerDataId(input))
+    throw failure('MODERATION_RESULT_MISMATCH');
   if(asyncMode&&(query?Code===1006:Code===1008))return pending(input.data_id);
   if(Code===2000||query&&input.modality==='audio'&&Code===1004)throw failure('PROVIDER_OUTCOME_UNKNOWN');
   if(asyncMode&&Code===1001&&fetchErrors.has(Message))throw failure('VOLC_CONTENT_PRIVATE_FETCH_FAILED');
