@@ -64,10 +64,12 @@ function createPortraitProvider(db,env={}) {
       const response=await fetch(endpoint,{method:'POST',redirect:'error',signal:context.signal,
         headers:{authorization:'Bearer '+apiKey,'content-type':'application/json'},body:JSON.stringify(body)});
       const requestId=response.headers.get('x-request-id')||response.headers.get('x-tt-logid');
-      if (response.status===400) {
+      if ([400,429].includes(response.status)) {
         const rejected=await boundedJson(response,65536).catch(()=>null);
-        if(rejected?.error?.code==='InvalidParameter')
-          return {invalid_request:true,provider_request_id:requestId};
+        if(response.status===400&&rejected?.error?.code==='InvalidParameter')
+          return {rejected_code:'PORTRAIT_PROVIDER_PARAMETER_REJECTED',provider_request_id:requestId};
+        if(response.status===429&&rejected?.error?.code==='SetLimitExceeded')
+          return {rejected_code:'PORTRAIT_PROVIDER_MODEL_LIMIT',provider_request_id:requestId};
       }
       if (!response.ok) throw failure('PROVIDER_OUTCOME_UNKNOWN');
       const result=await boundedJson(response,24*1024*1024);

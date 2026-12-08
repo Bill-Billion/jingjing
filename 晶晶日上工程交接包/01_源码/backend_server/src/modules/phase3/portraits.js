@@ -319,9 +319,9 @@ function createPortraitHandlers({db,provider,storage,moderation}) {
         await validateSources(tx,p,r.scope_id,r.data,provider.party);
       });
       const result=await provider.submit(position,reference);
-      if (result.invalid_request) {
-        await observe(job,'FAILED',null,'PORTRAIT_PROVIDER_PARAMETER_REJECTED');
-        return {status:'BLOCKED',error_code:'PORTRAIT_PROVIDER_PARAMETER_REJECTED'};
+      if (result.rejected_code) {
+        await observe(job,'FAILED',null,result.rejected_code);
+        return {status:'BLOCKED',error_code:result.rejected_code};
       }
       if (result.invalid_output) {
         await observe(job,'FAILED',null,'PORTRAIT_OUTPUT_FORMAT_INVALID');

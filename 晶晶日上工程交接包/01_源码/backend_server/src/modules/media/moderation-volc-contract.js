@@ -54,7 +54,8 @@ function parseApproval(doc) {
   if(!int(limits.submissions)||limits.submissions>11||!int(limits.queries_per_item,0)
     ||limits.queries_per_item>8||typeof limits.once_per_sample!=='boolean'
     ||(limits.modality_caps!==undefined&&(!object(limits.modality_caps)
-      ||Object.entries(limits.modality_caps).some(([modality,cap])=>!Object.hasOwn(modes,modality)||!int(cap)||cap>limits.submissions))))
+      ||Object.entries(limits.modality_caps).some(([modality,cap])=>!Object.hasOwn(modes,modality)||!int(cap)
+        ||cap>Math.min(limits.submissions,modes[modality].cap+(modality==='image'?1:0))))))
     throw failure('VOLC_CONTENT_APPROVAL_REQUIRED');
   const ends=units.map(unit=>Date.parse(doc.package_ends_at[unit]));
   const expires=Date.parse(doc.expires_at);

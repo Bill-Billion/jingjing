@@ -1,5 +1,17 @@
 # PM04 T2-B 火山内容风险识别适配与试用计划
 
+## Seedream 真实试测与文本补验 · 2026-12-08
+
+新合成文本真实送审一次。供应商 Code=0、Decision=PASS、TextCount=21，回执仍携带供应商 DataId，修正后的服务端成功接收并写入同一累计审核台账。旧文本原结论仍不可核。本阶段原四次加一次，累计 5 次审核提交，其中两条文本、各一次图片、音频、视频，音视频旧查询保留。
+
+Seedream 5.0 Flash 同一合成头像业务建立三个位置，真实参考照片及本机合成语音通过原授权及归档流程送入私有 TOS。最初三次请求收 HTTP 400 InvalidParameter，无生成。方舟正式契约明确 Flash 不接收 `sequential_image_generation`。删除该字段后，同案按三个位置各定向补办一次，三次均获 HTTP 429 SetLimitExceeded，无生成。原队列与尝试保留，三位置归因供应方模型用量门禁，服务端新代码返回明确的拒绝状态。主账号只读接口显示模型已开通、累计用量 0、上限 0 张。仅向该模型申请设置 3 张上限，响应 HTTP 403 OperationDenied.AutoSetConflict，复查仍 0/0。账号级「安心体验模式」处理待项目负责人决定。
+
+本轮两次配置均以真实请求号留存。原组各位置已用完两次处理机会，保留该组，不越过原次数。待账号条件具备后，用同一批准的合成人物资料建立下一独立测试组，保留累计尝试台账。本轮没有可供审核的 Seedream 成品，定妆照的运营复核、领取和封面展示未执行。隔离试用准入均已关闭，参考材料仍仅存私有存储和受控本机目录。模型只读查询显示输出单价 0.12 元/张，本轮实际输出 0 张。总体实扣及审核包抵扣待账单。5 元为用户授权预算。
+
+本轮定向回归 63 项通过。普通二要素、短信和大视频未实际追加调用。 [结构化回执](../testing/evidence/pm04-t2b-seedream-20261208/RESULT.json) · [Flash 图片接口](https://docs.volcengine.com/docs/ark/image-generation-api?lang=en) · [方舟错误码](https://console.volcengine.com/ark/region%3Acn-beijing/docs/error-codes) · [安心体验规则](https://console.volcengine.com/ark/region%3Acn-beijing/docs/free-tokens-only-mode)
+
+合成参考使用内置 ImageGen 生成单张 2172×724 的三联图，随后按三等分转 JPEG。合成人物为虚构 33–38 岁中国成年人，短发、蓝灰衬衫及深色裤，浅灰棚拍背景，三栏分别为正面半身、正面全身和 90° 侧面头肩，无标志或文字。参考图仅用于供应商输入，保留在受控本机试用目录。
+
 ## 首批真实送审结果 · 2026-12-08
 
 北京时间约 12:33–12:36 使用甲方批准的四个合成样本进行真实送审。四次提交、两次结果查询，独立音频及视频各查询一次。试用登记已关闭。原始本机失败及准确候选已保留。 [结构化回执](../testing/evidence/pm04-t2b-volc-first-20261208/RESULT.json)
