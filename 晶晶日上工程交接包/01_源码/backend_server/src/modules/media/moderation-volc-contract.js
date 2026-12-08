@@ -45,9 +45,14 @@ function parseContract(doc) {
 }
 
 function parseApproval(doc) {
-  if(doc?.app_id!==appId||!validId(doc.id)||!validId(doc.evidence_ref)||doc.query_costs_included!==true||!Array.isArray(doc.samples)
+  if(doc?.app_id!==appId||!validId(doc.id)||!validId(doc.evidence_ref)||doc.query_costs_included!==true
+    ||(doc.status!==undefined&&doc.status!=='AUTHORIZED')||!Array.isArray(doc.samples)
     ||!validId(doc.database?.name)||!/^[0-9a-f-]{36}$/i.test(doc.database?.server_uuid||'')
     ||doc.samples.length<1||doc.samples.length>11||!object(doc.quota)||!object(doc.package_ends_at))
+    throw failure('VOLC_CONTENT_APPROVAL_REQUIRED');
+  const limits=doc.limits??{submissions:11,queries_per_item:8,once_per_sample:false};
+  if(!int(limits.submissions)||limits.submissions>11||!int(limits.queries_per_item,0)
+    ||limits.queries_per_item>8||typeof limits.once_per_sample!=='boolean')
     throw failure('VOLC_CONTENT_APPROVAL_REQUIRED');
   const ends=units.map(unit=>Date.parse(doc.package_ends_at[unit]));
   const expires=Date.parse(doc.expires_at);
@@ -60,7 +65,7 @@ function parseApproval(doc) {
       throw failure('VOLC_CONTENT_APPROVAL_REQUIRED');
     seen.add(key);
   }
-  return {...doc,stop_at:Math.min(hardStop,expires,...ends.map(end=>end-86400000))};
+  return {...doc,limits,stop_at:Math.min(hardStop,expires,...ends.map(end=>end-86400000))};
 }
 
 module.exports={appId,modes,units,readConfig,parseContract,parseApproval,validId,validSha,object};

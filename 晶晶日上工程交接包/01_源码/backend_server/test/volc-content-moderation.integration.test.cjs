@@ -109,8 +109,12 @@ test('Volcengine trial keeps four modalities, seven quotas and same-id recovery 
     debits:Object.fromEntries(modes[modality].units.map(u=>[u,1]))}));
   const budget={id:'synthetic-trial',app_id:appId,evidence_ref:'synthetic-approval',query_costs_included:true,database:location,
     expires_at:'2026-12-20T00:00:00Z',package_ends_at:Object.fromEntries(units.map(u=>[u,'2026-12-20T00:00:00Z'])),
-    quota:Object.fromEntries(units.map(u=>[u,2])),samples:candidates};
+    quota:Object.fromEntries(units.map(u=>[u,2])),samples:candidates,
+    limits:{submissions:4,queries_per_item:2,once_per_sample:true}};
   assert.equal(parseApproval(budget).stop_at,deadline);
+  assert.throws(()=>parseApproval({...budget,status:'PENDING_COST_VERIFICATION'}),{code:'VOLC_CONTENT_APPROVAL_REQUIRED'});
+  for(const limits of [{...budget.limits,submissions:12},{...budget.limits,queries_per_item:9}])
+    assert.throws(()=>parseApproval({...budget,limits}),{code:'VOLC_CONTENT_APPROVAL_REQUIRED'});
   assert.equal(parseApproval({...budget,package_ends_at:{...budget.package_ends_at,video_ocr:'2026-12-17T00:00:00Z'}}).stop_at,
     Date.parse('2026-12-16T00:00:00Z'));
   const local=async (file,value)=>{const p=path.join(pathRoot,file);await fs.writeFile(p,JSON.stringify(value));return p;};
@@ -176,9 +180,14 @@ test('Volcengine trial keeps four modalities, seven quotas and same-id recovery 
     await assert.rejects(fresh({},()=>deadline).run(input('text')),{code:'VOLC_CONTENT_TRIAL_ENDED'});
     assert.equal(requests.length,0);
     await assert.rejects(provider.run({...input('text'),account_id:undefined}),{code:'VOLC_CONTENT_ACCOUNT_REQUIRED'});
-    assert.equal((await provider.run(input('text'))).decision,'PASS');
-    assert.equal((await fresh().resume(input('text'))).decision,'PASS');
-    await assert.rejects(provider.run(input('text')),{code:'VOLC_CONTENT_ALREADY_SUBMITTED'});
+    const concurrent=await Promise.allSettled([provider.run(input('text')),fresh().run(input('text','parallel-text'))]);
+    const winningIndex=concurrent.findIndex(item=>item.status==='fulfilled');
+    assert.notEqual(winningIndex,-1);
+    assert.equal(concurrent[winningIndex].value.decision,'PASS');
+    assert.equal(concurrent[1-winningIndex].reason.code,'VOLC_CONTENT_SAMPLE_ALREADY_SUBMITTED');
+    const originalText=input('text',winningIndex===0?'text':'parallel-text');
+    assert.equal((await fresh().resume(originalText)).decision,'PASS');
+    await assert.rejects(provider.run(originalText),{code:'VOLC_CONTENT_ALREADY_SUBMITTED'});
     await assert.rejects(provider.run({...input('image'),sign_private:async()=>({url:'https://invalid.example/no'})}),{code:'VOLC_CONTENT_PRIVATE_FETCH_REQUIRED'});
     assert.equal((await provider.run(input('image'))).decision,'REVIEW');
     const sound=input('audio');
@@ -197,20 +206,19 @@ test('Volcengine trial keeps four modalities, seven quotas and same-id recovery 
     assert.equal((await provider.run(video)).pending,true);
     await due(video.data_id);
     assert.equal((await provider.resume(video)).coverage.checks.video_audio,true);
-    const settled=await Promise.allSettled(['parallel-a','parallel-b'].map(id=>fresh().run(input('text',id))));
-    assert.equal(settled.filter(s=>s.status==='fulfilled').length,1);
-    assert.equal(settled.find(s=>s.status==='rejected').reason.code,'VOLC_CONTENT_TRIAL_BUDGET');
+    assert.equal((await fresh().resume(sound)).decision,'PASS');
+    await assert.rejects(provider.run(input('text','new-text-op')),{code:'VOLC_CONTENT_SAMPLE_ALREADY_SUBMITTED'});
     const [[trial]]=await database.execute('SELECT totals FROM volc_content_trials');
     const tally=typeof trial.totals==='string'?JSON.parse(trial.totals):trial.totals;
-    assert.equal(tally.total,5);
-    assert.deepEqual(tally.units,{text:2,image:1,image_ocr:1,audio:1,video_frames:1,video_ocr:1,video_audio:1});
+    assert.equal(tally.total,4);
+    assert.deepEqual(tally.units,{text:1,image:1,image_ocr:1,audio:1,video_frames:1,video_ocr:1,video_audio:1});
     const [[record]]=await database.execute('SELECT inspection,queries,result FROM volc_content_attempts WHERE data_id=?',[sound.data_id]);
     assert.equal(record.queries,2);
     assert.doesNotMatch(JSON.stringify(record),/X-Tos-Signature|synthetic-image/);
     const updated=fresh({VOLC_CONTENT_APPROVAL_FILE:await local('updated.json',{...budget,id:'new-approval-label'})});
     await repository.record({...setup,config_revision:updated.inspect().config_revision,expected_version:1},{actor_ref:'synthetic-operator'});
     await assert.rejects(updated.run(input('text','reset-attempt')),{code:'VOLC_CONTENT_APPROVAL_CHANGED'});
-    assert.equal(requests.filter(req=>req.method==='POST').length,5);
+    assert.equal(requests.filter(req=>req.method==='POST').length,4);
   } finally {
     await database.close();
   }

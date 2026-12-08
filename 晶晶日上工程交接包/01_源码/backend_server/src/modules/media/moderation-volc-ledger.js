@@ -30,7 +30,13 @@ function createTrialLedger(db,approval,revision) {
         const [[prior]]=await tx.execute('SELECT data_id FROM volc_content_attempts WHERE data_id=? FOR UPDATE',[input.data_id]);
         if(prior)throw failure('VOLC_CONTENT_ALREADY_SUBMITTED');
         const mode=modes[input.modality];
-        if(totals.total>=11||(totals.modalities[input.modality]||0)>=mode.cap)throw failure('VOLC_CONTENT_TRIAL_BUDGET');
+        if(approval.limits.once_per_sample){
+          const [[previousSample]]=await tx.execute(
+            'SELECT data_id FROM volc_content_attempts WHERE approval_id=? AND modality=? AND source_sha=? LIMIT 1',
+            [trialId,input.modality,input.source_sha256]);
+          if(previousSample)throw failure('VOLC_CONTENT_SAMPLE_ALREADY_SUBMITTED');
+        }
+        if(totals.total>=approval.limits.submissions||(totals.modalities[input.modality]||0)>=mode.cap)throw failure('VOLC_CONTENT_TRIAL_BUDGET');
         for(const unit of mode.units){
           const debit=sample.debits[unit], left=approval.quota[unit]-(totals.units[unit]||0);
           if(debit>left)throw failure('VOLC_CONTENT_TRIAL_BUDGET');
@@ -52,7 +58,7 @@ function createTrialLedger(db,approval,revision) {
         match(row,input);
         if(row.result)return {receipt:json(row.result)};
         if(!modes[input.modality].query)throw failure('VOLC_CONTENT_SUBMISSION_UNKNOWN');
-        if(row.queries>=8)throw failure('VOLC_CONTENT_QUERY_LIMIT');
+        if(row.queries>=approval.limits.queries_per_item)throw failure('VOLC_CONTENT_QUERY_LIMIT');
         if(!Number(row.due))return {waiting:true};
         await tx.execute('UPDATE volc_content_attempts SET queries=queries+1,next_query_at=TIMESTAMPADD(SECOND,15,CURRENT_TIMESTAMP(6)) WHERE data_id=?',[input.data_id]);
         return {inspection:json(row.inspection)};
