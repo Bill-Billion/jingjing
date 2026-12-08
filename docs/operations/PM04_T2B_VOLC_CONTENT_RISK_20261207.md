@@ -1,5 +1,24 @@
 # PM04 T2-B 火山内容风险识别适配与试用计划
 
+## 正式接口契约收口 · 2026-12-08
+
+本节更新下方 12 月 7 日的实施假设。已核对本地文本 V2.0.7、图片 V1.3.1、音频 V1.1.2、视频 V1.2.8、身份要素 V2.1.0 和后来补充的音频原表截图。原件和凭据留在受控本地。API 为 `0.31.83-rc.1`，迁移 231 项，末版 0231。TOS 500 MB 与 2 GB 实际传输专项收口。浏览器重开恢复、生命周期清理与正式部署性能各自留待后续验证。 [TOS 实测记录](PM04_T2A_TOS_ADAPTER_20261207.md)
+
+| 能力 | 请求与回执 | 业务处理 |
+| --- | --- | --- |
+| 文本 | `TextSliceRisk` 2022-11-07。Query `aid` 与 `AppId` 一致。Parameters 使用 `biztype`、`account_id`、`operate_time`、`text`。读取 `Result.Data.Decision` 及 `TextCount`。 | 同步回执无需 `DataId`。保留现行 600 字分段、原段恢复及全文人工复核。 |
+| 图片 | `ImageContentRiskV2` 2021-11-29。Parameters 使用 `biztype`、`account_id`、`operate_time`、`data_id`、`url`。 | 最短边 256 px，供应商上限 20 MB，建议小样不超过 5 MB。OCR 读取 `OcrText` 或 `OcrDetails[].OcrFrameText`。明确返回空文本时记未识别到文字，缺字段转复核。保留 Seedream 的运营审核及发布门禁。 |
+| 独立音频 | `AsyncAudioRisk` / `GetAudioResult` 2022-04-01。提交必填与图片同名，查询使用 `AppId`、`Service`、`DataId`。 | 供应商文件规格 512 MB、5 小时，项目现有音频接收规则照常。可核整体与各切片决定，识别标签小写 `block`，不保存转录或服务方切片地址。 |
+| 视频 | `AsyncVideoRisk` / `VideoResult` 2021-11-29。提交必填与图片同名，查询使用 `AppId`、`Service`、`DataId`。试用发送 `result_type=1`。 | 文档支持 MP4、2G 以内。项目保持 500,000,000 / 2,000,000,000 字节。按 `VideoResults.Decision`、`ImageSliceCount`、`Frames[].Text`、`AudioResults.Decision` 核对三项。仅 FFprobe 确认无音轨时记不适用。真实私有取件及 2,000,000,000 字节送审边界仍待实测。 |
+
+四类审核解析 `Result`，分别处理网关 `ResponseMetadata.Error` 和业务码。媒体使用原任务编号的稳定 SHA-256 十六进制作为供应商 ID，满足 64 位字母数字限制。音频和视频提交 0 为受理，提交 1008 为原编号已存在，查询 1006 为处理中。始终按原编号查询，终态核对同号。首次查询等待媒体时长且至少 15 秒，后续间隔至少 15 秒，每件最多 8 次。已批准的源对象逐件签发短效只读 TOS 链接，签发前重新核权。回执只保存必要状态和覆盖结论。
+
+本地 `VOLC_CONTENT_CONTRACT_FILE` 需重新登记 `contract_version: "supplier-v2"`。文件使用 `app_id`、`evidence_ref`、`fetch_ttl_seconds` 和各模态的容量、字数、时长、尺寸与编解码限制。场景、字段名、状态码和覆盖证明由源码固定。旧配置摘要不能用于新版本。保留七项独立扣量、总计 11 次送审、北京时间 2026-12-19 00:00 之前停止及更早到期时的提前停止机制。
+
+真实试测前集中确认 app-server 授权生效及本地凭据归属，七项实际余量及最坏扣量，失败与查询计量，合成样本及 TOS 读取授权。音频提交及查询参数、处理中、重复、取件失败与切片结果原表均已补齐。先用合成小样验证服务方实际私有取件与扣量。实名和 Seedream 分别批准。 [实名交接](PM04_VOLC_IDENTITY_HANDOFF_20261207.md)
+
+本地准确代码 `f61e168d11a81c07b0925e9acfdc2493d0f89524`，九个后端测试文件共 105 项通过、0 失败、0 跳过。使用禁止外网的 Node 测试进程、临时 MySQL、合成音视频和按原件缩减的模拟回执。实际覆盖四类审核、七项预算、同号轮询与重复恢复、原媒体独审、定妆照发布撤权及二要素状态。首轮契约夹具的文本大小配置、二要素输入正则，以及本机媒体测试未配置字体导致的失败均在本地保留。最终日志 SHA-256 为 `010723ab09c841f82693dd1d106767f08e572cc792fbc45cb7609fc79d76e452`。本批真实审核、真实身份核验及 Seedream 调用均为 0。
+
 ## 实施回执 · 2026-12-07
 
 以方案 `f4a78876` 和 TOS 实测交付 `2fc099f7` 为起点。甲方确认 APPID `1094477` 已配置 `jingjing_text`、`jingjing_image`、`jingjing_audio`、`jingjing_video`。图片审核同时核对画面和 OCR，视频审核同时核对画面、OCR 和音频。无音轨结论只来自源视频的 FFprobe 检查。AIGC 识别、自定义库和审核专家服务本次没有接入。
