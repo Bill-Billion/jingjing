@@ -39,3 +39,9 @@ API 0.31.84-rc.1，新增 0232、0233 两张隔离试测表。本轮正式验收
 账户 MySQL/HTTP 套件 28 项通过，接口静态校验通过。Flutter Web 正常合成验证码登录后进入试测表单，读取到可提交状态，未勾选同意时按钮禁用。自动化未输入个人资料、未提交真实身份核验。Android 包和实体机仍待后续定向验证。
 
 使用同一已交付的原定妆照组，在 Flutter Web 和 Vue 页面对三个位置分别读取原图，6 次均返回 HTTP 200，摘要全部匹配已归档原件。复用本地对象副本，无新增生成、TOS 或内容送审。 [页面与机器记录](../testing/evidence/pm04-t2b-seedream-20261208/GALLERY.md) · [普通实名试测记录](../testing/evidence/pm04-t2c-identity-20261208/RESULT.json)
+
+## 首笔真实回执及联合 CI
+
+北京时间 14:20，经同意提交的首笔普通实名收到火山二要素一致回执。隔离库核实仅预留一次、回执一次，结论为 MATCH。仓库只归档脱敏摘要。测试包抵扣和账单仍待费用中心确认。
+
+PR46 的运行源码为 5b20592b。该版本 App/Web 两个作业均通过。服务器首轮静态依赖登记仍列旧 OSS 包，已按实际锁定的 TOS SDK 2.9.1 同步登记，源码一致的 97179b44 重跑两作业通过。完整后端回归 2,444 通过、1 跳过，运行时 HTTP 契约批量检查通过，覆盖 146 份文件、10,593 个响应。 [服务器 CI](https://github.com/Bill-Billion/jingjing/actions/runs/47999393947) · [App/Web CI](https://github.com/Bill-Billion/jingjing/actions/runs/47998870533)
