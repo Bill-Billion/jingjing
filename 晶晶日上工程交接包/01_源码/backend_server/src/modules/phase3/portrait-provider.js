@@ -60,16 +60,22 @@ function createPortraitProvider(db,env={}) {
       const dimensions=Buffer.isBuffer(reference)?jpegDimensions(reference):null;
       if (!dimensions||dimensions.some(n=>n<1||n>3072)||reference.length>8388608) throw failure('PORTRAIT_REFERENCE_INVALID');
       const body={model,prompt:'基于已授权的同一人物生成标准棚拍定妆照，保留真实五官、年龄、发型和体型，衣着自然整洁，浅灰色背景和统一柔光。'+prompts[position],
-        size:sizes[position],image:'data:image/jpeg;base64,'+reference.toString('base64'),sequential_image_generation:'disabled',response_format:'b64_json',output_format:'jpeg',watermark:true};
+        size:sizes[position],image:'data:image/jpeg;base64,'+reference.toString('base64'),response_format:'b64_json',output_format:'jpeg',watermark:true};
       const response=await fetch(endpoint,{method:'POST',redirect:'error',signal:context.signal,
         headers:{authorization:'Bearer '+apiKey,'content-type':'application/json'},body:JSON.stringify(body)});
+      const requestId=response.headers.get('x-request-id')||response.headers.get('x-tt-logid');
+      if (response.status===400) {
+        const rejected=await boundedJson(response,65536).catch(()=>null);
+        if(rejected?.error?.code==='InvalidParameter')
+          return {invalid_request:true,provider_request_id:requestId};
+      }
       if (!response.ok) throw failure('PROVIDER_OUTCOME_UNKNOWN');
       const result=await boundedJson(response,24*1024*1024);
       if (result.error||result.data?.length!==1||typeof result.data[0]?.b64_json!=='string')
         throw failure('PORTRAIT_PROVIDER_RESPONSE_INVALID');
       const bytes=Buffer.from(result.data[0].b64_json,'base64'),dims=jpegDimensions(bytes);
-      if (!dims||dims.join('x')!==sizes[position]) return {invalid_output:true,provider_request_id:response.headers.get('x-request-id')};
-      return {body:bytes,provider_request_id:response.headers.get('x-request-id')};
+      if (!dims||dims.join('x')!==sizes[position]) return {invalid_output:true,provider_request_id:requestId};
+      return {body:bytes,provider_request_id:requestId};
     },
   }});
   return {
