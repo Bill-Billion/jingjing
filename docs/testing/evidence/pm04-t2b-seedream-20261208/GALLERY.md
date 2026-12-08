@@ -15,3 +15,7 @@
 ## 侧面肖像（1776 × 2368）
 
 ![侧面肖像](seedream-side-portrait.jpg)
+
+## App 与管理网页实测
+
+[Flutter Web 本人预览](flutter-web-owner-preview.png) · [Vue 独立运营预览](vue-operations-preview.png) · [三个位置的源文件摘要核对](UI_READBACK.json)
