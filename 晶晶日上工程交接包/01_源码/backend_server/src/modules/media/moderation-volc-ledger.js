@@ -36,7 +36,8 @@ function createTrialLedger(db,approval,revision) {
             [trialId,input.modality,input.source_sha256]);
           if(previousSample)throw failure('VOLC_CONTENT_SAMPLE_ALREADY_SUBMITTED');
         }
-        if(totals.total>=approval.limits.submissions||(totals.modalities[input.modality]||0)>=mode.cap)throw failure('VOLC_CONTENT_TRIAL_BUDGET');
+        const modalityCap=approval.limits.modality_caps?.[input.modality]??mode.cap;
+        if(totals.total>=approval.limits.submissions||(totals.modalities[input.modality]||0)>=modalityCap)throw failure('VOLC_CONTENT_TRIAL_BUDGET');
         for(const unit of mode.units){
           const debit=sample.debits[unit], left=approval.quota[unit]-(totals.units[unit]||0);
           if(debit>left)throw failure('VOLC_CONTENT_TRIAL_BUDGET');

@@ -29,22 +29,38 @@ function createPortraitProvider(db,env={}) {
   const model=env.PM04_SEEDREAM_MODEL,apiKey=env.PM04_SEEDREAM_API_KEY,party=env.PM04_PORTRAIT_PARTY_ID;
   const approvedId=env.PM04_PORTRAIT_BUDGET_ID,limit=Number(env.PM04_PORTRAIT_BUDGET_ATTEMPTS);
   const explicit=env.PM04_PORTRAIT_PROVIDER_APPROVED==='true'&&env.PM04_PORTRAIT_WORKER_ENABLED==='true';
+  const trialUntil=Date.parse(env.PM04_PORTRAIT_TRIAL_EXPIRES_AT||'');
+  const trialDatabase=env.PM04_PORTRAIT_TRIAL_DATABASE;
+  const isTrial=env.NODE_ENV==='test'&&env.PM04_PORTRAIT_TRIAL==='true'
+    &&/^jx_test_[a-z0-9_]+$/.test(trialDatabase||'')&&Number.isFinite(trialUntil);
   let partyOk=false;
   try { id(party);partyOk=true; } catch { /* configuration stays closed */ }
   const configured=partyOk&&typeof apiKey==='string'&&!!apiKey&&
     /^(?:doubao-seedream-5-0-flash-[0-9]{6}|ep-[a-z0-9-]+)$/.test(model||'')&&
     typeof approvedId==='string'&&/^[A-Za-z0-9._:-]{1,100}$/.test(approvedId)&&Number.isSafeInteger(limit)&&limit>0;
   const inspection={implemented:true,configured:explicit&&configured,config_revision:digest({environment,model:model||null,
-    secret_fingerprint:apiKey?digest(apiKey):null,party:party||null,approvedId:approvedId||null,limit:Number.isFinite(limit)?limit:null,template:'STUDIO_V1'})};
+    secret_fingerprint:apiKey?digest(apiKey):null,party:party||null,approvedId:approvedId||null,limit:Number.isFinite(limit)?limit:null,template:'STUDIO_V1',...(isTrial?{trialDatabase,trialUntil}:{})})};
   const repo=createReadinessRepository(db);
   const descriptor={provider_kind:'DigitalHumanProvider',provider_code:'volcengine-ark',capability_code:'seedream_portrait',environment};
-  const adapter=createAdapter({provider:descriptor,repository:repo,inspect:()=>inspection,timeoutMs:90000,operations:{
+  async function ready() {
+    if(isTrial&&inspection.configured){
+      if(Date.now()>=trialUntil)throw failure('PROVIDER_NOT_VERIFIED');
+      const [[where]]=await db.execute('SELECT DATABASE() AS db_name');
+      if(where?.db_name!==trialDatabase)throw failure('PROVIDER_NOT_VERIFIED');
+      const row=await repo.read(descriptor);
+      if(row?.config_revision===inspection.config_revision&&row.current_status==='CONFIGURED'&&row.reason_code==='APPROVED_TRIAL')
+        return 'APPROVED_TRIAL';
+    }
+    await assertUsable(repo,descriptor,inspection);
+    return 'VERIFIED';
+  }
+  const adapter=createAdapter({provider:descriptor,repository:repo,inspect:()=>inspection,checkReadiness:ready,timeoutMs:90000,operations:{
     async submit({position,reference},context) {
       if (!Object.hasOwn(sizes,position)) throw failure('PORTRAIT_POSITION_INVALID');
       const dimensions=Buffer.isBuffer(reference)?jpegDimensions(reference):null;
       if (!dimensions||dimensions.some(n=>n<1||n>3072)||reference.length>8388608) throw failure('PORTRAIT_REFERENCE_INVALID');
       const body={model,prompt:'基于已授权的同一人物生成标准棚拍定妆照，保留真实五官、年龄、发型和体型，衣着自然整洁，浅灰色背景和统一柔光。'+prompts[position],
-        size:sizes[position],image:'data:image/jpeg;base64,'+reference.toString('base64'),response_format:'b64_json',output_format:'jpeg',watermark:true};
+        size:sizes[position],image:'data:image/jpeg;base64,'+reference.toString('base64'),sequential_image_generation:'disabled',response_format:'b64_json',output_format:'jpeg',watermark:true};
       const response=await fetch(endpoint,{method:'POST',redirect:'error',signal:context.signal,
         headers:{authorization:'Bearer '+apiKey,'content-type':'application/json'},body:JSON.stringify(body)});
       if (!response.ok) throw failure('PROVIDER_OUTCOME_UNKNOWN');
@@ -56,13 +72,12 @@ function createPortraitProvider(db,env={}) {
       return {body:bytes,provider_request_id:response.headers.get('x-request-id')};
     },
   }});
-  const ready=()=>assertUsable(repo,descriptor,inspection);
   return {
     party,approvedId,limit,ready,identity:adapter.identity,inspect:()=>inspection,
     async state() {
       if (!configured) return 'NOT_CONFIGURED';
       if (!explicit) return 'WAITING_APPROVAL';
-      try { await ready();return 'VERIFIED'; }
+      try { return await ready(); }
       catch (e) {
         if (['PROVIDER_NOT_VERIFIED','PROVIDER_CONFIGURATION_CHANGED','VERIFICATION_EVIDENCE_REQUIRED'].includes(e.code))
           return 'APPROVED_NOT_VERIFIED';

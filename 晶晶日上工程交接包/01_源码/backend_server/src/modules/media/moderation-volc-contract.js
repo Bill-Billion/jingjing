@@ -52,7 +52,9 @@ function parseApproval(doc) {
     throw failure('VOLC_CONTENT_APPROVAL_REQUIRED');
   const limits=doc.limits??{submissions:11,queries_per_item:8,once_per_sample:false};
   if(!int(limits.submissions)||limits.submissions>11||!int(limits.queries_per_item,0)
-    ||limits.queries_per_item>8||typeof limits.once_per_sample!=='boolean')
+    ||limits.queries_per_item>8||typeof limits.once_per_sample!=='boolean'
+    ||(limits.modality_caps!==undefined&&(!object(limits.modality_caps)
+      ||Object.entries(limits.modality_caps).some(([modality,cap])=>!Object.hasOwn(modes,modality)||!int(cap)||cap>limits.submissions))))
     throw failure('VOLC_CONTENT_APPROVAL_REQUIRED');
   const ends=units.map(unit=>Date.parse(doc.package_ends_at[unit]));
   const expires=Date.parse(doc.expires_at);

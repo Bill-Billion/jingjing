@@ -15,6 +15,7 @@ const replaceable=s=>s.state==='WAITING_SERVICE'||canRetry.includes(s.state)&&s.
 const positions=['FRONT_HALF','FRONT_FULL','SIDE_HEAD'];
 const open=['QUEUED','SUBMITTING','UNKNOWN','AUDIT_PENDING'];
 const canRetry=['FAILED','REJECTED'];
+const generationReady=async provider=>['VERIFIED','APPROVED_TRIAL'].includes(await provider.state());
 function status(slots) {
   if (slots.every(s=>s.state==='APPROVED')) return 'DELIVERED';
   if (slots.some(s=>s.state==='AUDIT_PENDING')) return 'REVIEW';
@@ -114,7 +115,7 @@ function createPortraits({db,resolvePrincipal,provider,moderation}) {
       shape(i.reference_assets,positions);
       const keys=positions.map(k=>id(i.reference_assets[k]));
       if (new Set(keys).size!==3) throw error('DISTINCT_PORTRAIT_REFERENCES_REQUIRED',400);
-      const ready=await provider.state()==='VERIFIED';
+      const ready=await generationReady(provider);
       return db.withTransaction(async tx=>{
         const a=await actor(tx,ctx),p=await artistScope(tx,a,i);
         await A.self(tx,a,p,i.party_id);
@@ -136,7 +137,7 @@ function createPortraits({db,resolvePrincipal,provider,moderation}) {
       });
     },
     async resumePortraits(ctx,i) {
-      const ready=await provider.state()==='VERIFIED';
+      const ready=await generationReady(provider);
       return db.withTransaction(async tx=>{
         const {a,p,r}=await existing(tx,ctx,i);
         await validateSources(tx,p,r.scope_id,r.data,provider.party);
@@ -186,7 +187,7 @@ function createPortraits({db,resolvePrincipal,provider,moderation}) {
     async decidePortrait(ctx,i) {
       label(i.reason,2000);
       if (!positions.includes(i.position)||!['APPROVE','RETURN','REGENERATE','RECHECK'].includes(i.decision)) throw error('INVALID_REVIEW_DECISION',400);
-      const ready=i.decision==='REGENERATE'&&await provider.state()==='VERIFIED';
+      const ready=i.decision==='REGENERATE'&&await generationReady(provider);
       return db.withTransaction(async tx=>{
         const a=await actor(tx,ctx),r=await S.get(tx,'PORTRAIT_GROUP',i.record_id),p=await reviewAccess(tx,a,r);
         await validateSources(tx,p,r.scope_id,r.data,provider.party);
