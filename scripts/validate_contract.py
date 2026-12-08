@@ -258,9 +258,12 @@ def validate(runtime_fixtures=None):
             if op['operationId'] in account_scoped_supply:
                 expected_scope = 'ACCOUNT_SELF' if op['operationId'] in {'exportPrivacyData','getPrivacyCopyOptions','downloadPrivacyCopyFile','getPrivacyStoryCopy','getPrivacyTransactionCopy','getPrivacyAccountCopy'} else 'ACCOUNT_OR_AUTHORIZED_REVIEWER'
                 check(op.get('x-actor-scope') == expected_scope, 'Supply actor scope: '+path)
+            account_identity_trial = {'getOrdinaryIdentityVerification', 'submitOrdinaryIdentityVerification'}
+            if op['operationId'] in account_identity_trial:
+                check(op.get('x-actor-scope') == 'ACCOUNT' and 'X-Acting-Party' not in headers, 'Ordinary identity scope: '+path)
             if op['operationId'] in personal_collection_ops | {'getMyPartyAccess'}:
                 check(op.get('x-actor-scope') == 'ACCOUNT' and 'X-Acting-Party' not in headers, 'Personal collection scope: '+path)
-            if path.startswith('/api/v1/') and op['operationId'] not in account_scoped_supply | provider_callbacks | set(customization_account_scopes) | personal_collection_ops | {'getMyPartyAccess'} and path not in {
+            if path.startswith('/api/v1/') and op['operationId'] not in account_scoped_supply | provider_callbacks | set(customization_account_scopes) | personal_collection_ops | account_identity_trial | {'getMyPartyAccess'} and path not in {
                     '/api/v1/auth/sms-challenges','/api/v1/auth/sessions','/api/v1/me',
                     '/api/v1/me/parties','/api/v1/identity-verifications/current',
                     '/api/v1/auth/sessions/current','/api/v1/organizations','/api/v1/me/invitations'}:

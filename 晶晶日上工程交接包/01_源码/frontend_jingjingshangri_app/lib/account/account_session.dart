@@ -648,6 +648,20 @@ class AccountSession extends ChangeNotifier {
           {String? actingParty, Map<String, dynamic>? query, CancelToken? cancelToken}) =>
       _request('GET', path, actingParty: actingParty, query: query, cancelToken: cancelToken);
 
+  Future<Map<String, dynamic>> ordinaryIdentity({
+    Map<String, dynamic>? body,
+  }) async {
+    final token = _token;
+    final current = account?['id'];
+    if (token == null || current is! String) {
+      throw const AccountError(401, 'AUTHENTICATION_REQUIRED');
+    }
+    final started = _epoch;
+    final result = await api.ordinaryIdentity(token, current, body: body);
+    _check(started);
+    return result;
+  }
+
   Future<Map<String, dynamic>> readAuditionDistances(
           Map<String, dynamic> body) =>
       _request('POST', auditionDistanceSearchPath, body: body);

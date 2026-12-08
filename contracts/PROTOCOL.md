@@ -1,3 +1,7 @@
+## 0.31.84-rc.1 · 账户实名二要素试测
+
+新增 `GET /api/v1/me/identity-verification` 和 `POST /api/v1/me/identity-verification`。隔离实例仅允许经授权的本人账号提交，经有效同意后核对姓名和身份证号。原请求保留结果，结果不确定时禁止自动补发。普通实名结果独立记录，既有艺人身份和业务资格继续使用原核验规则。
+
 ## 0.31.83-rc.1 · 第三阶段增量
 
 保留原鉴权、角色边界、异常外壳及幂等。新操作、响应结构、样例及写入版本要求见 [OpenAPI](openapi.yaml)、[合成样例](examples/pm04-phase3.json) 和 [PM04 一次交接](../docs/pm04/PM04_PHASE3_CONTRACT_HANDOFF_20261202.md)。

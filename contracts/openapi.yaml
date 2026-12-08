@@ -2,7 +2,7 @@ openapi: 3.1.1
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: 晶选片场 R0.6 Platform Foundation API
-  version: 0.31.83-rc.1
+  version: 0.31.84-rc.1
   description: Account, contract, supply and licensing API candidate. Isolated verification only; real providers
     and front-end integration remain unverified.
 servers:
@@ -1565,6 +1565,82 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/me/identity-verification:
+    get:
+      operationId: getOrdinaryIdentityVerification
+      x-actor-scope: ACCOUNT
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      summary: 读取本人账户实名认证试测状态
+      description: 本人账号隔离试测。结果仅表示姓名与证件号是否匹配，艺人核身和交易资格沿原规则核定。
+      tags:
+      - session
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: 已读取本人试测状态或登记本次结果。
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrdinaryIdentityVerificationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      operationId: submitOrdinaryIdentityVerification
+      x-actor-scope: ACCOUNT
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      summary: 本人同意后提交账户实名二要素试测
+      description: 本人账号隔离试测。结果仅表示姓名与证件号是否匹配，艺人核身和交易资格沿原规则核定。
+      tags:
+      - session
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrdinaryIdentityVerificationInput'
+      responses:
+        '200':
+          description: 已读取本人试测状态或登记本次结果。
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrdinaryIdentityVerificationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
         '503':
@@ -54500,6 +54576,43 @@ components:
           - NOT_READY
       description: Process-required dependencies only. Optional/unapproved business providers disable their own
         capability, not the whole API; no secret dependency details in public output.
+    OrdinaryIdentityVerificationInput:
+      type: object
+      additionalProperties: false
+      required: [name, id_number, consent_version]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          writeOnly: true
+        id_number:
+          type: string
+          pattern: '^[0-9]{17}[0-9Xx]$'
+          writeOnly: true
+        consent_version:
+          type: string
+          const: PM04_TWO_FACTOR_TRIAL_20261208
+    OrdinaryIdentityVerificationResponse:
+      type: object
+      additionalProperties: false
+      required: [meta, data]
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          type: object
+          additionalProperties: false
+          required: [available, outcome, attempt_id]
+          properties:
+            available:
+              type: boolean
+            outcome:
+              type: string
+              enum: [NOT_STARTED, UNKNOWN, MATCH, MISMATCH]
+            attempt_id:
+              type: [string, 'null']
+              format: uuid
     AccountResponse:
       type: object
       additionalProperties: false

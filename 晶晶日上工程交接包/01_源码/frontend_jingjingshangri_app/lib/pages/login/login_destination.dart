@@ -83,6 +83,7 @@ const _readAndFormRoutes = <String>{
   '/human-detail',
   '/humans',
   '/identity',
+  '/identity/ordinary',
   '/invoices',
   '/launch',
   '/leaderboard',

@@ -250,6 +250,20 @@ class AccountApi {
   String _newKey() =>
       'app-${List.generate(24, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
 
+  Future<Map<String, dynamic>> ordinaryIdentity(
+    String token,
+    String accountId, {
+    Map<String, dynamic>? body,
+  }) =>
+      _send(
+        body == null ? 'GET' : 'POST',
+        '/api/v1/me/identity-verification',
+        token: token,
+        phase3AccountId: accountId,
+        body: body,
+        key: body == null ? null : _newKey(),
+      );
+
   String get transferEndpoint => _dio.options.baseUrl;
 
   Future<Map<String, dynamic>> request(
@@ -621,7 +635,9 @@ class AccountApi {
       );
       final status = response.statusCode ?? 0;
       final envelope = response.data;
-      if (status >= 200 && status < 300 && phase3RequestPath(path)) {
+      if (status >= 200 && status < 300 &&
+          (phase3RequestPath(path) ||
+              path == '/api/v1/me/identity-verification')) {
         final meta = envelope is Map ? envelope['meta'] : null;
         if (meta is! Map ||
             meta['actor'] is! Map ||

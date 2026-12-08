@@ -10,7 +10,7 @@ const {createSupplyRouter}=require('./supply-routes');
 const {createLicensingRouter}=require('./licensing-routes');
 const {createOperationsRouter,mysqlReady}=require('./operations');
 const {error,shape,ref,id,version}=require('../modules/party/policy');
-function createAccountApi({db,secret,sms,authSettings={},allowedOrigins=[],governanceEnvironment='SANDBOX',governanceBindings={},supplyEnv={},supplyStorageFactory,tradeEnv=supplyEnv,tradeProvidersFactory,productionProviderFactory,artistIdentityProviderFactory,sandboxSigning}) {
+function createAccountApi({db,secret,sms,authSettings={},allowedOrigins=[],governanceEnvironment='SANDBOX',governanceBindings={},supplyEnv={},supplyStorageFactory,tradeEnv=supplyEnv,tradeProvidersFactory,productionProviderFactory,artistIdentityProviderFactory,ordinaryIdentityTransport,ordinaryIdentityNow,sandboxSigning}) {
  const auth=createAuthRepository(db,{secret,sms,settings:authSettings});
  const principals=new WeakMap();
  const party=createPartyRepository(db,{resolvePrincipal:async req=>principals.get(req)||null});
@@ -79,6 +79,17 @@ function createAccountApi({db,secret,sms,authSettings={},allowedOrigins=[],gover
  });
  app.use('/api/v1/me/phone-changes',require('./phone-change-routes').createPhoneChangeRouter({phoneChanges:auth.phoneChanges}));
  app.use('/api/v1',(req,res,next)=>require('../modules/guardians/gate').enforce(db,req.account,req.path,req.method).then(()=>next(),next));
+ const ordinaryIdentity=require('../modules/auth/ordinary-identity').createOrdinaryIdentity({
+  db,secure:auth.secure,env:supplyEnv,transport:ordinaryIdentityTransport,now:ordinaryIdentityNow,
+ });
+ app.get('/api/v1/me/identity-verification',wrap(async(req,res)=>{
+  shape(req.query,[]);if(req.get('X-Acting-Party'))throw error('ACTING_PARTY_NOT_ALLOWED',400);
+  reply(req,res,await ordinaryIdentity.read(req.account.id));
+ }));
+ app.post('/api/v1/me/identity-verification',wrap(async(req,res)=>{
+  shape(req.query,[]);if(req.get('X-Acting-Party'))throw error('ACTING_PARTY_NOT_ALLOWED',400);
+  reply(req,res,await ordinaryIdentity.submit(req.account.id,req.body,key(req)));
+ }));
  app.use('/api/v1',require('./phase3-routes').createPhase3Router({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
  app.use('/api/v1/guardians',require('./guardian-routes').createGuardianRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
  app.use('/api/v1/me/business',require('./personal-center-routes').createPersonalCenterRouter({db,resolvePrincipal:async req=>principals.get(req)||null,secret}));
