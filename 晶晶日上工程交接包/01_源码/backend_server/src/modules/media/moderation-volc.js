@@ -4,69 +4,78 @@ const { createHash } = require('node:crypto');
 const { digest } = require('../governance/content');
 const { assertUsable, descriptor, failure, createReadinessRepository } = require('../providers/readiness');
 const { objectKey } = require('../providers/private-storage');
-const { appId,modes,readConfig,parseContract,parseApproval,covered,validId,validSha,object } = require('./moderation-volc-contract');
+const { appId,modes,readConfig,parseContract,parseApproval,validId,validSha,object } = require('./moderation-volc-contract');
 const { createTrialLedger } = require('./moderation-volc-ledger');
+const { jpegDimensions, pngDimensions } = require('./image-dimensions');
 
-const host = 'riskcontrol.volcengineapi.com';
+const { transmit, unpackResult } = require('../providers/volc-business-security');
 const providerCode = 'volcengine-content-risk';
 const mimeModes = Object.freeze({'text/plain':'text','image/jpeg':'image','image/png':'image','audio/mpeg':'audio','audio/wav':'audio','video/mp4':'video'});
 const decisions = Object.freeze({PASS:'PASS',REVIEW:'REVIEW',BLOCK:'REJECT'});
 const sha = bytes=>createHash('sha256').update(bytes).digest('hex');
 const pending = id=>({pending:true,provider_task_id:id});
 
-async function transmit(credentials,{action,version,method,query,body},timeout) {
-  const { Signer } = require('@volcengine/openapi');
-  const params = {Action:action,Version:version,...query};
-  const headers = {host,accept:'application/json'};
-  const request = {headers,params,method,pathname:'/',region:'cn-north-1'};
-  if(body){
-    request.body = JSON.stringify(body);
-    headers['content-type']='application/json; charset=utf-8';
-  }
-  new Signer(request,'BusinessSecurity').addAuthorization(credentials);
-  const url = new URL('https://'+host+'/');
-  for(const [key,value] of Object.entries(request.params))url.searchParams.set(key,String(value));
-  try {
-    const response=await fetch(url,{method,headers,body:request.body,redirect:'error',signal:AbortSignal.timeout(timeout)});
-    if(!response.ok){
-      await response.body?.cancel();
-      throw failure(response.status>=500||response.status===408||response.status===429?'PROVIDER_OUTCOME_UNKNOWN':'VOLC_CONTENT_HTTP_FAILED');
-    }
-    const chunks=[];
-    let size=0;
-    for await(const chunk of response.body){
-      size+=chunk.length;
-      if(size>1024*1024)throw failure('VOLC_CONTENT_RESULT_TOO_LARGE');
-      chunks.push(chunk);
-    }
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  }catch(error){
-    if(['VOLC_CONTENT_HTTP_FAILED','VOLC_CONTENT_RESULT_TOO_LARGE'].includes(error?.code))throw error;
-    // No provider body, credential, signed object URL or media content leaves this boundary.
-    throw failure('PROVIDER_OUTCOME_UNKNOWN');
-  }
-}
+const providerDataId = input => sha(input.data_id);
+const positiveInt = value => Number.isSafeInteger(value)&&value>0;
+const hasText = value => typeof value==='string'&&value.trim().length>0;
+const entries = value => Array.isArray(value)?value:[];
+const knownDecision = value => typeof value==='string'&&Object.hasOwn(decisions,value);
+const audioDecisions = details => entries(details).flatMap(slice=>[
+  ...(slice?.Decision===undefined?[]:[slice.Decision]),
+  ...entries(slice?.FrameResults).map(part=>typeof part?.Decision==='string'?part.Decision.toUpperCase():null),
+]);
+const fetchErrors = new Set(['url resource not found','url resource forbidden','url resource download failed']);
 
-function parseReceipt(raw,input,contract,inspection,{query=false}={}) {
-  if(!object(raw)||!validId(raw.RequestId))throw failure('MODERATION_RESULT_UNKNOWN');
-  if(raw.Data?.DataId!==undefined&&raw.Data.DataId!==input.data_id)throw failure('MODERATION_RESULT_MISMATCH');
-  if(query&&contract.pending_codes.includes(raw.Code))return pending(input.data_id);
-  if(raw.Code!==contract.success_code)throw failure('MODERATION_RESULT_UNKNOWN');
-  if(modes[input.modality].query&&!query)return pending(input.data_id);
-  const data=raw.Data;
-  if(!object(data)||data.DataId!==input.data_id||!Object.hasOwn(decisions,data.Decision))throw failure('MODERATION_RESULT_MISMATCH');
-  const unitNames=modes[input.modality].units;
-  const checks=Object.fromEntries(unitNames.map(unit=>[unit,covered(data,contract.coverage[unit])]));
-  if(input.modality==='video'&&inspection.has_audio===false)checks.video_audio=null;
-  const incomplete=Object.values(checks).includes(false);
-  const componentDecisions=[data.Decision,data.VideoResults?.Decision,data.AudioResults?.Decision].filter(v=>v!==undefined);
-  const decision=componentDecisions.includes('BLOCK')?'REJECT':
-    incomplete||componentDecisions.some(v=>v!=='PASS')?'REVIEW':'PASS';
-  const coverage={version:'VOLC_CONTENT_V1',checks,
-    ...(input.modality==='video'?{video_has_audio:inspection.has_audio,frame_count:Number.isSafeInteger(data.VideoResults?.ImageSliceCount)?data.VideoResults.ImageSliceCount:null}:{}),
+function parseReceipt(raw,input,inspection,{query=false}={}) {
+  let result;
+  try{result=unpackResult(raw);}
+  catch(error){
+    if(error.code==='VOLC_BUSINESS_SECURITY_RESULT_UNKNOWN')throw failure('MODERATION_RESULT_UNKNOWN');
+    throw error;
+  }
+  const {Code,Data,Message,RequestId}=result, asyncMode=modes[input.modality].query;
+  if(Data?.DataId!==undefined&&Data.DataId!==providerDataId(input))throw failure('MODERATION_RESULT_MISMATCH');
+  if(asyncMode&&(query?Code===1006:Code===1008))return pending(input.data_id);
+  if(Code===2000||query&&input.modality==='audio'&&Code===1004)throw failure('PROVIDER_OUTCOME_UNKNOWN');
+  if(asyncMode&&Code===1001&&fetchErrors.has(Message))throw failure('VOLC_CONTENT_PRIVATE_FETCH_FAILED');
+  if(Code===1005)throw failure('VOLC_CONTENT_PROVIDER_QUOTA_EXHAUSTED');
+  if(Code!==0)throw failure('VOLC_CONTENT_REQUEST_REJECTED');
+  if(asyncMode&&!query)return pending(input.data_id);
+  if(!object(Data)||!knownDecision(Data.Decision))throw failure('MODERATION_RESULT_UNKNOWN');
+  if(input.modality!=='text'&&Data.DataId!==providerDataId(input))throw failure('MODERATION_RESULT_MISMATCH');
+
+  const checks={};
+  const observed=[Data.Decision];
+  if(input.modality==='text')checks.text=positiveInt(Data.TextCount);
+  if(input.modality==='image'){
+    checks.image=true;
+    checks.image_ocr=typeof Data.OcrText==='string'||entries(Data.OcrDetails).some(part=>hasText(part?.OcrFrameText));
+  }
+  if(input.modality==='audio'){
+    checks.audio=true; // A linked, terminal GetAudioResult carries the audio Decision.
+    observed.push(...audioDecisions(Data.Details));
+  }
+  const frameCount=Data.VideoResults?.ImageSliceCount;
+  if(input.modality==='video'){
+    const frames=entries(Data.VideoResults?.Frames);
+    const videoDecision=Data.VideoResults?.Decision;
+    const audioDecision=Data.AudioResults?.Decision;
+    checks.video_frames=knownDecision(videoDecision)&&positiveInt(frameCount);
+    checks.video_ocr=checks.video_frames&&(frames.some(frame=>hasText(frame?.Text))
+      ||(frames.length===frameCount&&frames.every(frame=>typeof frame?.Text==='string')));
+    checks.video_audio=inspection.has_audio===false?null:knownDecision(audioDecision);
+    if(videoDecision!==undefined)observed.push(videoDecision);
+    observed.push(...frames.map(frame=>frame?.Decision));
+    if(audioDecision!==undefined)observed.push(audioDecision);
+    observed.push(...audioDecisions(Data.AudioResults?.Details));
+  }
+  const decision=observed.includes('BLOCK')?'REJECT':
+    Object.values(checks).includes(false)||observed.some(value=>value!=='PASS')?'REVIEW':'PASS';
+  const coverage={version:'VOLC_CONTENT_V2',checks,
+    ...(input.modality==='text'?{text_count:positiveInt(Data.TextCount)?Data.TextCount:null}:{}),
+    ...(input.modality==='video'?{video_has_audio:inspection.has_audio,frame_count:positiveInt(frameCount)?frameCount:null}:{}),
     ...(inspection.duration_ms?{duration_ms:inspection.duration_ms}:{})};
-  return {automated:true,decision,provider_request_id:raw.RequestId,
-    provider_task_id:query?input.data_id:null,coverage};
+  return {automated:true,decision,provider_request_id:RequestId,provider_task_id:query?input.data_id:null,coverage};
 }
 
 function createVolcModeration(db,env,{transport,repository=createReadinessRepository(db),now=Date.now}={}) {
@@ -87,7 +96,7 @@ function createVolcModeration(db,env,{transport,repository=createReadinessReposi
       approval=parseApproval(readConfig(env.VOLC_CONTENT_APPROVAL_FILE));
     }catch{ /* Missing or unverified operator configuration keeps transport closed. */ }
   }
-  const settings={revision:'volc-content-v1',contract,approval,credentials,ffprobe:env.MEDIA_FFPROBE,
+  const settings={revision:'volc-content-v2',contract,approval,credentials,ffprobe:env.MEDIA_FFPROBE,
     ...(credentialSource==='app-server'?{credential_source:credentialSource}:{}),
     bucket:env.TOS_BUCKET,region:env.TOS_REGION,storageEndpoint:env.TOS_ENDPOINT};
   const revision=digest(JSON.parse(JSON.stringify(settings)));
@@ -132,13 +141,18 @@ function createVolcModeration(db,env,{transport,repository=createReadinessReposi
     }
     const ffprobe=env.MEDIA_FFPROBE;
     let inspection={};
+    if(input.modality==='image'){
+      const dimensions=input.media_type==='image/jpeg'?jpegDimensions(input.body):pngDimensions(input.body);
+      if(!dimensions||dimensions.some(value=>value<256))throw failure('MODERATION_FORMAT_UNSUPPORTED');
+    }
     if(input.modality==='audio'){
       inspection=await require('./moderation-audio').inspectAudio(input.body,{ffprobe,mediaType:input.media_type});
       if(!c.audio_codecs.includes(inspection.audio_codec))throw failure('MODERATION_FORMAT_UNSUPPORTED');
     }
     if(input.modality==='video'){
       const probe=require('./moderation-video');
-      inspection=input.verified_local_file?await probe.inspectFile(input.verified_local_file,{ffprobe}):await probe.inspectVideo(input.body,{ffprobe});
+      const options={ffprobe,maxDurationSeconds:c.max_duration_ms/1000};
+      inspection=input.verified_local_file?await probe.inspectFile(input.verified_local_file,options):await probe.inspectVideo(input.body,options);
       if(!Number.isSafeInteger(inspection.width)||!Number.isSafeInteger(inspection.height)
         ||inspection.width>c.max_width||inspection.height>c.max_height||!c.video_codecs.includes(inspection.video_codec)
         ||!inspection.audio_codecs.every(codec=>c.audio_codecs.includes(codec)))throw failure('MODERATION_FORMAT_UNSUPPORTED');
@@ -157,17 +171,25 @@ function createVolcModeration(db,env,{transport,repository=createReadinessReposi
   }
 
   async function dispatch(input,inspection,value,query=false) {
-    const mode=modes[input.modality], c=contract.modes[input.modality];
+    const mode=modes[input.modality];
     const [action,version]=query?mode.query:mode.submit;
-    const p=c.parameters;
-    const request=query?{action,version,method:'GET',query:{AppId:appId,Service:c.service,DataId:input.data_id}}:
-      {action,version,method:'POST',query:input.modality==='text'?{aid:appId}:{},body:{AppId:appId,Service:c.service,
-        Parameters:JSON.stringify({...c.fixed_parameters,[p.data_id]:input.data_id,[p.content]:value,...(p.scene?{[p.scene]:mode.scene}:{})})}};
+    const dataId=providerDataId(input);
+    let request;
+    if(query){
+      request={action,version,method:'GET',query:{AppId:appId,Service:mode.service,DataId:dataId}};
+    }else{
+      const parameters={biztype:mode.scene,account_id:input.account_id,operate_time:Math.floor(now()/1000)};
+      if(input.modality==='text')parameters.text=value;
+      else Object.assign(parameters,{data_id:dataId,url:value});
+      if(input.modality==='video')parameters.result_type=1;
+      request={action,version,method:'POST',query:input.modality==='text'?{aid:appId}:{},
+        body:{AppId:appId,Service:mode.service,Parameters:JSON.stringify(parameters)}};
+    }
     await check();
     const remaining=approval.stop_at-now();
     if(remaining<1000)throw failure('VOLC_CONTENT_TRIAL_ENDED');
     const raw=await (transport||transmit)(credentials,request,Math.min(10000,remaining));
-    const receipt=parseReceipt(raw,input,c,inspection,{query});
+    const receipt=parseReceipt(raw,input,inspection,{query});
     if(!receipt.pending)await ledger.finish(input,receipt);
     return receipt;
   }
@@ -178,6 +200,7 @@ function createVolcModeration(db,env,{transport,repository=createReadinessReposi
     async run(value) {
       await check();
       const input=identify(value);
+      if(!validId(input.account_id))throw failure('VOLC_CONTENT_ACCOUNT_REQUIRED');
       const sample=validateSample(input);
       const {inspection,text}=await prepared(input,contract.modes[input.modality]);
       await check();

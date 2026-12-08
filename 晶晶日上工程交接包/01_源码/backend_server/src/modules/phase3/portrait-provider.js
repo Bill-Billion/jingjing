@@ -4,6 +4,7 @@ const {digest}=require('../governance/content');
 const {createReadinessRepository,assertUsable,failure}=require('../providers/readiness');
 const {createAdapter}=require('../providers/adapter');
 const {id}=require('../party/policy');
+const {jpegDimensions}=require('../media/image-dimensions');
 
 const sizes={FRONT_HALF:'1776x2368',FRONT_FULL:'1664x2496',SIDE_HEAD:'1776x2368'};
 const prompts={
@@ -22,21 +23,6 @@ async function boundedJson(response,limit) {
     chunks.push(part);
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
-}
-function jpegDimensions(bytes) {
-  if (bytes[0]!==255||bytes[1]!==216||bytes[bytes.length-2]!==255||bytes[bytes.length-1]!==217) return null;
-  let offset=2;
-  while (offset+8<bytes.length) {
-    if (bytes[offset++]!==255) return null;
-    while (bytes[offset]===255) offset++;
-    const type=bytes[offset++];
-    if (type===218||offset+2>bytes.length) break;
-    const length=bytes.readUInt16BE(offset);
-    if (length<2||offset+length>bytes.length) return null;
-    if ([192,193,194].includes(type)&&length>=8) return [bytes.readUInt16BE(offset+5),bytes.readUInt16BE(offset+3)];
-    offset+=length;
-  }
-  return null;
 }
 function createPortraitProvider(db,env={}) {
   const environment=env.NODE_ENV==='production'?'PRODUCTION':'SANDBOX';

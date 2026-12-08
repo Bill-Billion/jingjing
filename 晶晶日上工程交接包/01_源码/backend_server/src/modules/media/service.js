@@ -97,7 +97,7 @@ function createMediaService(db,{resolvePrincipal=async()=>null,env={},storageFac
    const streamed=isStreamed(f);
    let body,result;
    if(r.task_kind==='MODERATE_FILE'){
-    const input={media_type:f.media_type,object_key:f.object_key,data_id:r.id,provider_task_id:job.provider_task_id,
+    const input={media_type:f.media_type,object_key:f.object_key,data_id:r.id,account_id:r.account_id,provider_task_id:job.provider_task_id,
       source_sha256:f.content_sha256,source_bytes:f.byte_size,
       sign_private:async expires=>{
        await jobs.heartbeat(job,60000);
@@ -116,7 +116,7 @@ function createMediaService(db,{resolvePrincipal=async()=>null,env={},storageFac
       recover:usesTrialProvider?segment=>moderator.resume(segment):undefined,
       save:async checkpoint=>db.withTransaction(async tx=>{await fenced(tx);await tx.execute('UPDATE media_tasks SET output_checkpoint_json=?,output_checkpoint_sha256=? WHERE id=?',[JSON.stringify(checkpoint),digest(checkpoint),r.id]);}),
       recheck:async()=>{await jobs.heartbeat(job,60000);const current=await source(ctx,i);if(current.content_sha256!==f.content_sha256||current.byte_size!==f.byte_size)throw error('MEDIA_SOURCE_CHANGED',409);const rule=await db.withTransaction(tx=>P.load(tx,i.policy.id));if(rule.sha256!==policy.sha256||digest(await descriptor(r.task_kind))!==digest(i.config))throw error('MEDIA_CONFIGURATION_CHANGED',409);},
-      inspect:async segment=>usesTrialProvider?(await moderator.resume(segment))||moderator.run(segment):moderator.run(segment)
+      inspect:async segment=>usesTrialProvider?(await moderator.resume(segment))||moderator.run({...segment,account_id:r.account_id}):moderator.run(segment)
      }):await (streamed?spool.disposable(async dir=>{
       const file=require('node:path').join(dir,'source.mp4');
       await verifyRemote(f,file);

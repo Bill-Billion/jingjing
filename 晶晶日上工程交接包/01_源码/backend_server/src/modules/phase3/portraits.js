@@ -262,9 +262,10 @@ function createPortraitHandlers({db,provider,storage,moderation}) {
       await A.self(tx,a,person,r.data.acting_party_id);
       await validateSources(tx,person,r.scope_id,r.data,provider.party);
       await require('../privacy/restrictions').assertUnrestricted(tx,'ASSET',c.id);
+      return a.id;
     });
-    await validate();
-    Object.assign(input,{data_id:recheck?job.id:c.id,source_sha256:c.content_sha256,source_bytes:c.byte_size});
+    const accountId=await validate();
+    Object.assign(input,{data_id:recheck?job.id:c.id,source_sha256:c.content_sha256,source_bytes:c.byte_size,account_id:accountId});
     const recovered=await moderation.resume(input);
     if(recovered)return recovered;
     await moderation.preflight(input);

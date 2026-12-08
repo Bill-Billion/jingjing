@@ -17,38 +17,30 @@ const validId = value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,9
 const validSha = value=>typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
 const object = value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const int = (value,min=1)=>Number.isSafeInteger(value)&&value>=min;
-const field = value=>typeof value==='string'&&/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(value);
-const fixedParameters = value=>object(value)&&Object.entries(value).every(([key,val])=>field(key)
-  &&(typeof val==='boolean'||Number.isSafeInteger(val)||validId(val)));
-const proof = value=>object(value)&&typeof value.path==='string'&&value.path.split('.').every(field)
-  && (['positive_integer','nonempty_array'].includes(value.equals)||(Array.isArray(value.equals)&&value.equals.length>0&&value.equals.every(v=>typeof v==='string'||typeof v==='boolean')));
-
 function readConfig(file) {
   if(typeof file!=='string'||!isAbsolute(file))throw failure('VOLC_CONTENT_CONFIG_REQUIRED');
   return JSON.parse(readFileSync(file,'utf8'));
 }
 
+const maxBytes = Object.freeze({text:24000,image:20000000,audio:512000000,video:2000000000});
+
 function parseContract(doc) {
-  if(doc?.app_id!==appId||!validId(doc.evidence_ref))throw failure('VOLC_CONTENT_CONTRACT_REQUIRED');
+  if(doc?.app_id!==appId||doc.contract_version!=='supplier-v2'||!validId(doc.evidence_ref)
+    ||!int(doc.fetch_ttl_seconds)||doc.fetch_ttl_seconds>900)
+    throw failure('VOLC_CONTENT_CONTRACT_REQUIRED');
   for(const [modality,mode] of Object.entries(modes)){
     const c=doc.modes?.[modality];
-    if(!c||![mode.service,mode.scene].includes(c.service)||c.scene!==mode.scene||!Number.isSafeInteger(c.success_code)
-      ||!object(c.parameters)||!field(c.parameters.content)||!field(c.parameters.data_id)
-      ||(c.service!==mode.scene&&!field(c.parameters.scene))
-      ||(c.parameters.scene!==undefined&&!field(c.parameters.scene))
-      ||new Set(Object.values(c.parameters)).size!==Object.keys(c.parameters).length
-      ||(c.fixed_parameters!==undefined&&(!fixedParameters(c.fixed_parameters)
-        ||Object.values(c.parameters).some(key=>Object.hasOwn(c.fixed_parameters,key))))
-      ||!int(c.max_bytes)||!mode.units.every(unit=>proof(c.coverage?.[unit])))
+    if(!c||!int(c.max_bytes)||c.max_bytes>maxBytes[modality])
       throw failure('VOLC_CONTENT_CONTRACT_REQUIRED');
-    if(modality==='text'&&!int(c.max_characters))throw failure('VOLC_CONTENT_CONTRACT_REQUIRED');
-    if(mode.query&&(!int(c.max_duration_ms)||!Array.isArray(c.pending_codes)||!c.pending_codes.length
-      ||!c.pending_codes.every(code=>Number.isSafeInteger(code)&&code!==c.success_code)||!Array.isArray(c.audio_codecs)||!c.audio_codecs.length
-      ||!c.audio_codecs.every(validId)))throw failure('VOLC_CONTENT_CONTRACT_REQUIRED');
+    if(modality==='text'&&(!int(c.max_characters)||c.max_characters>6000))
+      throw failure('VOLC_CONTENT_CONTRACT_REQUIRED');
+    if(mode.query&&(!int(c.max_duration_ms)||!Array.isArray(c.audio_codecs)
+      ||!c.audio_codecs.length||!c.audio_codecs.every(validId)))throw failure('VOLC_CONTENT_CONTRACT_REQUIRED');
+    if(modality==='audio'&&c.max_duration_ms>18000000)
+      throw failure('VOLC_CONTENT_CONTRACT_REQUIRED');
     if(modality==='video'&&(!int(c.max_width)||!int(c.max_height)||!Array.isArray(c.video_codecs)
       ||!c.video_codecs.length||!c.video_codecs.every(validId)))throw failure('VOLC_CONTENT_CONTRACT_REQUIRED');
   }
-  if(!int(doc.fetch_ttl_seconds)||doc.fetch_ttl_seconds>900)throw failure('VOLC_CONTENT_CONTRACT_REQUIRED');
   return doc;
 }
 
@@ -71,11 +63,4 @@ function parseApproval(doc) {
   return {...doc,stop_at:Math.min(hardStop,expires,...ends.map(end=>end-86400000))};
 }
 
-function covered(data,check) {
-  const value=check.path.split('.').reduce((current,key)=>object(current)&&Object.hasOwn(current,key)?current[key]:undefined,data);
-  if(check.equals==='positive_integer')return int(value);
-  if(check.equals==='nonempty_array')return Array.isArray(value)&&value.length>0;
-  return check.equals.includes(value);
-}
-
-module.exports={appId,modes,units,readConfig,parseContract,parseApproval,covered,validId,validSha,object};
+module.exports={appId,modes,units,readConfig,parseContract,parseApproval,validId,validSha,object};

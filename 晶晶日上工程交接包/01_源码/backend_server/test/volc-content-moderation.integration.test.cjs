@@ -11,19 +11,20 @@ const {openDatabase}=require('../src/infrastructure/database');
 const {migrate}=require('../src/infrastructure/database/migrator');
 const {run}=require('../src/modules/media/marking');
 const {createVolcModeration,parseReceipt}=require('../src/modules/media/moderation-volc');
-const {appId,modes,units,parseApproval,covered}=require('../src/modules/media/moderation-volc-contract');
+const {appId,modes,units,parseApproval,parseContract}=require('../src/modules/media/moderation-volc-contract');
 const {createReadinessRepository,failure}=require('../src/modules/providers/readiness');
 
 const digest=body=>createHash('sha256').update(body).digest('hex');
-// Deliberately synthetic contract. Tenant-specific wire fields are supplied by the operator.
-const profiles=Object.fromEntries(Object.entries(modes).map(([mode,config])=>[mode,{
-  scene:config.scene,service:config.service,success_code:0,pending_codes:[7001],
-  parameters:{content:mode==='text'?'Text':'Url',data_id:'DataId',scene:'BizType'},
-  fixed_parameters:mode==='audio'?{SyntheticFlag:true}:undefined,
-  max_bytes:1000000,max_characters:600,max_duration_ms:5000,max_width:640,max_height:480,
+// Local trial limits plus minimized response examples from the supplied manuals.
+const profiles=Object.fromEntries(Object.keys(modes).map(mode=>[mode,{
+  max_bytes:mode==='text'?24000:1000000,max_characters:600,max_duration_ms:5000,max_width:640,max_height:480,
   audio_codecs:['pcm_s16le','aac'],video_codecs:['h264'],
-  coverage:Object.fromEntries(config.units.map(unit=>[unit,{path:'Checks.'+unit,equals:[true]}])),
 }]));
+const contract={app_id:appId,contract_version:'supplier-v2',evidence_ref:'supplier-manuals-20261208',
+  fetch_ttl_seconds:60,modes:profiles};
+const response=(Data,Code=0)=>({Result:{RequestId:'synthetic-result',Code,Data}});
+const videoData=DataId=>({DataId,Decision:'PASS',
+  VideoResults:{Decision:'PASS',ImageSliceCount:1,Frames:[{Offset:0,Text:'demo text',Decision:'PASS'}]}});
 const signedKey='private/trial/immutable-sample';
 const {signTosUrl}=require('../src/modules/providers/tos-presign');
 const signedUrl=signTosUrl({bucket:'jingjing-private',endpoint:'tos-cn-shanghai.volces.com',region:'cn-shanghai',
@@ -31,17 +32,55 @@ const signedUrl=signTosUrl({bucket:'jingjing-private',endpoint:'tos-cn-shanghai.
 const during=Date.parse('2026-12-07T00:00:00Z');
 const deadline=Date.parse('2026-12-18T16:00:00Z');
 
-test('missing OCR or sound coverage never passes, and linked rejection remains a rejection',()=>{
-  assert.equal(covered({Details:[]},{path:'Details',equals:'nonempty_array'}),false);
-  assert.equal(covered({Details:[{}]},{path:'Details',equals:'nonempty_array'}),true);
+test('official response envelopes distinguish final results, gateway errors and incomplete coverage',()=>{
+  const text={modality:'text',data_id:'test-text'};
+  assert.equal(parseReceipt(response({Decision:'PASS',TextCount:4,Results:[]}),text,{}).decision,'PASS');
+  assert.equal(parseReceipt(response({Decision:'PASS'}),text,{}).decision,'REVIEW');
+  assert.throws(()=>parseReceipt({RequestId:'old',Code:0},text,{}),{code:'MODERATION_RESULT_UNKNOWN'});
+  const gateway={...response({Decision:'PASS',TextCount:4}),ResponseMetadata:{Error:{Code:'AccessDenied',Message:'private details'}}};
+  assert.throws(()=>parseReceipt(gateway,text,{}),{code:'VOLC_BUSINESS_SECURITY_GATEWAY_ERROR'});
+  gateway.ResponseMetadata.Error.Code='InternalServiceTimeout';
+  assert.throws(()=>parseReceipt(gateway,text,{}),{code:'PROVIDER_OUTCOME_UNKNOWN'});
+
+  const image={modality:'image',data_id:'test-image'};
+  const picture={DataId:digest(image.data_id),Decision:'PASS'};
+  assert.equal(parseReceipt(response(picture),image,{}).decision,'REVIEW');
+  assert.equal(parseReceipt(response({...picture,OcrText:'',OcrDetails:[]}),image,{}).decision,'PASS');
+  const recognized=parseReceipt(response({...picture,OcrDetails:[{OcrFrameText:'synthetic private text'}]}),image,{});
+  assert.equal(recognized.coverage.checks.image_ocr,true);
+  assert.doesNotMatch(JSON.stringify(recognized),/synthetic private text/);
+
   const video={modality:'video',data_id:'trial-video'};
-  const result={RequestId:'synthetic-result',Code:0,
-    Data:{DataId:video.data_id,Decision:'PASS',Checks:{video_frames:true,video_ocr:true}}};
-  assert.equal(parseReceipt(result,video,profiles.video,{has_audio:true},{query:true}).decision,'REVIEW');
-  assert.equal(parseReceipt(result,video,profiles.video,{has_audio:false},{query:true}).decision,'PASS');
-  result.Data.AudioResults={Decision:'BLOCK'};
-  assert.equal(parseReceipt(result,video,profiles.video,{has_audio:true},{query:true}).decision,'REJECT');
-  assert.throws(()=>parseReceipt(result,{...video,data_id:'wrong'},profiles.video,{has_audio:true},{query:true}),{code:'MODERATION_RESULT_MISMATCH'});
+  const data=videoData(digest(video.data_id));
+  const query={query:true};
+  assert.equal(parseReceipt(response(data),video,{has_audio:true},query).decision,'REVIEW');
+  assert.equal(parseReceipt(response(data),video,{has_audio:false},query).decision,'PASS');
+  assert.equal(parseReceipt(response({...data,VideoResults:{...data.VideoResults,Frames:[]}}),video,{has_audio:false},query).decision,'REVIEW');
+  data.AudioResults={Decision:'BLOCK'};
+  assert.equal(parseReceipt(response(data),video,{has_audio:true},query).decision,'REJECT');
+  assert.throws(()=>parseReceipt(response(data),{...video,data_id:'wrong'},{has_audio:true},query),{code:'MODERATION_RESULT_MISMATCH'});
+  assert.equal(parseReceipt(response({},1006),video,{},query).pending,true);
+  assert.equal(parseReceipt(response({PassThrough:''}),video,{}).pending,true);
+  const audio={modality:'audio',data_id:'trial-audio'};
+  assert.equal(parseReceipt(response({},1006),audio,{},query).pending,true);
+  assert.equal(parseReceipt(response({},1008),audio,{}).pending,true);
+  assert.equal(parseReceipt(response({},1008),video,{}).pending,true);
+  assert.throws(()=>parseReceipt(response({},1005),audio,{},query),{code:'VOLC_CONTENT_PROVIDER_QUOTA_EXHAUSTED'});
+  assert.throws(()=>parseReceipt({Result:{RequestId:'safe-request',Code:1001,Message:'url resource forbidden'}},audio,{}),
+    {code:'VOLC_CONTENT_PRIVATE_FETCH_FAILED'});
+  const sound=parseReceipt(response({DataId:digest(audio.data_id),Decision:'PASS',AudioText:'private transcript'}),audio,{},query);
+  assert.equal(sound.decision,'PASS');
+  assert.equal(parseReceipt(response({DataId:digest(audio.data_id),Decision:'PASS',
+    Details:[{Decision:'PASS',FrameResults:[{Decision:'block'}]}]}),audio,{},query).decision,'REJECT');
+  assert.doesNotMatch(JSON.stringify(sound),/private transcript/);
+});
+
+test('supplier file contract can admit the original 2 GB boundary and rejects an obsolete wire profile',()=>{
+  const caps={...contract,modes:{...profiles,video:{...profiles.video,max_bytes:2000000000}}};
+  assert.equal(parseContract(caps).modes.video.max_bytes,2000000000);
+  assert.throws(()=>parseContract({...caps,modes:{...caps.modes,video:{...caps.modes.video,max_bytes:2000000001}}}),
+    {code:'VOLC_CONTENT_CONTRACT_REQUIRED'});
+  assert.throws(()=>parseContract({...contract,contract_version:undefined}),{code:'VOLC_CONTENT_CONTRACT_REQUIRED'});
 });
 
 test('Volcengine trial keeps four modalities, seven quotas and same-id recovery in isolation',{
@@ -63,7 +102,8 @@ test('Volcengine trial keeps four modalities, seven quotas and same-id recovery 
   await run(ffmpeg,['-v','error','-f','lavfi','-i','sine=d=1','-c:a','pcm_s16le','-y','tone.wav'],{cwd:pathRoot});
   await run(ffmpeg,['-v','error','-f','lavfi','-i','color=s=320x180:d=1','-f','lavfi','-i','sine=d=1',
     '-c:v','libx264','-c:a','aac','-threads','2','-shortest','-y','sample.mp4'],{cwd:pathRoot});
-  const body={text:Buffer.from('Synthetic test text'),image:Buffer.from('synthetic-image-transport-only'),
+  await run(ffmpeg,['-v','error','-f','lavfi','-i','color=s=256x256','-frames:v','1','-threads','1','-update','1','-y','image.jpg'],{cwd:pathRoot});
+  const body={text:Buffer.from('Synthetic test text'),image:await fs.readFile(path.join(pathRoot,'image.jpg')),
     audio:await fs.readFile(path.join(pathRoot,'tone.wav')),video:await fs.readFile(path.join(pathRoot,'sample.mp4'))};
   const candidates=Object.entries(body).map(([modality,bytes])=>({modality,sha256:digest(bytes),
     debits:Object.fromEntries(modes[modality].units.map(u=>[u,1]))}));
@@ -76,7 +116,7 @@ test('Volcengine trial keeps four modalities, seven quotas and same-id recovery 
   const local=async (file,value)=>{const p=path.join(pathRoot,file);await fs.writeFile(p,JSON.stringify(value));return p;};
   const env={NODE_ENV:'test',VOLC_CONTENT_TRIAL_ENABLED:'true',VOLC_CONTENT_CREDENTIAL_SOURCE:'app-server',
     VOLC_ACCESS_KEY_ID:'synthetic-app-server',VOLC_SECRET_ACCESS_KEY:'synthetic-app-server-key',
-    VOLC_CONTENT_CONTRACT_FILE:await local('contract.json',{app_id:appId,evidence_ref:'synthetic-spec',fetch_ttl_seconds:60,modes:profiles}),
+    VOLC_CONTENT_CONTRACT_FILE:await local('contract.json',contract),
     VOLC_CONTENT_APPROVAL_FILE:await local('approval.json',budget),TOS_BUCKET:'jingjing-private',TOS_REGION:'cn-shanghai',
     TOS_ENVIRONMENT:'SANDBOX',MEDIA_FFPROBE:process.env.JX_TEST_FFPROBE};
   // Only fix the ledger deadline clock. All row locks, writes and other queries use MySQL.
@@ -93,15 +133,26 @@ test('Volcengine trial keeps four modalities, seven quotas and same-id recovery 
     assert.equal(request.body?.AppId??request.query.AppId,appId);
     assert.equal(request.body?.Service??request.query.Service,modes[mode].service);
     if(request.body){
-      assert.equal(params.BizType,modes[mode].scene);
-      if(mode==='text'){assert.equal(request.query.aid,appId);assert.equal(params.Text,body.text.toString());}
-      else assert.equal(params.Url,signedUrl);
-      if(mode==='audio'){assert.equal(params.SyntheticFlag,true);throw failure('PROVIDER_OUTCOME_UNKNOWN');}
+      assert.equal(params.biztype,modes[mode].scene);
+      assert.equal(params.account_id,'synthetic-owner');
+      assert.equal(params.operate_time,during/1000);
+      if(mode==='text'){
+        assert.deepEqual(request.query,{aid:appId});
+        assert.deepEqual(Object.keys(params).sort(),['account_id','biztype','operate_time','text']);
+        assert.equal(params.text,body.text.toString());
+        return response({Decision:'PASS',TextCount:[...params.text].length,Results:[]});
+      }
+      assert.equal(params.url,signedUrl);
+      assert.match(params.data_id,/^[a-z0-9]{64}$/);
+      if(mode==='audio')throw failure('PROVIDER_OUTCOME_UNKNOWN');
+      if(mode==='image')return response({DataId:params.data_id,Decision:'PASS'});
+      assert.equal(params.result_type,1);
+      return response({PassThrough:''});
     }
-    if(request.method==='GET'&&phase==='pending')return {Code:7001,RequestId:'synthetic-query-pending'};
-    const checks=Object.fromEntries(modes[mode].units.map(u=>[u,true]));
-    if(mode==='image')delete checks.image_ocr;
-    return {Code:0,RequestId:'synthetic-'+request.action,Data:{DataId:params.DataId,Decision:'PASS',Checks:checks}};
+    assert.equal(params.DataId,digest('synthetic-'+mode));
+    if(phase==='pending')return response({},1006);
+    if(mode==='audio')return response({DataId:params.DataId,Decision:'PASS',AudioText:'offline audio fixture',Details:[]});
+    return response({...videoData(params.DataId),AudioResults:{Decision:'PASS',Details:[]}});
   };
   const repository=createReadinessRepository(database,{authorizeChange:async()=>true});
   const fresh=(patch={},clock=()=>during)=>createVolcModeration(trialDb,{...env,...patch},{repository,transport,now:clock});
@@ -109,7 +160,7 @@ test('Volcengine trial keeps four modalities, seven quotas and same-id recovery 
   const setup={...provider.identity,config_revision:provider.inspect().config_revision,current_status:'CONFIGURED',
     expected_version:0,reason_code:'APPROVED_TRIAL'};
   const input=(mode,key=mode)=>({media_type:{text:'text/plain',image:'image/jpeg',audio:'audio/wav',video:'video/mp4'}[mode],
-    data_id:'synthetic-'+key,source_sha256:digest(body[mode]),source_bytes:body[mode].length,body:body[mode],object_key:signedKey,
+    data_id:'synthetic-'+key,account_id:'synthetic-owner',source_sha256:digest(body[mode]),source_bytes:body[mode].length,body:body[mode],object_key:signedKey,
     sign_private:async seconds=>{assert.equal(seconds,60);return {url:signedUrl};}});
   try {
     const dedicated={VOLC_CONTENT_ACCESS_KEY_ID:'synthetic-dedicated',VOLC_CONTENT_ACCESS_KEY_SECRET:'synthetic-dedicated-key'};
@@ -124,6 +175,7 @@ test('Volcengine trial keeps four modalities, seven quotas and same-id recovery 
     await assert.rejects(fresh({NODE_ENV:'production'}).run(input('text')),{code:'PROVIDER_NOT_CONFIGURED'});
     await assert.rejects(fresh({},()=>deadline).run(input('text')),{code:'VOLC_CONTENT_TRIAL_ENDED'});
     assert.equal(requests.length,0);
+    await assert.rejects(provider.run({...input('text'),account_id:undefined}),{code:'VOLC_CONTENT_ACCOUNT_REQUIRED'});
     assert.equal((await provider.run(input('text'))).decision,'PASS');
     assert.equal((await fresh().resume(input('text'))).decision,'PASS');
     await assert.rejects(provider.run(input('text')),{code:'VOLC_CONTENT_ALREADY_SUBMITTED'});

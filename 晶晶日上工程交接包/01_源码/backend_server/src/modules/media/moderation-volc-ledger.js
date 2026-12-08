@@ -38,8 +38,9 @@ function createTrialLedger(db,approval,revision) {
         }
         totals.total++;
         totals.modalities[input.modality]=(totals.modalities[input.modality]||0)+1;
-        await tx.execute('INSERT INTO volc_content_attempts(data_id,approval_id,source_sha,modality,inspection,next_query_at) VALUES(?,?,?,?,?,TIMESTAMPADD(SECOND,15,CURRENT_TIMESTAMP(6)))',
-          [input.data_id,trialId,input.source_sha256,input.modality,JSON.stringify(inspection)]);
+        const firstQueryDelay=mode.query?Math.max(15,Math.ceil(inspection.duration_ms/1000)):15;
+        await tx.execute('INSERT INTO volc_content_attempts(data_id,approval_id,source_sha,modality,inspection,next_query_at) VALUES(?,?,?,?,?,TIMESTAMPADD(SECOND,?,CURRENT_TIMESTAMP(6)))',
+          [input.data_id,trialId,input.source_sha256,input.modality,JSON.stringify(inspection),firstQueryDelay]);
         await tx.execute('UPDATE volc_content_trials SET totals=? WHERE approval_id=?',[JSON.stringify(totals),trialId]);
       });
     },
