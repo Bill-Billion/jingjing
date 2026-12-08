@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import java.util.Properties
 import java.io.FileInputStream
 
@@ -15,7 +16,21 @@ if (hasReleaseKeystore) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
+val nativeIdentitySdk = providers.gradleProperty("pm04NativeIdentitySdk").orNull?.let(::file)
+nativeIdentitySdk?.let { aar ->
+    require(aar.isFile) { "pm04NativeIdentitySdk must point to the official Android 3.5.0 AAR" }
+    val digest = MessageDigest.getInstance("SHA-256").digest(aar.readBytes())
+        .joinToString("") { "%02x".format(it) }
+    require(digest == "00faecfd7733aa2456353361b9b93a1a76704bba3d5879c394d063385a69bc47") {
+        "Unexpected PM04 native identity AAR checksum"
+    }
+}
+
 android {
+    sourceSets["main"].java.srcDir(
+        if (nativeIdentitySdk == null) "src/noNativeIdentity/kotlin" else "src/nativeIdentity/kotlin"
+    )
+
     namespace = "com.jingjingshangri.jingjingshangri_app"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
@@ -49,7 +64,9 @@ android {
     buildTypes {
         debug {
             // Opt-in joint test package; keep existing installed/offline App intact.
-            if (providers.gradleProperty("pm03Isolated").orNull == "true") {
+            if (nativeIdentitySdk != null) {
+                applicationIdSuffix = ".nativeidentity"
+            } else if (providers.gradleProperty("pm03Isolated").orNull == "true") {
                 applicationIdSuffix = ".pm03joint"
             }
         }
@@ -73,4 +90,17 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    nativeIdentitySdk?.let { aar ->
+        implementation(files(aar))
+        implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+        implementation("androidx.window:window-java:1.1.0")
+        implementation("androidx.appcompat:appcompat:1.7.1")
+        implementation("com.squareup.okhttp3:okhttp:4.12.0")
+        implementation("com.amazonaws:aws-android-sdk-s3:2.12.7")
+        implementation("org.bouncycastle:bcprov-jdk15to18:1.70")
+        implementation("org.bouncycastle:bcpkix-jdk15to18:1.70")
+    }
 }

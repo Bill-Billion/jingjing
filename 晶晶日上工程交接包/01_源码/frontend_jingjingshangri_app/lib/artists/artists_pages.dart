@@ -1,5 +1,6 @@
 import '../phase3/phase3_artist_panel.dart';
 import 'package:flutter/material.dart';
+import '../pages/identity/native_artist_identity_page.dart';
 import '../support/collections.dart';
 import '../account/account_api.dart';
 import '../account/account_session.dart';
@@ -260,6 +261,12 @@ class _PersonState extends State<_Person> {
           if (d.person.raw['age_band'] == 'MINOR')
             appNotice('儿童实际处理暂未开放。不得上传儿童素材或创建数字人。'),
           if (self) ...[
+            if (d.person.raw['age_band'] != 'MINOR' && nativeArtistCapturePlatform)
+              tradeButton('本人有源活体核身', busy ? null : () async {
+                await Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) =>
+                    NativeArtistIdentityPage(session: widget.session, person: widget.id)));
+                if (mounted) await load();
+              }),
             appNotice(
                 services?.raw['identity']['current_status'] == 'SERVICE_READY'
                     ? '实名核验由服务方返回可信结果，不能自行标记通过。'
@@ -282,7 +289,7 @@ class _PersonState extends State<_Person> {
           for (final avatar in d.avatars) ...[
             artistRow(
                 avatar.name,
-                '${avatar.raw['data']['archive_status'] == 'DELIVERED' ? '私人档案已交付' : '档案尚未交付'}',
+                avatar.raw['data']['archive_status'] == 'DELIVERED' ? '私人档案已交付' : '档案尚未交付',
                 null,
                 key: ValueKey('artist-avatar-${avatar.id}')),
             tradeButton(

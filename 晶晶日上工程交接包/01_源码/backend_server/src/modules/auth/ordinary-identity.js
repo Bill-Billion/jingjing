@@ -98,4 +98,4 @@ function createOrdinaryIdentity({db,secure,env={},transport=transmit,now=Date.no
   };
 }
 
-module.exports={createOrdinaryIdentity,consentVersion};
+module.exports={createOrdinaryIdentity,consentVersion,adultCertificate};

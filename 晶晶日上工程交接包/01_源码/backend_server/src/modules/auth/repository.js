@@ -22,7 +22,7 @@ function createAuthRepository(db,{secret,sms,settings={}}) {
  async function resolve(token,{allowRevoked=false,allowInactiveStatus=false}={}) {
   if(typeof token!=='string'||! /^[A-Za-z0-9_-]{43}$/.test(token))throw error('AUTHENTICATION_REQUIRED',401);
   const now=await timestamp(db),tokenHash=secure.digest('token',token);
-  const row=await one(db,'SELECT a.*,s.expires_ms,s.revoked FROM auth_sessions s JOIN identity_accounts a ON a.id=s.account_id WHERE s.token_hash=?',[tokenHash]);
+  const row=await one(db,'SELECT a.*,s.expires_ms,s.revoked,s.authenticated_ms FROM auth_sessions s JOIN identity_accounts a ON a.id=s.account_id WHERE s.token_hash=?',[tokenHash]);
   if(!row||(!allowRevoked&&Number(row.revoked))||Number(row.expires_ms)<=now)throw error('AUTHENTICATION_REQUIRED',401);
   // Both branches reject access. Preserve the existing suspended-account error
   // while permanently closed accounts cannot reuse an old session.
@@ -105,6 +105,7 @@ function createAuthRepository(db,{secret,sms,settings={}}) {
   async cleanup(){await phoneChanges.cleanup();const now=await timestamp(db);return db.withTransaction(async tx=>{
    await tx.execute('DELETE r FROM auth_login_results r JOIN auth_sessions s ON s.token_hash=r.token_hash WHERE r.expires_ms<=? OR s.expires_ms<=?',[now,now]);
    await tx.execute('DELETE FROM auth_sessions WHERE expires_ms<=?',[now]);
+   await tx.execute("UPDATE artist_native_identity_sessions SET outcome='EXPIRED',token_box=NULL,subject_mac=NULL WHERE outcome IN ('STARTING','READY','UNKNOWN') AND expires_ms<=?",[now]);
    await tx.execute('DELETE FROM auth_challenges WHERE expires_ms<?',[now-86400000]);
    await tx.execute('DELETE FROM auth_rate_limits WHERE window_ms<?',[now-86400000]);
   });},

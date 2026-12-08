@@ -2,7 +2,7 @@ openapi: 3.1.1
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: 晶选片场 R0.6 Platform Foundation API
-  version: 0.31.84-rc.1
+  version: 0.31.85-rc.1
   description: Account, contract, supply and licensing API candidate. Isolated verification only; real providers
     and front-end integration remain unverified.
 servers:
@@ -11055,6 +11055,155 @@ paths:
                   maxLength: 128
               required:
               - session_ref
+  /api/v1/artists/people/{person_id}/identity/native:
+    get:
+      operationId: getArtistNativeIdentity
+      summary: 读取本人有源活体核身会话
+      description: 仅限获准的成年本人隔离试测。服务端绑定艺人档案及会话。临时 SDK 凭据只在首次签发响应内返回，最终结果依据服务端原会话查询。
+      tags:
+      - artists
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/ActingParty'
+      - in: path
+        name: person_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: 仅当前本人可读取的合成或真实隔离结果。
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtistNativeIdentityResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      operationId: startArtistNativeIdentity
+      summary: 本人单独同意后开启有源活体会话
+      description: 仅限获准的成年本人隔离试测。服务端绑定艺人档案及会话。临时 SDK 凭据只在首次签发响应内返回，最终结果依据服务端原会话查询。
+      tags:
+      - artists
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/ActingParty'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - in: path
+        name: person_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: 仅当前本人可读取的合成或真实隔离结果。
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtistNativeIdentityResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArtistNativeIdentityInput'
+  /api/v1/artists/people/{person_id}/identity/native/{session_id}/query:
+    post:
+      operationId: queryArtistNativeIdentity
+      summary: 服务端查原会话的权威核身结果
+      description: 仅限获准的成年本人隔离试测。服务端绑定艺人档案及会话。临时 SDK 凭据只在首次签发响应内返回，最终结果依据服务端原会话查询。
+      tags:
+      - artists
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/ActingParty'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - in: path
+        name: person_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: session_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: 仅当前本人可读取的合成或真实隔离结果。
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtistNativeIdentityResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
   /api/v1/artists/people/{person_id}/consents:
     post:
       operationId: declareArtistConsent
@@ -54576,6 +54725,68 @@ components:
           - NOT_READY
       description: Process-required dependencies only. Optional/unapproved business providers disable their own
         capability, not the whole API; no secret dependency details in public output.
+    ArtistNativeIdentityInput:
+      type: object
+      additionalProperties: false
+      required: [name, id_number, consent_version]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          writeOnly: true
+        id_number:
+          type: string
+          pattern: '^[0-9]{17}[0-9Xx]$'
+          writeOnly: true
+        consent_version:
+          const: PM04_ACTIVE_LIVENESS_TRIAL_V1
+    ArtistNativeIdentityResponse:
+      type: object
+      additionalProperties: false
+      required: [meta, data]
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          type: object
+          additionalProperties: false
+          required: [available, session]
+          properties:
+            available:
+              type: boolean
+            session:
+              type: [object, 'null']
+              additionalProperties: false
+              required: [id, status, expires_at, artist_record_id]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                status:
+                  enum: [STARTING, READY, UNKNOWN, VERIFIED, REJECTED, EXPIRED]
+                expires_at:
+                  type: string
+                  format: date-time
+                artist_record_id:
+                  type: [string, 'null']
+                  format: uuid
+            capture:
+              description: 只在首次会话签发返回的短时 SDK 参数
+              type: object
+              additionalProperties: false
+              required: [token, client_config, access_key, secret_key, session_token]
+              properties:
+                token:
+                  type: string
+                client_config:
+                  type: string
+                access_key:
+                  type: string
+                secret_key:
+                  type: string
+                session_token:
+                  type: string
     OrdinaryIdentityVerificationInput:
       type: object
       additionalProperties: false

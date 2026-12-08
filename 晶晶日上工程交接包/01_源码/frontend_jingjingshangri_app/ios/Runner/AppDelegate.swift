@@ -5,6 +5,8 @@ import UIKit
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var portraitJpeg: FlutterMethodChannel?
+  private var nativeIdentity: FlutterMethodChannel?
+  private var captureInProgress = false
   private let portraitQueue = DispatchQueue(label: "jingjingshangri.portrait_jpeg")
 
   override func application(
@@ -33,6 +35,27 @@ import UIKit
       }
     }
     portraitJpeg = channel
+    let identity = FlutterMethodChannel(name: "jingjingshangri/native_identity", binaryMessenger: registrar.messenger())
+    identity.setMethodCallHandler { [weak self] call, result in
+      guard let self else { result(FlutterMethodNotImplemented); return }
+      if call.method == "available" { result(JXNativeIdentityAvailable()); return }
+      guard call.method == "capture" else { result(FlutterMethodNotImplemented); return }
+      guard JXNativeIdentityAvailable(), !self.captureInProgress,
+            let input = call.arguments as? [String: String],
+            let access = input["access_key"], let secret = input["secret_key"],
+            let sts = input["session_token"], let token = input["token"],
+            let config = input["client_config"],
+            [access, secret, sts, token].allSatisfy({ !$0.isEmpty }) else {
+        result(FlutterError(code: "NATIVE_IDENTITY_NOT_AVAILABLE", message: nil, details: nil))
+        return
+      }
+      self.captureInProgress = true
+      JXNativeIdentityStart(access, secret, sts, token, config) { [weak self] completed in
+        self?.captureInProgress = false
+        result(completed)
+      }
+    }
+    nativeIdentity = identity
   }
   private static func encodePortrait(_ data: Data, media: String?) -> Any {
     func failure(_ code: String) -> FlutterError {

@@ -662,6 +662,23 @@ class AccountSession extends ChangeNotifier {
     return result;
   }
 
+  Future<Map<String, dynamic>> nativeArtistIdentity(
+      String person, {String? sessionId, Map<String, dynamic>? body}) async {
+    final token = _token;
+    final current = account?['id'];
+    final party = partyId;
+    if (token == null || current is! String || party == null) {
+      throw const AccountError(401, 'AUTHENTICATION_REQUIRED');
+    }
+    final started = _epoch;
+    final result = await api.nativeArtistIdentity(
+      token: token, accountId: current, party: party, person: person,
+      sessionId: sessionId, body: body,
+    );
+    _check(started);
+    return result;
+  }
+
   Future<Map<String, dynamic>> readAuditionDistances(
           Map<String, dynamic> body) =>
       _request('POST', auditionDistanceSearchPath, body: body);

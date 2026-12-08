@@ -5,11 +5,12 @@ const {createArtistRepository}=require('../modules/artists/repository');
 const {createArtistAssetsRepository}=require('../modules/artists/assets');
 const {createArtistIdentityProvider}=require('../modules/artists/identity-provider');
 const {createSupplyAssets}=require('../modules/works/assets');
-function createArtistRouter({db,resolvePrincipal,env={},storageFactory,identityProviderFactory}){
+function createArtistRouter({db,resolvePrincipal,env={},storageFactory,identityProviderFactory,nativeIdentityProviderFactory,secure}){
  const assetRepo=createArtistAssetsRepository(db,{resolvePrincipal});
  const {createStorage,sendPrivate}=require('../modules/phase3/storage'),privateStorage=createStorage(db,env,storageFactory);
  const router=express.Router(),repo=createArtistRepository(db,{resolvePrincipal,contractPolicy:env.ARTIST_CONTRACT_POLICY}),assets=createSupplyAssets({db,repository:assetRepo,env,storageFactory}),identity=identityProviderFactory?identityProviderFactory():createArtistIdentityProvider(db,env);
  const services=require('../modules/artists/services').createArtistServices(db,{resolvePrincipal,merchantPartyId:env.ARTIST_PLATFORM_MERCHANT_PARTY_ID||null,contractPolicy:env.ARTIST_CONTRACT_POLICY});
+ const nativeIdentity=require('../modules/artists/native-identity').createArtistNativeIdentity({db,repo,resolvePrincipal,secure,env,providerFactory:nativeIdentityProviderFactory});
  const wrap=fn=>(req,res,next)=>Promise.resolve().then(()=>fn(req,res)).catch(next);
  const acting=(req,required=true)=>{const value=req.get('X-Acting-Party');if(!value&&required)throw error('ACTING_PARTY_REQUIRED',400);req.actingParty=value?id(value):null;return req.actingParty;};
  const operator=req=>{if(req.get('X-Acting-Party'))throw error('ACTING_PARTY_NOT_ALLOWED',400);req.actingParty=null;};
@@ -68,6 +69,16 @@ function createArtistRouter({db,resolvePrincipal,env={},storageFactory,identityP
  }
  router.post('/people/:person_id/records/:record_id/reviews',wrap(async(req,res)=>{const input=body(req,['decision','reason']);operator(req);reply(req,res,await repo.review(req,{...input,person_id:person(req),record_id:id(req.params.record_id),expected_version:expected(req),operation_key:key(req)}));}));
  router.post('/people/:person_id/records/:record_id/withdrawals',wrap(async(req,res)=>reply(req,res,await repo.withdraw(req,{...body(req,['reason']),person_id:person(req),party_id:acting(req),record_id:id(req.params.record_id),expected_version:expected(req),operation_key:key(req)}))));
+ router.get('/people/:person_id/identity/native',wrap(async(req,res)=>{
+  shape(req.query,[]);reply(req,res,await nativeIdentity.read(req,{person:person(req),party:acting(req)}));
+ }));
+ router.post('/people/:person_id/identity/native',wrap(async(req,res)=>{
+  const input=body(req,['name','id_number','consent_version']);
+  reply(req,res,await nativeIdentity.start(req,{person:person(req),party:acting(req),key:key(req),input}));
+ }));
+ router.post('/people/:person_id/identity/native/:session_id/query',wrap(async(req,res)=>{
+  body(req,[]);key(req);reply(req,res,await nativeIdentity.query(req,{person:person(req),party:acting(req),session:id(req.params.session_id)}));
+ }));
  router.post('/people/:person_id/identity',wrap(async(req,res)=>{const i={...body(req,['session_ref']),person_id:person(req),party_id:acting(req),operation_key:key(req)};
   // Readiness is checked before reserving work. Replaying uses the same provider key.
   await repo.get(req,{person_id:i.person_id,party_id:i.party_id});await identity.assertReady();const r=await repo.prepareIdentity(req,i);if(!['PENDING','UNKNOWN'].includes(r.current_status))return reply(req,res,r);

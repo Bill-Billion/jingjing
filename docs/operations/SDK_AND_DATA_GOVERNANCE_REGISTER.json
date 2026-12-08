@@ -530,16 +530,20 @@
     {
       "name": "实名与活体绑定入口",
       "sources": [
+        "src/modules/artists/native-identity.js",
+        "src/modules/providers/volc-identity-native.js",
         "src/modules/artists/identity-provider.js",
         "src/modules/governance/business-gate.js"
       ],
-      "recipient": "尚未选定并绑定具体实名/活体产品",
+      "recipient": "火山引擎身份认证增强版，限获准成年人的有源活体隔离试测；正式环境仍未绑定",
       "fields": [
-        "尚未落实供应商请求字段，不能据通用verify接口声称已提交身份资料"
+        "本人姓名、身份证号，经单独同意在试测 App 提交",
+        "活体所需人脸影像由 SDK 采集并提交供应商",
+        "一次性核身令牌、短期凭据、请求编号及核验结论"
       ],
-      "gate": "默认未实现；受信服务端绑定、同环境/配置验证、原请求恢复能力是前提；HTTP请求不能自选绑定",
-      "retention": "具体产品、授权及回执保留规则待确认；不填写虚构期限",
-      "live_status": "默认拒绝与合成绑定隔离检查；未调用真实实名/活体"
+      "gate": "试测环境、获准成年本人账号、近期手机号登录、截止时间、独立同意和次数限制；服务端查询原令牌并核验供应商结论，客户端回调不能授予资格",
+      "retention": "姓名及身份证号不落库，服务端只保留短期加密令牌及业务结论；查询不索取人脸图或视频。正式保留期限和供应商处理条款待审",
+      "live_status": "AssumeRole 已验证，增强版真实活体仍待角色业务策略挂载及 Android 真机操作"
     },
     {
       "name": "自动电子签启用检查",

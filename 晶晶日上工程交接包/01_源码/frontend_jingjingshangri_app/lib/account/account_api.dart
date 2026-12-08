@@ -264,6 +264,26 @@ class AccountApi {
         key: body == null ? null : _newKey(),
       );
 
+  Future<Map<String, dynamic>> nativeArtistIdentity({
+    required String token,
+    required String accountId,
+    required String party,
+    required String person,
+    String? sessionId,
+    Map<String, dynamic>? body,
+  }) {
+    final id = RegExp(r'^[a-f0-9-]{36}$');
+    if (!id.hasMatch(person) || (sessionId != null && !id.hasMatch(sessionId))) {
+      throw const AccountError(400, 'INVALID_ID');
+    }
+    final root = '/api/v1/artists/people/$person/identity/native';
+    final method = body == null && sessionId == null ? 'GET' : 'POST';
+    return _send(method, sessionId == null ? root : '$root/$sessionId/query',
+        token: token, phase3AccountId: accountId, party: party,
+        body: sessionId == null ? body : const {},
+        key: method == 'POST' ? _newKey() : null);
+  }
+
   String get transferEndpoint => _dio.options.baseUrl;
 
   Future<Map<String, dynamic>> request(
@@ -637,7 +657,8 @@ class AccountApi {
       final envelope = response.data;
       if (status >= 200 && status < 300 &&
           (phase3RequestPath(path) ||
-              path == '/api/v1/me/identity-verification')) {
+              path == '/api/v1/me/identity-verification' ||
+              RegExp(r'^/api/v1/artists/people/[a-f0-9-]{36}/identity/native(?:/[a-f0-9-]{36}/query)?$').hasMatch(path))) {
         final meta = envelope is Map ? envelope['meta'] : null;
         if (meta is! Map ||
             meta['actor'] is! Map ||
