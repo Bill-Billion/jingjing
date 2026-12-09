@@ -158,8 +158,12 @@ class _NativeArtistIdentityPageState extends State<NativeArtistIdentityPage> {
                         controller: _name,
                         enabled: !_busy,
                         maxLength: 80,
+                        keyboardType: TextInputType.name,
+                        textInputAction: TextInputAction.next,
                         autocorrect: false,
-                        enableSuggestions: false,
+                        // On Android, disabling suggestions marks this as a
+                        // visible-password field and can switch off the CJK IME.
+                        enableIMEPersonalizedLearning: false,
                         decoration: const InputDecoration(labelText: '本人姓名'),
                         validator: (v) =>
                             v?.trim().isNotEmpty == true ? null : '请输入本人姓名'),
@@ -170,6 +174,7 @@ class _NativeArtistIdentityPageState extends State<NativeArtistIdentityPage> {
                         obscureText: true,
                         autocorrect: false,
                         enableSuggestions: false,
+                        enableIMEPersonalizedLearning: false,
                         decoration: const InputDecoration(labelText: '本人身份证号'),
                         validator: (v) =>
                             RegExp(r'^\d{17}[0-9Xx]$').hasMatch(v?.trim() ?? '')
