@@ -1,6 +1,8 @@
 import { ApiError, request, requestBytes, type ApiResult } from '../client'
 import { isFilmSpecification, type FilmSpecification } from './trade'
 import { validSupplyId, type SupplyIdentity, type SupplyAsset, type SupplyWrite, postSupply, getSupplyAsset } from './supply'
+import { phase3, projectScope, withCursor, type ActorChoice, type Page } from './phase3'
+import type { PartyAccess } from '../types'
 export const stages = { SCRIPT:'剧本', SAMPLE:'样片', ROUGH_CUT:'粗剪', FINAL:'成片' } as const
 export type Stage = keyof typeof stages
 export const fileMedia = { 'text/plain':'纯文本', 'video/mp4':'MP4 视频', 'audio/mpeg':'MP3 音频', 'image/png':'PNG 图片', 'application/pdf':'PDF 文档' } as const
@@ -10,7 +12,7 @@ export const operations = { CREATE_LONG_LIVED:'建立长期数字人资产', REN
 export type Verification = { contract_sha256:string; identity_verified:true; signatures_verified:true; rights_verified:true } | { script_reviewed:true; specification_reviewed?:true; audio_reviewed?:true; branding_reviewed?:true; commercial_watermark_verified?:true; ai_label_verified?:true }
 export interface Review { decision:'APPROVED'|'REJECTED'; reason:string; verification:Verification|null; account_id:string; method:'EXTERNAL_MANUAL_REVIEW' }
 export interface ProjectData { line_id:string; buyer_party_id:string; merchant_party_id:string; producer_party_id:string; script_version_id:string; license_project_id:string|null; assignee_account_id:string; purpose:string; territory:string; consent_ids:string[]; evidence_asset_id:string; specification:FilmSpecification; quantity:number; contract_sha256:string; current:Partial<Record<Stage,string>>; accepted:Partial<Record<Stage,string>>; revisions:Partial<Record<Stage,number>>; change_requests:number; review:Review|null; assignment_reason?:string }
-export interface FileData { object_key:string; media_type:FileMedia; byte_size:number; content_sha256:string }
+export interface FileData { object_key:string; media_type:FileMedia | 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'; byte_size:number; content_sha256:string; phase3_transfer_id?:string; upload_origin?:'DIRECT'|'OPERATOR_ASSISTED'; declared_purpose?:'PROJECT_PREVIEW'|'PROJECT_FINAL'|'PROJECT_DOCUMENT' }
 export interface VersionData { stage:Stage; revision:number; file_id:string; preview_file_id:string; basis_version_id:string|null; note:string; review:Review|null; last_feedback_id?:string }
 export interface FeedbackData { version_id:string; stage:Stage; decision:'ACCEPT'|'REQUEST_CHANGES'; note:string; checklist:Verification|null }
 export interface GenerationData { operation:keyof typeof operations; avatar_id:string; asset_id:string|null; consent_id:string; provider_code:string; environment:'SANDBOX'|'PRODUCTION'; config_revision:string; script_version_id:string|null; upstream_task_id:string|null; job_id:string|null; result:{asset_id:string;asset_type:'LONG_LIVED_AVATAR'}|{deleted:true}|{result_ref:string;delivery_state:'AWAITING_PRIVATE_IMPORT_AND_REVIEW'}|null }
@@ -41,7 +43,14 @@ export function isProductionRecord(v:unknown):v is ProductionRecord {
  const d=v.data,s=String(v.current_status)
  switch(v.kind){
  case 'PROJECT':return v.project_id===null&&['IN_REVIEW','READY','IN_PROGRESS','ACCEPTED','REJECTED'].includes(s)&&str(d.line_id,128)&&[d.buyer_party_id,d.merchant_party_id,d.producer_party_id,d.script_version_id,d.assignee_account_id,d.evidence_asset_id].every(validSupplyId)&&nullableId(d.license_project_id)&&str(d.purpose,100)&&str(d.territory,100)&&ids(d.consent_ids)&&isFilmSpecification(d.specification)&&d.specification.service===undefined&&num(d.quantity,1,100000)&&hash(d.contract_sha256)&&map(d.current,validSupplyId)&&map(d.accepted,validSupplyId)&&map(d.revisions,x=>num(x))&&num(d.change_requests)&&review(d.review)&&(d.assignment_reason===undefined||str(d.assignment_reason))
- case 'FILE':return validSupplyId(v.project_id)&&['UPLOADING','READY','FAILED'].includes(s)&&str(d.object_key,512)&&Object.hasOwn(fileMedia,String(d.media_type))&&num(d.byte_size,1,MAX_FILE_BYTES)&&hash(d.content_sha256)
+ case 'FILE': {
+  const multipart=validSupplyId(d.phase3_transfer_id)
+  const supported=Object.hasOwn(fileMedia,String(d.media_type))||multipart&&d.media_type==='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  const limit=!multipart?MAX_FILE_BYTES:d.media_type==='video/mp4'?d.declared_purpose==='PROJECT_PREVIEW'?500000000:2000000000:20*1024*1024
+  return validSupplyId(v.project_id)&&['UPLOADING','READY','FAILED'].includes(s)&&str(d.object_key,512)&&supported&&num(d.byte_size,1,limit)&&hash(d.content_sha256)&&
+   (d.phase3_transfer_id===undefined||multipart&&['DIRECT','OPERATOR_ASSISTED'].includes(String(d.upload_origin)))&&
+   (d.declared_purpose===undefined||multipart&&['PROJECT_PREVIEW','PROJECT_FINAL','PROJECT_DOCUMENT'].includes(String(d.declared_purpose)))
+ }
  case 'VERSION':return validSupplyId(v.project_id)&&['IN_REVIEW','APPROVED','REJECTED'].includes(s)&&stage(d.stage)&&num(d.revision,1,100000)&&validSupplyId(d.file_id)&&validSupplyId(d.preview_file_id)&&nullableId(d.basis_version_id)&&str(d.note)&&review(d.review)&&(d.last_feedback_id===undefined||validSupplyId(d.last_feedback_id))
  case 'FEEDBACK':return validSupplyId(v.project_id)&&s==='RECORDED'&&validSupplyId(d.version_id)&&stage(d.stage)&&['ACCEPT','REQUEST_CHANGES'].includes(String(d.decision))&&str(d.note,4000)&&(d.checklist===null||checklist(d.checklist))
  case 'GENERATION':return validSupplyId(v.project_id)&&['QUEUED','PENDING','SUCCEEDED'].includes(s)&&Object.hasOwn(operations,String(d.operation))&&validSupplyId(d.avatar_id)&&validSupplyId(d.consent_id)&&nullableId(d.asset_id)&&provider(d)&&nullableId(d.script_version_id)&&nullableId(d.job_id)&&nullableText(d.upstream_task_id)&&(d.result===null||obj(d.result)&&(validSupplyId(d.result.asset_id)&&d.result.asset_type==='LONG_LIVED_AVATAR'||d.result.deleted===true||str(d.result.result_ref,128)&&d.result.delivery_state==='AWAITING_PRIVATE_IMPORT_AND_REVIEW'))
@@ -55,11 +64,57 @@ const options=(i:SupplyIdentity,signal?:AbortSignal)=>({token:i.token,actingPart
 function checked<T>(r:ApiResult<unknown>,i:SupplyIdentity,guard:(v:unknown)=>v is T):T {if(!guard(r.data)||!r.meta?.request_id||r.meta.actor?.account_id!==i.accountId||r.meta.acting_party!==i.partyId)throw new ApiError({status:200,code:'UNEXPECTED_RESPONSE_SHAPE',message:'制作记录回复未能确认，请重新核对。',requestId:r.requestId});return r.data}
 export async function listProduction(i:SupplyIdentity,projectId?:string,kind?:Exclude<ProductionKind,'PROJECT'>,cursor:string|null=null,signal?:AbortSignal){const q=new URLSearchParams({limit:'20'});if(kind)q.set('kind',kind);if(cursor)q.set('cursor',cursor);return checked(await request(projectId?`/production/projects/${projectId}/records?${q}`:`/production/projects?${q}`,options(i,signal)),i,(v):v is ProductionPage=>obj(v)&&Array.isArray(v.items)&&v.items.length<=100&&v.items.every(r=>isProductionRecord(r)&&(projectId?r.project_id===projectId&&r.kind===kind:r.kind==='PROJECT'&&(!i.partyId||[r.data.buyer_party_id,r.data.merchant_party_id,r.data.producer_party_id].includes(i.partyId))))&&nullableId(v.next_cursor))}
 export async function getProduction(i:SupplyIdentity,id:string,kind?:ProductionKind,signal?:AbortSignal){return checked(await request(`/production/records/${id}`,options(i,signal)),i,(v):v is ProductionRecord=>isProductionRecord(v)&&v.id===id&&(!kind||v.kind===kind))}
+export type AssignmentOptions =
+  | { mode: 'choices'; members: ActorChoice[] }
+  | { mode: 'legacy'; project: Extract<ProductionRecord, {kind: 'PROJECT'}> }
+
+export async function productionAssignmentOptions(i: SupplyIdentity, projectId: string, signal: AbortSignal): Promise<AssignmentOptions> {
+  const path = projectScope(projectId) + '/assignee-options'
+  function readPage(cursor: string | null) {
+    return phase3<Page<ActorChoice>>(i, withCursor(path, cursor), { signal })
+  }
+  let page: Page<ActorChoice>
+  try {
+    page = await readPage(null)
+  } catch (error) {
+    // The authenticated catch-all never sets acting_party. The registered
+    // options handler binds it before looking up the project or checking access.
+    if (!(error instanceof ApiError && error.status === 404 && error.code === 'NOT_FOUND' &&
+        error.requestId && error.responseMeta?.request_id === error.requestId &&
+        error.responseMeta.actor?.account_id === i.accountId &&
+        error.responseMeta.acting_party === null && i.partyId)) throw error
+
+    const project = await getProduction(i, projectId, 'PROJECT', signal)
+    const access = await phase3<PartyAccess>(i, '/me/parties/' + i.partyId, { signal }, true)
+    if (project.kind !== 'PROJECT' || project.data.merchant_party_id !== i.partyId ||
+        access?.party?.id !== i.partyId || !['ACTIVE', 'PENDING_REVIEW'].includes(access.party.current_status) ||
+        access.membership?.party_id !== i.partyId || access.membership.account_id !== i.accountId ||
+        access.membership.current_status !== 'ACTIVE' ||
+        !Array.isArray(access.membership.roles) || !access.membership.roles.includes('OWNER')) {
+      throw new ApiError({ status: 403, code: 'PRODUCTION_MERCHANT_REQUIRED', message: '只有本项目当前商家负责人可以更换制作负责人。' })
+    }
+    return { mode: 'legacy', project }
+  }
+
+  const members: ActorChoice[] = []
+  const cursors = new Set<string>()
+  while (true) {
+    if (!Array.isArray(page?.items) || !page.items.every(m =>
+      validSupplyId(m?.account_id) && typeof m.display_name === 'string' && typeof m.role_code === 'string') ||
+      !nullableId(page.next_cursor) || (page.next_cursor && cursors.has(page.next_cursor))) {
+      throw new ApiError({ status: 200, code: 'UNEXPECTED_RESPONSE_SHAPE', message: '无法核对制作方成员，请重新读取。' })
+    }
+    members.push(...page.items)
+    if (!page.next_cursor) return { mode: 'choices', members }
+    cursors.add(page.next_cursor)
+    page = await readPage(page.next_cursor)
+  }
+}
 export async function postProduction(i:SupplyIdentity,c:ProductionWrite,key:string,signal?:AbortSignal):Promise<ProductionResult>{if(c.supply)return postSupply(i,c.supply,key,signal) as Promise<SupplyAsset>;return checked(await request(c.path,{...options(i,signal),method:'POST',body:c.body,rawBody:c.blob,idempotencyKey:key,ifMatch:c.version}),i,(v):v is ProductionRecord=>isProductionRecord(v)&&v.kind===c.resultKind&&(!c.projectId||v.project_id===c.projectId)&&(!c.targetId||v.id===c.targetId||v.kind==='VERSION'&&v.project_id===c.targetId||v.kind==='FEEDBACK'&&v.data.version_id===c.targetId||v.kind==='GENERATION'&&v.project_id===c.targetId))}
 export const getProductionResult=(i:SupplyIdentity,id:string,kind:ProductionWrite['resultKind'],signal?:AbortSignal):Promise<ProductionResult>=>kind==='ASSET'?getSupplyAsset(i,id,signal):getProduction(i,id,kind,signal)
 export async function productionReadiness(i:SupplyIdentity,id:string,signal?:AbortSignal){return checked(await request(`/production/projects/${id}/generation-readiness`,options(i,signal)),i,isReadiness)}
 export async function productionJob(i:SupplyIdentity,id:string,signal?:AbortSignal){return checked(await request(`/production/generations/${id}/job`,options(i,signal)),i,(v):v is Job=>isJob(v)&&v.record_id===id)}
-export const productionContent=(i:SupplyIdentity,id:string,variant:'preview'|'final',signal?:AbortSignal)=>requestBytes(`/production/versions/${id}/content?variant=${variant}`,options(i,signal))
+export const productionContent=(i:SupplyIdentity,id:string,variant:'preview'|'final',signal?:AbortSignal,contentType?:'text/plain')=>requestBytes(`/production/versions/${id}/content?variant=${variant}`,options(i,signal),contentType)
 export const productionEvidence=(i:SupplyIdentity,id:string,signal?:AbortSignal)=>requestBytes(`/production/projects/${id}/evidence`,options(i,signal))
 export const labels:Record<string,string>={IN_REVIEW:'待独立核验',READY:'开工依据已核验',IN_PROGRESS:'制作进行中',ACCEPTED:'当前成片已验收',REJECTED:'已拒绝',UPLOADING:'上传结果待核实',FAILED:'已确认失败',APPROVED:'内部审片已通过，待客户决定',RECORDED:'已保存本版反馈',QUEUED:'请求已排队，未完成生成',PENDING:'等待实际服务结果',SUCCEEDED:'已核实服务结果',DELETE_REQUIRED:'需删除，尚未删除',DELETING:'删除处理中',DELETED:'已获实际删除确认'}
 export const productionStatus=(r:Pick<ProductionRecord,'kind'|'current_status'>)=>r.kind==='FILE'&&r.current_status==='READY'?'私有文件可引用':r.kind==='DIGITAL_ASSET'&&r.current_status==='READY'?'长期资产已获服务确认':labels[r.current_status]||r.current_status

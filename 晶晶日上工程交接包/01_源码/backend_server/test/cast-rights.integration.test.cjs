@@ -9,8 +9,9 @@ test('cast rights: current archive permission and explicit face/voice use',{skip
  try{
  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
  const f=await require('./support/customization-delivery.cjs').seed(db),{producer,buyer,reviewer,outsider,artist}=f.people;
- server=createAccountApi({db,secret:f.secret,supplyStorageFactory:f.storageFactory,tradeEnv:{CUSTOMIZATION_MERCHANT_PARTY_ID:f.org.party_id,CUSTOMIZATION_CONTRACT_POLICY:'CONTRACT_20261029'}}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port+'/api/v1',fixtures=[];
- async function call(method,url,who=producer,body,version=null,op=key(),party=who.acting_party_id){const res=await fetch(base+url,{method,headers:{Authorization:'Bearer '+who.token,...(party?{'X-Acting-Party':party}:{}),...(body===undefined?{}:{'Content-Type':Buffer.isBuffer(body)?'application/octet-stream':'application/json','Idempotency-Key':op}),...(version?{'If-Match':'"'+version+'"'}:{})},...(body===undefined?{}:{body:Buffer.isBuffer(body)?body:JSON.stringify(body)})});const binary=!(res.headers.get('content-type')||'').includes('application/json'),value=binary?Buffer.from(await res.arrayBuffer()):await res.json();if(!binary)fixtures.push({method,path:new URL(base+url).pathname,schema:res.status===200?((url.startsWith('/customization-requests')||url.startsWith('/operations/customization-requests'))?'CustomizationRequestResponse':url.includes('/fulfillment')||['/start','/cases','/case-resolution','/refund-sync','/delivery-receipt','/reissue'].some(x=>url.endsWith(x))?'CustomizationFulfillmentResponse':url.endsWith('/story')?'ProductionStoryResponse':url.startsWith('/operations')?'OpsReadResponse':url.startsWith('/trade/')?'TradeRecordResponse':'ProductionRecordResponse'):'ErrorResponse',value});return {status:res.status,data:value.data,error:value.error,body:value};}
+ const origin='http://127.0.0.1:48888';
+ server=createAccountApi({db,secret:f.secret,allowedOrigins:[origin],supplyStorageFactory:f.storageFactory,tradeEnv:{CUSTOMIZATION_MERCHANT_PARTY_ID:f.org.party_id,CUSTOMIZATION_CONTRACT_POLICY:'CONTRACT_20261029'}}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port+'/api/v1',fixtures=[];
+ async function call(method,url,who=producer,body,version=null,op=key(),party=who.acting_party_id){const res=await fetch(base+url,{method,headers:{Authorization:'Bearer '+who.token,...(party?{'X-Acting-Party':party}:{}),...(body===undefined?{}:{'Content-Type':Buffer.isBuffer(body)?'application/octet-stream':'application/json','Idempotency-Key':op}),...(version?{'If-Match':'"'+version+'"'}:{})},...(body===undefined?{}:{body:Buffer.isBuffer(body)?body:JSON.stringify(body)})});const binary=!(res.headers.get('content-type')||'').includes('application/json'),value=binary?Buffer.from(await res.arrayBuffer()):await res.json();if(!binary)fixtures.push({method,path:new URL(base+url).pathname,schema:res.status===200?(url.endsWith('/material-options')||url.includes('/material-options?')?'P3MaterialOptionsResponse':url.includes('/handover')?'P3HandoverResponse':(url.startsWith('/customization-requests')||url.startsWith('/operations/customization-requests'))?'CustomizationRequestResponse':url.includes('/fulfillment')||['/start','/cases','/case-resolution','/refund-sync','/delivery-receipt','/reissue'].some(x=>url.endsWith(x))?'CustomizationFulfillmentResponse':url.endsWith('/story')?'ProductionStoryResponse':url.startsWith('/operations')?'OpsReadResponse':url.startsWith('/trade/')?'TradeRecordResponse':'ProductionRecordResponse'):'ErrorResponse',value});return {status:res.status,data:value.data,error:value.error,body:value};}
  const ok=r=>{assert.equal(r.status,200,JSON.stringify(r.body));return r.data;},bad=(r,code)=>assert.equal(r.error?.code,code,JSON.stringify(r.body));
  const get=p=>call('GET','/production/records/'+p.id).then(ok),flow=p=>call('GET','/production/projects/'+p.id+'/fulfillment').then(ok);
  async function command(p,action,who,body={},op=key()){return call('POST','/production/projects/'+p.id+'/'+action,who,body,(await get(p)).object_version,op,who===reviewer?null:who.acting_party_id);}
@@ -66,6 +67,60 @@ test('cast rights: current archive permission and explicit face/voice use',{skip
   bad(await call('POST','/production/projects/'+p.id+'/files?media_type=text/plain',producer,Buffer.from('blocked reuse')),'ARTIST_CONSENT_REQUIRED');bad(await content(v),'ARTIST_CONSENT_REQUIRED');
   assert.deepEqual((await orderRead(order)).data,before.data);const raw=(await db.execute('SELECT data_json FROM production_fulfillments WHERE project_id=?',[p.id]))[0][0].data_json;assert.deepEqual((typeof raw==='string'?JSON.parse(raw):raw).cast_snapshot,saved.cast_snapshot);
   records.push({case:'explicit_voice_then_withdrawal',project_id:p.id,order_id:order.id,received_minor:before.data.financial.received_minor,script_id:f.work.id,versions:saved.cast_snapshot[0].versions,voice_consent_id:production.id});
+ });
+ await t.test('phase 3 same project direct handover, assisted trace and lost rights',async()=>{
+  const fixture=await f.actorCast(artist,cast.person,{materialType:'image/jpeg',materialBytes:Buffer.from('synthetic JPEG metadata fixture')});
+  const x=await create({},fixture.roster);await f.pay(x.order,'first');ok(await command(x.project,'start',producer));
+  const item={asset_id:fixture.look.data.material_asset_ids[0],variant_id:fixture.look.id,consent_id:fixture.production.id,title:'synthetic permitted look'};
+  const uri='/production/projects/'+x.project.id+'/handover';
+  assert.equal(ok(await call('GET',uri)),null);
+  const options=ok(await call('GET',uri+'/material-options?mode=OPERATOR_ASSISTED'));
+  const digest=require('node:crypto').createHash('sha256').update('synthetic JPEG metadata fixture').digest('hex');
+  const option=options.items.find(x=>x.asset_id===item.asset_id&&x.consent_id===fixture.production.id);
+  assert.equal(option?.content_sha256,digest);
+  const script=options.items.find(x=>x.source_kind==='PROJECT_SCRIPT');
+  assert.equal(script.variant_id,f.work.id);
+  assert.equal(script.consent_id,null);
+  assert.equal((await call('GET',uri+'/material-options',buyer)).status,403);
+  const preflight=await fetch(base+uri,{method:'OPTIONS',headers:{Origin:origin,'Access-Control-Request-Method':'PUT',
+   'Access-Control-Request-Headers':'Authorization,Content-Type,Range,If-Match,X-Acting-Party'}});
+  assert.equal(preflight.status,204);
+  assert.match(preflight.headers.get('Access-Control-Allow-Methods'),/PUT/);
+  assert.match(preflight.headers.get('Access-Control-Allow-Headers'),/Range/);
+  const denied=await fetch(base+uri,{method:'OPTIONS',headers:{Origin:'http://127.0.0.1:48889'}});
+  assert.equal(denied.headers.get('Access-Control-Allow-Origin'),null);
+  const put=async(mode,version,op=key())=>ok(await call('PUT',uri,producer,{mode,materials:[item,{asset_id:script.asset_id,source_kind:script.source_kind,variant_id:script.variant_id,consent_id:null,title:script.title}],
+   external_team_label:mode==='DIRECT'?null:'synthetic external team'},version,op));
+  const h=await put('DIRECT','0'),receive={action:'RECEIVED',asset_ids:[item.asset_id],note:'synthetic producer receipt'};
+  assert.equal(h.materials.find(x=>x.asset_id===item.asset_id)?.content_sha256,digest);
+  assert.equal(ok(await call('GET',uri)).materials.find(x=>x.asset_id===item.asset_id)?.content_sha256,digest);
+  assert.equal(ok(await call('GET',uri,buyer)).materials.length,0);
+  const download=uri+'/materials/'+item.asset_id+'/content';
+  assert.equal((await call('GET',download)).body.toString(),'synthetic JPEG metadata fixture');
+  assert.equal((await call('GET',download,outsider)).status,404);
+  const repeated=key(),received=ok(await call('POST',uri+'/events',producer,receive,h.object_version,repeated));
+  assert.equal(ok(await call('POST',uri+'/events',producer,receive,h.object_version,repeated)).events.length,1);
+  const assisted=await put('OPERATOR_ASSISTED',received.object_version);
+  assert.equal((await call('GET',download)).status,200);
+  assert.equal((await call('GET',download,buyer)).status,403);
+  assert.equal((await call('GET',uri+'/materials/'+script.asset_id+'/content')).status,200);
+  const range=await fetch(base+download,{headers:{Origin:origin,Authorization:'Bearer '+producer.token,'X-Acting-Party':producer.acting_party_id,Range:'bytes=0-8'}});
+  assert.equal(range.status,206);
+  assert.equal(range.headers.get('Access-Control-Allow-Origin'),origin);
+  assert.match(range.headers.get('Access-Control-Expose-Headers'),/Content-Range/);
+  assert.match(range.headers.get('Content-Range'),/^bytes 0-8\//);
+  assert.equal(await range.text(),'synthetic');
+  const checked=await call('POST',uri+'/events',producer,{...receive,action:'ASSISTED_RECEIPT'},assisted.object_version);
+  bad(checked,'PROJECT_HANDOVER_DISPATCH_REQUIRED');
+  const dispatch=ok(await call('POST',uri+'/events',producer,{...receive,action:'ASSISTED_DISPATCH'},assisted.object_version));
+  const recorded=ok(await call('POST',uri+'/events',producer,{...receive,action:'ASSISTED_RECEIPT'},dispatch.object_version));
+  assert.deepEqual(recorded.events.map(e=>e.action),['RECEIVED','ASSISTED_DISPATCH','ASSISTED_RECEIPT']);
+  const reopened=await put('DIRECT',recorded.object_version);
+  await fixture.repo.withdraw(artist.ctx,{party_id:artist.personal_party_id,person_id:fixture.person.id,record_id:fixture.production.id,
+   expected_version:fixture.production.object_version,reason:'synthetic authorization withdrawn',operation_key:key()});
+  bad(await call('GET',download),'ARTIST_CONSENT_REQUIRED');
+  assert.deepEqual(ok(await call('GET',uri)).materials.map(x=>x.asset_id),[script.asset_id]);
+  assert.equal(ok(await call('GET',uri)).object_version,reopened.object_version);
  });
  await t.test('another person look and new-generation use cannot be substituted into existing-material cast',async()=>{
   const other=await f.registerActor('other'),foreign=await f.actorCast(other),{order}=await f.newOrder(),roster=structuredClone(cast.roster);roster.cast[0].look_version_id=foreign.look.id;

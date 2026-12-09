@@ -166,8 +166,16 @@ class ArtistsApi {
     final party = owner(), epoch = session.epoch;
     final d = await session.read('$base/assets/$id', actingParty: party);
     check(epoch, party);
-    SupplyDto.asset(d, person.owner, purpose: purpose);
-    artistRequire(d['id'] == id && artistMedia.containsValue(d['media_type']));
+    final limit = artistMultipartLimit('${d['media_type']}');
+    if (d['purpose'] == 'AVATAR_MATERIAL' && limit != null &&
+        (purpose == null || purpose == 'AVATAR_MATERIAL')) {
+      artistRequire(d['id'] == id && d['owner_party_id'] == person.owner &&
+          d['current_status'] == 'READY' && artistHash(d['content_sha256']) &&
+          d['byte_size'] is int && d['byte_size'] > 0 && d['byte_size'] <= limit);
+    } else {
+      SupplyDto.asset(d, person.owner, purpose: purpose);
+    }
+    artistRequire(d['id'] == id);
     return d;
   }
 
@@ -201,8 +209,11 @@ class ArtistsApi {
   Future<Uint8List> download(ArtistPerson person, String id) async {
     final party = owner(), epoch = session.epoch;
     final meta = await asset(id, person);
-    final bytes =
-        await session.readBytes('$base/assets/$id/content', actingParty: party);
+    if (meta['byte_size'] > 25 * 1024 * 1024) {
+      throw const AccountError(413, 'PRIVATE_MATERIAL_TOO_LARGE_FOR_PREVIEW');
+    }
+    final bytes = await session.readBytes('$base/assets/$id/content', actingParty: party,
+        query: {'artist_checked_type': meta['media_type']});
     check(epoch, party);
     if (bytes.length != meta['byte_size'] ||
         sha256.convert(bytes).toString() != meta['content_sha256']) {
@@ -261,6 +272,20 @@ class ArtistsApi {
     final data = await session.read('$base/catalog/$listingId/media');
     check(epoch, null);
     return ArtistPublicMedia.parse(data, listingId, previewIds: previewIds);
+  }
+
+  Future<Uint8List> publicPortraitPreview(
+      String listingId, ArtistPublicMediaItem item, int edge) async {
+    if (!item.hasPortraitPreviews) {
+      return publicPreview(listingId, item.id, metadata: item);
+    }
+    artistRequire(artistId(listingId) && const [640, 1280].contains(edge));
+    final epoch = session.epoch;
+    final bytes = await session.readBytes(
+        '$base/catalog/$listingId/assets/${item.id}/content',
+        query: {'preview_edge': edge});
+    check(epoch, null);
+    return bytes;
   }
 
   Future<Uint8List> publicPreview(String listingId, String assetId,

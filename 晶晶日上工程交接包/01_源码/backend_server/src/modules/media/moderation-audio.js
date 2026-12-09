@@ -5,7 +5,8 @@ const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v),nonempty=v=>typ
 function audioInfo(probe,mediaType){
  const format={'audio/wav':'wav','audio/mpeg':'mp3'}[mediaType],streams=probe?.streams,duration=Number(probe?.format?.duration);
  if(!format||probe?.format?.format_name!==format||!Array.isArray(streams)||streams.length!==1||streams[0].codec_type!=='audio'||!Number.isFinite(duration)||duration<=0||duration>1800)throw error('MEDIA_FORMAT_UNSUPPORTED',409);
- return {audio_format:format,duration_ms:Math.round(duration*1000)};
+ return {audio_format:format,duration_ms:Math.round(duration*1000),
+  ...(nonempty(streams[0].codec_name)?{audio_codec:streams[0].codec_name}:{})};
 }
 async function inspectAudio(body,{ffprobe,mediaType}={}){
  if(!Buffer.isBuffer(body)||!body.length||body.length>50*1024*1024)throw error('MEDIA_INPUT_INVALID',400);

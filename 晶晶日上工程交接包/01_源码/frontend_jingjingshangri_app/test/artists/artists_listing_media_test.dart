@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jingjingshangri_app/artists/artists_forms.dart';
 import '../account/fake_account_api.dart';
+import '../navigation/app_navigation_test.dart' as nav;
 import 'artists_fixtures.dart';
 import 'artists_widgets_test.dart' as forms;
 
@@ -103,7 +104,9 @@ void main() {
           ['', assetKey]);
       await choose(t, portraitLabel, assetKey);
       FilePickerPlatform.instance = forms.Picker(name: 'voice.mp3');
-      await forms.press(t, find.text('选择并上传私有材料'));
+      t.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
+      await t.pumpAndSettle();
+      await forms.press(t, find.byKey(const ValueKey('artist-upload-AVATAR_MATERIAL')));
       await forms.show(t, field(portraitLabel));
       expect(dropdown(t, portraitLabel).items!.map((o) => o.value),
           ['', assetKey]);
@@ -148,6 +151,69 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('正常公开入口只显式选已审模卡与当前生成照，提交仍待审核', (t) async {
+    final path = '$artistRoot/people/$personKey/avatars/$avatarKey';
+    final meta = {
+      'request_id': 'listing-material-test',
+      'actor': {'account_id': accountId},
+      'acting_party': personId,
+    };
+    final a = artistAdapter(override: (r) {
+      if (r.path.endsWith('/records')) {
+        final kind = r.queryParameters['kind'] as String;
+        return envelope({'items': kind == 'VOICE' ? [] : [
+          artistRecord(kind: kind, status: kind == 'LOOK' ? 'RECORDED' : 'APPROVED'),
+        ], 'next_cursor': null});
+      }
+      if (r.path == '$path/card-imports') {
+        return envelopeWithMeta({'items': [
+          {'status': 'APPROVED', 'material': {'photo_asset_ids': [assetKey]}},
+          {'status': 'IN_REVIEW', 'material': {'photo_asset_ids': [listingKey]}},
+        ], 'next_cursor': null}, meta);
+      }
+      if (r.path == '$path/portraits') {
+        return envelopeWithMeta({
+          'person_id': personKey, 'avatar_id': avatarKey, 'status': 'DELIVERED',
+          'suggested_cover_asset_id': specKey,
+          'slots': [{'position': 'FRONT_HALF', 'state': 'APPROVED', 'candidate_asset_id': specKey}],
+        }, meta);
+      }
+      if (r.path == '$artistRoot/assets/$assetKey' || r.path == '$artistRoot/assets/$specKey') {
+        return envelope(assetData(bytes: artistBytes, purpose: 'AVATAR_MATERIAL')
+          ..['id'] = r.path.split('/').last
+          ..['media_type'] = 'image/jpeg');
+      }
+      if (r.method == 'POST' && r.path.endsWith('/listings')) {
+        return envelope(artistRecord(kind: 'LISTING', status: 'SUBMITTED')..['data'] = r.data['listing']);
+      }
+      return null;
+    });
+    final session = (await t.runAsync(() => artistSession(a)))!;
+    await nav.openApp(t, session, route: '/artists/form?mode=LISTING&personId=$personKey&avatarId=$avatarKey');
+    await forms.input(t, 'name', '候选案例');
+    await forms.input(t, 'city', '杭州');
+    await forms.input(t, 'intro', '提交本次公开审查');
+    await forms.input(t, 'tags', '表演');
+    await choose(t, '本人已批准且有效的同意', recordKey);
+    await choose(t, '已记录造型版本', recordKey);
+    await forms.press(t, find.text('读取当前数字人的可选预览'));
+    expect(find.text('选此材料送审'), findsOneWidget);
+    expect(find.textContaining('私有建议封面'), findsOneWidget);
+    expect(a.requests.where((r) => r.path.endsWith('/listings')), isEmpty);
+    await forms.press(t, find.text('选此材料送审'));
+    await forms.press(t, find.text('选此原图送审'));
+    await forms.show(t, field('选择本次预览中的照片'));
+    expect(dropdown(t, '选择本次预览中的照片').items!.map((o) => o.value), ['', assetKey, specKey]);
+    await forms.press(t, find.byKey(const ValueKey('artist-submit')));
+    await forms.press(t, find.text('确认办理'));
+    final request = a.requests.singleWhere((r) => r.method == 'POST' && r.path.endsWith('/listings'));
+    expect(request.data['listing']['preview_asset_ids'], [assetKey, specKey]);
+    expect(request.data['listing']['primary_portrait_asset_id'], specKey);
+    expect(request.data['listing']['tags'], ['表演', 'AI 生成定妆照']);
+    expect(a.requests.where((r) => r.path.contains('/catalog') || r.path.endsWith('/assets/$listingKey')), isEmpty);
+    expect(t.takeException(), isNull);
+  });
 
   testWidgets('仅公开提交委托不猜材料类型，也不越权读取照片', (t) async {
     final a = artistAdapter(override: (r) {

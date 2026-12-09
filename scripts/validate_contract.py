@@ -235,7 +235,7 @@ def validate(runtime_fixtures=None):
             account_scoped_supply.update({'getPrivacyTransactionCopyForOperations', 'exportPrivacyDataForOperations', 'getPrivacyAccountCopyForOperations', 'getPrivacyStoryCopyForOperations', 'getPrivacyCopyOptionsForOperations'})
             account_scoped_supply.add('downloadAuditionDisputeEvidence')
             account_scoped_supply.add('searchAuditionsByDistance')
-            account_scoped_supply.update({'P3DecideCard', 'P3DecidePortrait', 'P3GetCardForReview', 'P3GetPortraitsForReview', 'P3ReviewQueue'})
+            account_scoped_supply.update({'P3DecideCard', 'P3DecidePortrait', 'P3GetCardForReview', 'P3GetPortraitsForReview', 'P3ReviewQueue', 'P3DownloadReviewAsset'})
             account_scoped_supply.update({'listCommercialMessageRisk','listAuditionMessageRisk'})
             catalog_operations={'createProductCatalogRecord', 'reviewProductCatalogRecord', 'getProductCatalogRecord', 'withdrawProductCatalogRecord', 'getPublishedProductCatalog', 'reviseProductCatalogRecord', 'listProductCatalogRecords', 'listPublishedProductCatalog'}
             account_scoped_supply.update(catalog_operations)
@@ -258,9 +258,12 @@ def validate(runtime_fixtures=None):
             if op['operationId'] in account_scoped_supply:
                 expected_scope = 'ACCOUNT_SELF' if op['operationId'] in {'exportPrivacyData','getPrivacyCopyOptions','downloadPrivacyCopyFile','getPrivacyStoryCopy','getPrivacyTransactionCopy','getPrivacyAccountCopy'} else 'ACCOUNT_OR_AUTHORIZED_REVIEWER'
                 check(op.get('x-actor-scope') == expected_scope, 'Supply actor scope: '+path)
+            account_identity_trial = {'getOrdinaryIdentityVerification', 'submitOrdinaryIdentityVerification'}
+            if op['operationId'] in account_identity_trial:
+                check(op.get('x-actor-scope') == 'ACCOUNT' and 'X-Acting-Party' not in headers, 'Ordinary identity scope: '+path)
             if op['operationId'] in personal_collection_ops | {'getMyPartyAccess'}:
                 check(op.get('x-actor-scope') == 'ACCOUNT' and 'X-Acting-Party' not in headers, 'Personal collection scope: '+path)
-            if path.startswith('/api/v1/') and op['operationId'] not in account_scoped_supply | provider_callbacks | set(customization_account_scopes) | personal_collection_ops | {'getMyPartyAccess'} and path not in {
+            if path.startswith('/api/v1/') and op['operationId'] not in account_scoped_supply | provider_callbacks | set(customization_account_scopes) | personal_collection_ops | account_identity_trial | {'getMyPartyAccess'} and path not in {
                     '/api/v1/auth/sms-challenges','/api/v1/auth/sessions','/api/v1/me',
                     '/api/v1/me/parties','/api/v1/identity-verifications/current',
                     '/api/v1/auth/sessions/current','/api/v1/organizations','/api/v1/me/invitations'}:
@@ -292,7 +295,7 @@ def validate(runtime_fixtures=None):
                 if op['operationId']=='receiveAlipayTradeNotification' and code=='200':
                     check(response['content']['text/plain']['schema'].get('const')=='success', 'Alipay acknowledgement')
                     continue
-                if op['operationId']=='P3DownloadMaterial' and code in {'200','206'}:
+                if op['operationId'] in {'P3DownloadMaterial','P3DownloadReviewAsset'} and code in {'200','206'}:
                     check(response['content']['application/octet-stream']['schema']=={'type':'string','format':'binary'},
                           'PM04 private material binary response')
                     continue

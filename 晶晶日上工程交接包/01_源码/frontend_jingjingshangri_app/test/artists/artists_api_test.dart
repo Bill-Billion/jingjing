@@ -83,6 +83,28 @@ void main() {
         isTrue);
   });
 
+  test('生成封面按派生尺寸读取，拒绝原图回包', () async {
+    final item = ArtistPublicMediaItem.parse(
+        publicMediaItemData(type: 'image/jpeg')
+          ..['portrait_preview_sizes'] = [640, 1280]);
+    var type = 'image/jpeg';
+    final a = artistAdapter(override: (r) {
+      if (!r.path.endsWith('/content')) return null;
+      expect([640, 1280], contains(r.queryParameters['preview_edge']));
+      expect(r.headers.containsKey('X-Acting-Party'), isFalse);
+      return ResponseBody.fromBytes(artistBytes, 200, headers: {
+        'content-type': [type]
+      });
+    });
+    final api = ArtistsApi(await artistSession(a));
+    expect(item.hasPortraitPreviews, isTrue);
+    expect(await api.publicPortraitPreview(listingKey, item, 640), artistBytes);
+    type = 'application/octet-stream';
+    await expectLater(api.publicPortraitPreview(listingKey, item, 1280),
+        throwsA(isA<AccountError>()));
+    expect(a.requests.where((r) => r.path.endsWith('/content')).length, 2);
+  });
+
   test('退出后迟到的公开媒体清单被拒绝', () async {
     final pending = Completer<ResponseBody>();
     final a = artistAdapter(

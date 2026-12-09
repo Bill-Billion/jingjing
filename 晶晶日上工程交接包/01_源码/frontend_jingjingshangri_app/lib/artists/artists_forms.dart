@@ -1,3 +1,5 @@
+import '../phase3/phase3_api.dart';
+import '../phase3/phase3_transfer_widget.dart';
 import '../rights/rights_models.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -108,6 +110,12 @@ class _ArtistFormState extends State<_ArtistForm> {
           replaceMaterials &&
           record?.data['rule_version'] == 'CONTRACT_20261029';
   final portraitOptions = <String, String>{};
+  final listingOptions = <String, ({String label, bool generated})>{};
+  final importedListingFiles = <String, bool>{};
+  String? suggestedListingPortrait;
+  bool listingOptionsRead = false;
+  String? listingChoicesConsent;
+
   String? primaryPortrait, portraitError;
   int portraitRead = 0;
   bool portraitBusy = false;
@@ -180,9 +188,16 @@ class _ArtistFormState extends State<_ArtistForm> {
           : 'REVIEW_EVIDENCE';
   Map<String, dynamic>? get pending =>
       _titles.containsKey(mode) ? api.pending(path) : null;
-  bool get unresolvedFile =>
-      detail != null &&
-      api.pending('${api.personPath(detail!.person.id)}/assets') != null;
+  bool get unresolvedFile {
+    final person = detail?.person;
+    if (person == null) return false;
+    try {
+      return api.pending('${api.personPath(person.id)}/assets') != null;
+    } on AccountError {
+      // The picker can finish after the form's identity has been revoked.
+      return false;
+    }
+  }
   bool get locked =>
       busy || fileBusy || portraitBusy || pending != null || unresolvedFile;
   bool get enabled => !locked && !conflict && allowed;
@@ -326,6 +341,155 @@ class _ArtistFormState extends State<_ArtistForm> {
         notice = null;
       });
 
+  void clearListingChoices() {
+    if (importedListingFiles.isNotEmpty) {
+      files =
+          files.where((id) => !importedListingFiles.containsKey(id)).toList();
+    }
+    importedListingFiles.clear();
+    pruneListingPortrait();
+    listingOptions.clear();
+    listingOptionsRead = false;
+    listingChoicesConsent = null;
+    suggestedListingPortrait = null;
+  }
+
+  void pruneListingPortrait() {
+    portraitOptions.removeWhere((id, _) => !files.contains(id));
+    if (!files.contains(primaryPortrait)) primaryPortrait = null;
+  }
+
+  Future<void> readListingChoices() async {
+    final person = detail?.person, chosenAvatar = avatar;
+    final chosenConsent = self ? consent : controller('consent').text.trim();
+    if (!enabled || person == null || chosenAvatar == null ||
+        chosenConsent == null || chosenConsent.isEmpty) {
+      return;
+    }
+    final scoped = Phase3Api(widget.session);
+    final ticket = ++portraitRead;
+    final endpoint = Phase3Api.artist(person.id, chosenAvatar);
+    setState(() {
+      portraitBusy = true;
+      portraitError = null;
+      listingOptionsRead = false;
+      listingOptions.clear();
+    });
+    try {
+      final grant = await api.record(person.id, phase3Id(chosenConsent));
+      final now = DateTime.now();
+      if (grant.kind != 'CONSENT' || grant.status != 'APPROVED' ||
+          grant.avatarId != chosenAvatar || grant.data['grantee_party_id'] != person.owner ||
+          !(grant.data['features'] as List).contains('FACE') ||
+          !(grant.data['purposes'] as List).contains('PUBLIC_DISPLAY') ||
+          DateTime.parse(grant.data['valid_from']).isAfter(now) ||
+          !DateTime.parse(grant.data['valid_until']).isAfter(now)) {
+        throw const AccountError(403, 'PUBLIC_DISPLAY_CONSENT_REQUIRED');
+      }
+
+      final candidates = <String, ({String label, bool generated})>{};
+      String? cursor;
+      do {
+        final page = await scoped.read('$endpoint/card-imports', cursor: cursor);
+        for (final card in (page['items'] as List).map(phase3Map)) {
+          if (card['status'] != 'APPROVED') continue;
+          final material = phase3Map(card['material']);
+          final photos = List<String>.from(material['photo_asset_ids']);
+          for (final (index, id) in photos.indexed) {
+            candidates[id] = (label: '已审核模卡图片 ${index + 1}', generated: false);
+          }
+          if (material['display_video_asset_id'] case final String id) {
+            candidates[id] = (label: '已审核模卡短片', generated: false);
+          }
+        }
+        final next = page['next_cursor'] as String?;
+        if (next != null && cursor != null && next.compareTo(cursor) <= 0) {
+          throw const AccountError(200, 'INVALID_RESPONSE');
+        }
+        cursor = next;
+      } while (cursor != null);
+      final portraits = await scoped.read('$endpoint/portraits');
+      if (portraits['status'] == 'DELIVERED' && portraits['person_id'] == person.id &&
+          portraits['avatar_id'] == chosenAvatar) {
+        for (final slot in (portraits['slots'] as List).map(phase3Map)) {
+          final title = phase3Positions[slot['position']];
+          final id = slot['candidate_asset_id'];
+          if (slot['state'] != 'APPROVED' || id is! String || title == null) continue;
+          final suggested = id == portraits['suggested_cover_asset_id'] ? '（私有建议封面）' : '';
+          candidates[id] = (label: 'AI 定妆照原图 · $title$suggested', generated: true);
+        }
+      }
+      for (final id in candidates.keys.toList()) {
+        if (!mounted || ticket != portraitRead || !scoped.current) return;
+        try {
+          final asset = await api.asset(id, person, purpose: 'AVATAR_MATERIAL');
+          if (!const ['image/jpeg', 'image/png', 'video/mp4'].contains(asset['media_type']) ||
+              (asset['byte_size'] as int) > 8 * 1024 * 1024) {
+            candidates.remove(id);
+          }
+        } on AccountError catch (error) {
+          if (![403, 404, 409].contains(error.status)) rethrow;
+          candidates.remove(id);
+        }
+      }
+      if (!mounted ||
+          ticket != portraitRead ||
+          !scoped.current ||
+          (self ? consent : controller('consent').text.trim()) !=
+              chosenConsent) {
+        return;
+      }
+      setState(() {
+        files = files
+            .where((id) =>
+                !importedListingFiles.containsKey(id) ||
+                candidates.containsKey(id))
+            .toList();
+        importedListingFiles
+            .removeWhere((id, _) => !candidates.containsKey(id));
+        pruneListingPortrait();
+        listingOptions.addAll(candidates);
+        final suggested = portraits['suggested_cover_asset_id'];
+        suggestedListingPortrait =
+            suggested is String && candidates[suggested]?.generated == true
+                ? suggested
+                : null;
+        listingChoicesConsent = chosenConsent;
+        listingOptionsRead = true;
+      });
+    } on AccountError catch (e) {
+      if (mounted && ticket == portraitRead && scoped.current) {
+        setState(() {
+          clearListingChoices();
+          portraitError = '可选展示材料读取未完成：${artistError(e)}';
+        });
+      }
+    } finally {
+      if (mounted && ticket == portraitRead)
+        setState(() => portraitBusy = false);
+    }
+  }
+
+  void addListingFile(String id) {
+    final option = listingOptions[id];
+    if (!enabled ||
+        option == null ||
+        files.length >= 6 ||
+        files.contains(id) ||
+        listingChoicesConsent !=
+            (self ? consent : controller('consent').text.trim())) {
+      return;
+    }
+    final desired =
+        primaryPortrait ?? (id == suggestedListingPortrait ? id : null);
+    change(() {
+      importedListingFiles[id] = option.generated;
+      files = [...files, id];
+      clearPortrait();
+    });
+    unawaited(readPortraitOptions(preferred: desired));
+  }
+
   void clearPortrait() {
     portraitRead++;
     primaryPortrait = null;
@@ -334,7 +498,7 @@ class _ArtistFormState extends State<_ArtistForm> {
     portraitError = null;
   }
 
-  Future<void> readPortraitOptions() async {
+  Future<void> readPortraitOptions({String? preferred}) async {
     if (mode != 'LISTING' ||
         detail == null ||
         !(self || actions.contains('MANAGE_MATERIALS'))) {
@@ -357,6 +521,9 @@ class _ArtistFormState extends State<_ArtistForm> {
           portraitOptions[selected[i]] =
               '预览 ${i + 1} · ${type == 'image/png' ? 'PNG' : 'JPEG'} · ${shortSupplyId(selected[i])}';
         }
+      }
+      if (preferred != null && portraitOptions.containsKey(preferred)) {
+        primaryPortrait = preferred;
       }
     } on AccountError catch (e) {
       if (mounted && ticket == portraitRead) {
@@ -506,18 +673,28 @@ class _ArtistFormState extends State<_ArtistForm> {
         final materials = materialFiles;
         if (materials.isEmpty) throw const FormatException('请选择最多六份指定公开预览。');
         if (materials.length > 6) throw const FormatException('公开预览最多六份。');
+        if (materials.any(importedListingFiles.containsKey) &&
+            listingChoicesConsent != (self ? consent : controller('consent').text.trim())) {
+          throw const FormatException('公开同意已变更，请重新核对已选展示材料。');
+        }
         if (primaryPortrait != null &&
             (!materials.contains(primaryPortrait) ||
                 !portraitOptions.containsKey(primaryPortrait))) {
           throw const FormatException('请重新核对本次预览中的主肖像。');
         }
+        final tags = parts('tags', '标签');
+        const aiTag = 'AI 生成定妆照';
+        if (materials.any((id) => importedListingFiles[id] == true) && !tags.contains(aiTag)) {
+          tags.add(aiTag);
+        }
+        if (tags.length > 15) throw const FormatException('公开标签最多十五个。');
         value = {
           'avatar_id': chosen(a, '具体数字人'),
           'listing': {
             'display_name': input('name', '公开名称'),
             'city': input('city', '城市'),
             'introduction': input('intro', '公开介绍'),
-            'tags': parts('tags', '标签'),
+            'tags': tags,
             'consent_id': self
                 ? chosen(consent, '有效公开展示同意')
                 : idInput('consent', '本人提供的公开展示同意'),
@@ -618,8 +795,8 @@ class _ArtistFormState extends State<_ArtistForm> {
                     ? const ['image/png', 'image/jpeg', 'application/pdf']
                     : const ['image/png', 'image/jpeg'],
                 maxFiles: entry.key == 'model_card_asset_id' ? 1 : 10,
+                controlsBusy: fileBusy,
                 enabled: !busy &&
-                    !fileBusy &&
                     !conflict &&
                     allowed &&
                     (uploadingCategory == null ||
@@ -853,6 +1030,7 @@ class _ArtistFormState extends State<_ArtistForm> {
                   hintText: hint),
               onChanged: (_) => change(() {
                     if (key == 'existingMaterials') clearPortrait();
+                    if (key == 'consent' && mode == 'LISTING') clearListingChoices();
                   })));
   Widget date(String key, String label, {String? hint}) => Padding(
       padding: const EdgeInsets.only(bottom: 18),
@@ -912,8 +1090,10 @@ class _ArtistFormState extends State<_ArtistForm> {
           person: detail!.person,
           purpose: purpose,
           ids: files,
+          allowedMediaTypes: mode != 'VARIANT' ? null : variantKind == 'LOOK'
+              ? const ['image/jpeg', 'image/png'] : const ['audio/wav', 'audio/mpeg'],
+          controlsBusy: fileBusy,
           enabled: !busy &&
-              !fileBusy &&
               pending == null &&
               !conflict &&
               allowed &&
@@ -953,6 +1133,7 @@ class _ArtistFormState extends State<_ArtistForm> {
         look = null;
         voice = null;
         if (mode == 'LISTING') {
+          clearListingChoices();
           clearPortrait();
           scheduleMicrotask(readPortraitOptions);
         }
@@ -983,7 +1164,14 @@ class _ArtistFormState extends State<_ArtistForm> {
                 '${shortSupplyId(r.id)} · ${artistNames(r.data['features'], artistFeatures)}'
               )
           ],
-          (v) => consent = v)
+          (v) {
+            consent = v;
+            if (mode == 'LISTING' && (listingOptionsRead || importedListingFiles.isNotEmpty)) {
+              clearListingChoices();
+              clearPortrait();
+              scheduleMicrotask(readPortraitOptions);
+            }
+          })
       : text('consent', '本人提供的有效同意记录编号', max: 36);
   List<Widget> inputs() {
     switch (mode) {
@@ -1099,9 +1287,22 @@ class _ArtistFormState extends State<_ArtistForm> {
               (v) => previous = v == '' ? null : v),
           consentInput(),
           tradeSection('这一版私人材料', [
-            if (self || actions.contains('MANAGE_MATERIALS'))
-              fileInput()
-            else
+            if (self || actions.contains('MANAGE_MATERIALS')) ...[
+              fileInput(),
+              if (detail != null)
+                ExpansionTile(
+                  title: const Text('上传更大的私有脸声原件'),
+                  maintainState: true,
+                  children: [Phase3TransferForm(
+                    key: ValueKey((api.session.epoch, variantKind)),
+                    api: Phase3Api(api.session),
+                    target: detail!.person.id,
+                    purpose: variantKind == 'LOOK' ? 'ARTIST_PHOTO' : 'ARTIST_VOICE',
+                    enabled: enabled && files.length < 30,
+                    onFile: (id) => change(() => files = {...files, id}.toList()),
+                  )],
+                ),
+            ] else
               text('existingMaterials', '本人已提供的材料编号',
                   lines: 2, max: 1500, hint: '多个材料编号以逗号分隔。当前委托未允许代传材料。')
           ]),
@@ -1212,6 +1413,11 @@ class _ArtistFormState extends State<_ArtistForm> {
                   ], (v) {
             voice = v == '' ? null : v;
             consent = null;
+            if (listingOptionsRead || importedListingFiles.isNotEmpty) {
+              clearListingChoices();
+              clearPortrait();
+              scheduleMicrotask(readPortraitOptions);
+            }
           }),
           appNotice('声音版本用于说明本次引用的版本；声音预览仍按下方指定材料随本次申请独立审核。'),
           SwitchListTile(
@@ -1227,6 +1433,25 @@ class _ArtistFormState extends State<_ArtistForm> {
             else
               text('existingMaterials', '本人指定公开预览的材料编号', lines: 2, max: 300)
           ]),
+          if (self || actions.contains('MANAGE_MATERIALS'))
+            tradeSection('已审核模卡与已交付定妆照', [
+              tradeButton('读取当前数字人的可选预览',
+                  enabled && avatar != null && (self ? consent != null : controller('consent').text.trim().length == 36)
+                      ? readListingChoices : null, outline: true),
+              if (listingOptionsRead && listingOptions.isEmpty)
+                const Text('当前数字人没有符合本次展示规格的已审核材料。'),
+              if (listingOptions.isNotEmpty)
+                const Text('添加后仍须提交公开申请并通过审核。正面半身照可作为本次展示封面，也可改选其他图片。'),
+              if (files.any((id) => importedListingFiles[id] == true))
+                const Text('此申请附带公开标签“AI 生成定妆照”。'),
+              for (final entry in listingOptions.entries) ...[
+                Text(entry.value.label),
+                tradeButton(entry.value.generated ? '选此原图送审' : '选此材料送审',
+                    enabled && files.length < 6 && !files.contains(entry.key) &&
+                        listingChoicesConsent == (self ? consent : controller('consent').text.trim())
+                        ? () => addListingFile(entry.key) : null, outline: true),
+              ],
+            ]),
           tradeSection('公开主肖像（可不选）', [
             if (portraitBusy) const LinearProgressIndicator(),
             select(

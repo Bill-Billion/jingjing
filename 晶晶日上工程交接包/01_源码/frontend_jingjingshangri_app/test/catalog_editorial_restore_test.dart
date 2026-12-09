@@ -11,6 +11,7 @@ import 'account/fake_account_api.dart';
 import 'artists/artists_fixtures.dart';
 import 'artists/artists_widgets_test.dart' as artists;
 import 'auditions/auditions_fixtures.dart';
+import 'navigation/app_navigation_test.dart' as nav;
 import 'notices/notices_test.dart' show noticeId, noticeData;
 import 'production/production_fixtures.dart';
 import 'stock/v5_test_host.dart' as v5;
@@ -128,7 +129,7 @@ void main() {
   testWidgets('数字人详情重新核对本人档案，退出后清空私人名称', (t) async {
     final adapter = artistAdapter();
     final session = (await t.runAsync(() => artistSession(adapter)))!;
-    await artists.host(t, session, const ArtistPersonPage(personId: personKey));
+    await nav.openApp(t, session, route: '/artists/person?personId=$personKey');
     await artists.press(t, find.text('查看数字人档案'));
     expect(find.text('数字人详情'), findsOneWidget);
     expect(find.text('本人的测试数字人'), findsWidgets);

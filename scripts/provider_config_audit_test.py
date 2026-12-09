@@ -31,10 +31,17 @@ class ConfigurationTest(unittest.TestCase):
         env={k:'TESTVALUE' for k in audit.GROUPS['sms'][1]};env['SMS_ENABLED']='false'
         sms=next(x for x in audit.audit(env,'sandbox')['groups'] if x['id']=='sms')
         self.assertTrue(sms['configuration_complete']);self.assertFalse(sms['switch_enabled']);self.assertFalse(sms['real_service_verified'])
-    def test_old_oss_switch_cannot_pretend_to_disable_new_adapter(self):
-        env={'NODE_ENV':'test','OSS_ENABLED':'false','OSS_REGION':'oss-cn-test','OSS_BUCKET':'test-private-bucket','OSS_ACCESS_KEY_ID':'TESTVALUE','OSS_ACCESS_KEY_SECRET':'TESTVALUE','OSS_ENVIRONMENT':'SANDBOX'}
-        storage=next(x for x in audit.audit(env,'sandbox')['groups'] if x['id']=='storage')
-        self.assertTrue(storage['configuration_complete']);self.assertIsNone(storage['switch_enabled']);self.assertFalse(storage['real_service_verified'])
+    def test_storage_requires_tos_credentials_and_matching_endpoint(self):
+        def storage(env):
+            return next(x for x in audit.audit(env,'sandbox')['groups'] if x['id']=='storage')
+        env={'NODE_ENV':'test','TOS_REGION':'cn-shanghai','TOS_BUCKET':'test-private-bucket',
+             'TOS_ACCESS_KEY_ID':'TESTVALUE','TOS_ACCESS_KEY_SECRET':'TESTVALUE','TOS_ENVIRONMENT':'SANDBOX'}
+        for endpoint in ('','tos-cn-shanghai.volces.com','tos-cn-shanghai.ivolces.com'):
+            group=storage({**env,'TOS_ENDPOINT':endpoint})
+            self.assertTrue(group['configuration_complete']);self.assertIsNone(group['switch_enabled'])
+            self.assertFalse(group['real_service_verified'])
+        self.assertFalse(storage({**env,'TOS_ENDPOINT':'tos-cn-beijing.volces.com'})['configuration_complete'])
+        self.assertFalse(storage({k.replace('TOS_','OSS_'):v for k,v in env.items()})['configuration_complete'])
     def test_sms_debug_switches_match_runtime_and_do_not_echo_values(self):
         for key in ['DEBUG','NODE_DEBUG']:
             env={k:'TESTVALUE' for k in audit.GROUPS['sms'][1]};env[key]='PRIVATE_SYNTHETIC_DEBUG'

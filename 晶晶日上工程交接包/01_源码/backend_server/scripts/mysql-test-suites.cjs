@@ -38,7 +38,7 @@ module.exports=Object.freeze({
  'stock-commercial':['test/stock-commercial-policy.test.cjs','test/stock-commercial.integration.test.cjs'],
  stock:['test/stock-policy.test.cjs','test/stock.integration.test.cjs','test/stock-media.test.cjs','test/stock-media.integration.test.cjs'],
  'customization-delivery':['test/customization-delivery-policy.test.cjs','test/customization-delivery.integration.test.cjs'],
- artists:['test/artists-policy.test.cjs','test/artists-contract-policy.test.cjs','test/artists.integration.test.cjs','test/artists-contract.integration.test.cjs'],
+ artists:['test/artists-policy.test.cjs','test/artists-contract-policy.test.cjs','test/artists.integration.test.cjs','test/artists-contract.integration.test.cjs','test/artist-native-identity.integration.test.cjs'],
  customization:['test/customization-contract-cutover.integration.test.cjs','test/customization-policy.test.cjs','test/customization.integration.test.cjs','test/customization-trade.integration.test.cjs','test/story-room-journey.integration.test.cjs'],
  release:['test/release-policy.test.cjs','test/release.integration.test.cjs'],
  support:['test/support-policy.test.cjs','test/support.integration.test.cjs','test/notifications.integration.test.cjs'],
@@ -55,5 +55,5 @@ module.exports=Object.freeze({
  worker:['test/worker.integration.test.cjs','test/worker.test.cjs'],
  providers:['test/sms-transport.test.cjs','test/provider-foundation.test.cjs','test/provider-readiness.integration.test.cjs','test/storage.test.cjs'],
  party:['test/catalog-city.test.cjs','test/party.integration.test.cjs'],
- 'account-api':['test/account-api.integration.test.cjs','test/auth-security.test.cjs'],
+ 'account-api':['test/account-api.integration.test.cjs','test/auth-security.test.cjs','test/ordinary-identity.integration.test.cjs'],
 });

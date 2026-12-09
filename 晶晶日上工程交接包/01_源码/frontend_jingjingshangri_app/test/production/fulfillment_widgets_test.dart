@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:file_picker/src/platform/file_picker_platform_interface.dart';
@@ -12,6 +14,10 @@ import 'production_fixtures.dart';
 import 'fulfillment_fixtures.dart';
 
 class _SavingPicker extends FilePickerPlatform {
+  _SavingPicker(this.destination);
+  final File destination;
+  final result = Completer<String>();
+  Uint8List? payload;
   int saves = 0;
   @override
   Future<String?> saveFile(
@@ -22,8 +28,17 @@ class _SavingPicker extends FilePickerPlatform {
       List<String>? allowedExtensions,
       Uint8List? bytes,
       bool lockParentWindow = false}) async {
+    expect(fileName, '$productionVersionId.mp4');
+    expect(bytes, productionBytes());
+    payload = bytes;
     saves++;
-    return 'synthetic-final.mp4';
+    return result.future;
+  }
+
+  Future<Uint8List> confirmSave() async {
+    await destination.writeAsBytes(payload!);
+    result.complete(destination.path);
+    return destination.readAsBytes();
   }
 }
 
@@ -95,7 +110,11 @@ void main() {
 
   for (final refreshFails in [false, true]) {
     testWidgets('最终原片读取保存后刷新履约，刷新失败=$refreshFails 不误报下载失败', (t) async {
-      final oldPicker = FilePickerPlatform.instance, picker = _SavingPicker();
+      final folder = (await t.runAsync(
+          () => Directory.systemTemp.createTemp('jingjing-final-save-test-')))!;
+      addTearDown(() => folder.deleteSync(recursive: true));
+      final oldPicker = FilePickerPlatform.instance;
+      final picker = _SavingPicker(File('${folder.path}/$productionVersionId.mp4'));
       FilePickerPlatform.instance = picker;
       addTearDown(() => FilePickerPlatform.instance = oldPicker);
       var finalRead = false;
@@ -138,6 +157,11 @@ void main() {
       final finalIndex =
           a.requests.indexWhere((r) => r.path.endsWith('/content'));
       expect(finalIndex, greaterThanOrEqualTo(0));
+      expect(picker.saves, 1);
+      expect(a.requests.skip(finalIndex + 1).where((r) =>
+          r.path.endsWith('/fulfillment')), isEmpty);
+      expect(await t.runAsync(picker.confirmSave), productionBytes());
+      await nav.frames(t);
       expect(
           a.requests
               .skip(finalIndex + 1)

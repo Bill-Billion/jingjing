@@ -2,7 +2,7 @@ openapi: 3.1.1
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: 晶选片场 R0.6 Platform Foundation API
-  version: 0.31.83-rc.1
+  version: 0.31.85-rc.1
   description: Account, contract, supply and licensing API candidate. Isolated verification only; real providers
     and front-end integration remain unverified.
 servers:
@@ -1565,6 +1565,82 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/me/identity-verification:
+    get:
+      operationId: getOrdinaryIdentityVerification
+      x-actor-scope: ACCOUNT
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      summary: 读取本人账户实名认证试测状态
+      description: 本人账号隔离试测。结果仅表示姓名与证件号是否匹配，艺人核身和交易资格沿原规则核定。
+      tags:
+      - session
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: 已读取本人试测状态或登记本次结果。
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrdinaryIdentityVerificationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      operationId: submitOrdinaryIdentityVerification
+      x-actor-scope: ACCOUNT
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      summary: 本人同意后提交账户实名二要素试测
+      description: 本人账号隔离试测。结果仅表示姓名与证件号是否匹配，艺人核身和交易资格沿原规则核定。
+      tags:
+      - session
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrdinaryIdentityVerificationInput'
+      responses:
+        '200':
+          description: 已读取本人试测状态或登记本次结果。
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrdinaryIdentityVerificationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
         '503':
@@ -10979,6 +11055,155 @@ paths:
                   maxLength: 128
               required:
               - session_ref
+  /api/v1/artists/people/{person_id}/identity/native:
+    get:
+      operationId: getArtistNativeIdentity
+      summary: 读取本人有源活体核身会话
+      description: 仅限获准的成年本人隔离试测。服务端绑定艺人档案及会话。临时 SDK 凭据只在首次签发响应内返回，最终结果依据服务端原会话查询。
+      tags:
+      - artists
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/ActingParty'
+      - in: path
+        name: person_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: 仅当前本人可读取的合成或真实隔离结果。
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtistNativeIdentityResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      operationId: startArtistNativeIdentity
+      summary: 本人单独同意后开启有源活体会话
+      description: 仅限获准的成年本人隔离试测。服务端绑定艺人档案及会话。临时 SDK 凭据只在首次签发响应内返回，最终结果依据服务端原会话查询。
+      tags:
+      - artists
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/ActingParty'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - in: path
+        name: person_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: 仅当前本人可读取的合成或真实隔离结果。
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtistNativeIdentityResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArtistNativeIdentityInput'
+  /api/v1/artists/people/{person_id}/identity/native/{session_id}/query:
+    post:
+      operationId: queryArtistNativeIdentity
+      summary: 服务端查原会话的权威核身结果
+      description: 仅限获准的成年本人隔离试测。服务端绑定艺人档案及会话。临时 SDK 凭据只在首次签发响应内返回，最终结果依据服务端原会话查询。
+      tags:
+      - artists
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/ActingParty'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - in: path
+        name: person_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: session_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: 仅当前本人可读取的合成或真实隔离结果。
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtistNativeIdentityResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
   /api/v1/artists/people/{person_id}/consents:
     post:
       operationId: declareArtistConsent
@@ -12307,6 +12532,13 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: preview_edge
+        required: false
+        description: Long edge of an authorized generated portrait derivative in pixels.
+        schema:
+          type: integer
+          enum: [640, 1280]
       responses:
         '200':
           description: 按当前权限返回实际记录；外部服务、页面验收和正式启用另行确认。
@@ -12317,6 +12549,10 @@ paths:
               $ref: '#/components/headers/NoStore'
           content:
             application/octet-stream:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
               schema:
                 type: string
                 format: binary
@@ -36985,7 +37221,7 @@ paths:
     get:
       operationId: P3GetFoundation
       summary: Get Foundation
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: person_id
@@ -37025,7 +37261,7 @@ paths:
     put:
       operationId: P3SaveFoundation
       summary: Save Foundation
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: person_id
@@ -37083,7 +37319,7 @@ paths:
     get:
       operationId: P3ListCards
       summary: List Cards
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: person_id
@@ -37136,7 +37372,7 @@ paths:
     post:
       operationId: P3SubmitCard
       summary: Submit Card
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: person_id
@@ -37174,6 +37410,8 @@ paths:
           $ref: '#/components/responses/P3Error'
         '503':
           $ref: '#/components/responses/P3Error'
+        '412':
+          $ref: '#/components/responses/P3Error'
       requestBody:
         required: true
         content:
@@ -37184,7 +37422,7 @@ paths:
     get:
       operationId: P3GetCardForReview
       summary: Get Card For Review
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37219,7 +37457,7 @@ paths:
     post:
       operationId: P3DecideCard
       summary: Decide Card
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37271,7 +37509,7 @@ paths:
     get:
       operationId: P3GetPortraits
       summary: Get Portraits
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: person_id
@@ -37311,7 +37549,7 @@ paths:
     post:
       operationId: P3RequestPortraits
       summary: Request Portraits
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: person_id
@@ -37355,11 +37593,117 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/P3PortraitInput'
+  /api/v1/artists/people/{person_id}/avatars/{avatar_id}/portraits/supplements:
+    post:
+      operationId: P3SupplementPortraits
+      summary: Replace eligible reference photos without generation
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      parameters:
+      - in: path
+        name: person_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: avatar_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3PortraitResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '412':
+          $ref: '#/components/responses/P3Error'
+        '428':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/P3PortraitSupplementInput'
+  /api/v1/artists/people/{person_id}/avatars/{avatar_id}/portraits/resume:
+    post:
+      operationId: P3ResumePortraits
+      summary: Resume a persisted waiting portrait group
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      parameters:
+      - in: path
+        name: person_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: avatar_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3PortraitResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '412':
+          $ref: '#/components/responses/P3Error'
+        '428':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/P3EmptyInput'
   /api/v1/artists/phase3/portrait-groups/{record_id}:
     get:
       operationId: P3GetPortraitsForReview
       summary: Get Portraits For Review
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37394,7 +37738,7 @@ paths:
     post:
       operationId: P3DecidePortrait
       summary: Decide Portrait
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37446,7 +37790,7 @@ paths:
     get:
       operationId: P3ReviewQueue
       summary: Review Queue
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: query
         name: kind
@@ -37496,7 +37840,7 @@ paths:
     get:
       operationId: P3ServiceStates
       summary: Service States
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - $ref: '#/components/parameters/ActingParty'
       responses:
@@ -37525,7 +37869,7 @@ paths:
     get:
       operationId: P3AssigneeOptions
       summary: Assignee Options
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37569,11 +37913,62 @@ paths:
           $ref: '#/components/responses/P3Error'
         '503':
           $ref: '#/components/responses/P3Error'
+  /api/v1/production/projects/{record_id}/handover/material-options:
+    get:
+      operationId: P3MaterialOptions
+      summary: Project-authorized handover material options
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      parameters:
+      - in: path
+        name: record_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ActingParty'
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+      - in: query
+        name: mode
+        schema: {type: string, enum: [DIRECT, OPERATOR_ASSISTED]}
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3MaterialOptionsResponse'
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
   /api/v1/production/projects/{record_id}/handover:
     get:
       operationId: P3GetHandover
       summary: Get Handover
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37607,7 +38002,7 @@ paths:
     put:
       operationId: P3SaveHandover
       summary: Save Handover
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37659,7 +38054,7 @@ paths:
     post:
       operationId: P3HandoverEvent
       summary: Handover Event
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37711,7 +38106,7 @@ paths:
     get:
       operationId: P3DownloadMaterial
       summary: Download Material
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37726,6 +38121,13 @@ paths:
           type: string
           format: uuid
       - $ref: '#/components/parameters/ActingParty'
+      - in: header
+        name: Range
+        required: false
+        description: One byte range. Authorization is checked for each request.
+        schema:
+          type: string
+          maxLength: 80
       responses:
         '200':
           description: Success
@@ -37734,9 +38136,15 @@ paths:
               $ref: '#/components/headers/RequestId'
           content:
             application/octet-stream:
-              schema:
-                type: string
-                format: binary
+              schema: {type: string, format: binary}
+            image/*:
+              schema: {type: string, format: binary}
+            video/*:
+              schema: {type: string, format: binary}
+            audio/*:
+              schema: {type: string, format: binary}
+            application/pdf:
+              schema: {type: string, format: binary}
         '400':
           $ref: '#/components/responses/P3Error'
         '401':
@@ -37756,16 +38164,95 @@ paths:
               $ref: '#/components/headers/RequestId'
           content:
             application/octet-stream:
-              schema:
-                type: string
-                format: binary
+              schema: {type: string, format: binary}
+            image/*:
+              schema: {type: string, format: binary}
+            video/*:
+              schema: {type: string, format: binary}
+            audio/*:
+              schema: {type: string, format: binary}
+            application/pdf:
+              schema: {type: string, format: binary}
+        '416':
+          $ref: '#/components/responses/P3Error'
+  /api/v1/artists/phase3/review-assets/{record_id}/{asset_id}:
+    get:
+      operationId: P3DownloadReviewAsset
+      summary: Download private asset belonging to the review record
+      x-actor-scope: ACCOUNT_OR_AUTHORIZED_REVIEWER
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      parameters:
+      - in: path
+        name: record_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: asset_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: Range
+        required: false
+        description: One byte range. Authorization is checked for each request.
+        schema:
+          type: string
+          maxLength: 80
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+            image/*:
+              schema: {type: string, format: binary}
+            video/*:
+              schema: {type: string, format: binary}
+            audio/*:
+              schema: {type: string, format: binary}
+            application/pdf:
+              schema: {type: string, format: binary}
+        '400':
+          $ref: '#/components/responses/P3Error'
+        '401':
+          $ref: '#/components/responses/P3Error'
+        '403':
+          $ref: '#/components/responses/P3Error'
+        '404':
+          $ref: '#/components/responses/P3Error'
+        '409':
+          $ref: '#/components/responses/P3Error'
+        '503':
+          $ref: '#/components/responses/P3Error'
+        '206':
+          description: Success
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+            image/*:
+              schema: {type: string, format: binary}
+            video/*:
+              schema: {type: string, format: binary}
+            audio/*:
+              schema: {type: string, format: binary}
+            application/pdf:
+              schema: {type: string, format: binary}
         '416':
           $ref: '#/components/responses/P3Error'
   /api/v1/media/transfers:
     post:
       operationId: P3StartTransfer
       summary: Start Transfer
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - $ref: '#/components/parameters/ActingParty'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -37801,7 +38288,7 @@ paths:
     get:
       operationId: P3GetTransfer
       summary: Get Transfer
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37836,7 +38323,7 @@ paths:
     post:
       operationId: P3PreparePart
       summary: Prepare Part
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37888,7 +38375,7 @@ paths:
     post:
       operationId: P3CompleteTransfer
       summary: Complete Transfer
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -37941,7 +38428,7 @@ paths:
     post:
       operationId: P3CancelTransfer
       summary: Cancel Transfer
-      x-implementation-status: NOT_IMPLEMENTED
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
       parameters:
       - in: path
         name: record_id
@@ -38283,6 +38770,14 @@ components:
       - consent_id
       - source_note
       properties:
+        replacement:
+          description: For supplements to an existing returned record only.
+          type: object
+          additionalProperties: false
+          required: [record_id, object_version]
+          properties:
+            record_id: {type: string, format: uuid}
+            object_version: {type: integer, minimum: 1}
         photo_asset_ids:
           type: array
           items:
@@ -38392,6 +38887,22 @@ components:
         consent_id:
           type: string
           format: uuid
+    P3PortraitSupplementInput:
+      type: object
+      additionalProperties: false
+      required: [reference_assets]
+      properties:
+        reference_assets:
+          type: object
+          additionalProperties: false
+          minProperties: 1
+          properties:
+            FRONT_HALF: {type: string, format: uuid}
+            FRONT_FULL: {type: string, format: uuid}
+            SIDE_HEAD: {type: string, format: uuid}
+    P3EmptyInput:
+      type: object
+      additionalProperties: false
     P3PortraitAttempt:
       type: object
       additionalProperties: false
@@ -38524,9 +39035,27 @@ components:
             - APPROVE
             - RETURN
             - REGENERATE
+            - RECHECK
           minItems: 0
-          maxItems: 3
+          maxItems: 4
           uniqueItems: true
+        replaceable_positions:
+          type: array
+          uniqueItems: true
+          items: {type: string, enum: [FRONT_HALF, FRONT_FULL, SIDE_HEAD]}
+        suggested_cover_asset_id:
+          description: Private FRONT_HALF suggestion. Public use requires existing consent and listing approval.
+          type: [string, 'null']
+          format: uuid
+        reference_assets:
+          description: Visible to an independent content reviewer only.
+          type: object
+          additionalProperties: false
+          required: [FRONT_HALF, FRONT_FULL, SIDE_HEAD]
+          properties:
+            FRONT_HALF: {type: string, format: uuid}
+            FRONT_FULL: {type: string, format: uuid}
+            SIDE_HEAD: {type: string, format: uuid}
     P3PortraitDecision:
       type: object
       additionalProperties: false
@@ -38547,6 +39076,7 @@ components:
           - APPROVE
           - RETURN
           - REGENERATE
+          - RECHECK
         reason:
           type: string
           minLength: 1
@@ -38582,8 +39112,11 @@ components:
         asset_id:
           type: string
           format: uuid
-        consent_id:
+        source_kind:
           type: string
+          enum: [ARTIST_VARIANT, PROJECT_SCRIPT, STORY_ATTACHMENT]
+        consent_id:
+          type: [string, 'null']
           format: uuid
         variant_id:
           type: string
@@ -38592,6 +39125,77 @@ components:
           type: string
           minLength: 1
           maxLength: 120
+    P3HandoverMaterial:
+      type: object
+      additionalProperties: false
+      required:
+      - asset_id
+      - consent_id
+      - variant_id
+      - title
+      properties:
+        asset_id:
+          type: string
+          format: uuid
+        source_kind:
+          type: string
+          enum: [ARTIST_VARIANT, PROJECT_SCRIPT, STORY_ATTACHMENT]
+        consent_id:
+          type: [string, 'null']
+          format: uuid
+        variant_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        content_sha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          readOnly: true
+    P3MaterialOption:
+      type: object
+      additionalProperties: false
+      required:
+      - asset_id
+      - consent_id
+      - variant_id
+      - title
+      - media_type
+      - byte_size
+      properties:
+        asset_id:
+          type: string
+          format: uuid
+        source_kind:
+          type: string
+          enum: [ARTIST_VARIANT, PROJECT_SCRIPT, STORY_ATTACHMENT]
+        consent_id:
+          type: [string, 'null']
+          format: uuid
+        variant_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        media_type: {type: string, minLength: 1}
+        byte_size: {type: integer, minimum: 1}
+        content_sha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          readOnly: true
+    P3MaterialOptions:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/P3MaterialOption'}
+        next_cursor: {type: [string, 'null'], format: uuid}
     P3HandoverInput:
       type: object
       additionalProperties: false
@@ -38719,8 +39323,8 @@ components:
         materials:
           type: array
           items:
-            $ref: '#/components/schemas/P3Material'
-          minItems: 1
+            $ref: '#/components/schemas/P3HandoverMaterial'
+          minItems: 0
           maxItems: 30
         events:
           type: array
@@ -39020,6 +39624,17 @@ components:
                 $ref: '#/components/schemas/P3Card'
               minItems: 0
               maxItems: 100
+            archive_grants:
+              description: Current avatar archive authorization choices on the first page. Evidence and terms stay private.
+              type: array
+              maxItems: 100
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, valid_until]
+                properties:
+                  id: {type: string, format: uuid}
+                  valid_until: {type: string, format: date-time}
             next_cursor:
               anyOf:
               - type: string
@@ -39065,6 +39680,17 @@ components:
               - type: string
                 format: uuid
               - type: 'null'
+    P3MaterialOptionsResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          $ref: '#/components/schemas/P3MaterialOptions'
     P3HandoverResponse:
       type: object
       additionalProperties: false
@@ -41514,6 +42140,12 @@ components:
         content_sha256:
           type: string
           pattern: ^[a-f0-9]{64}$
+        portrait_preview_sizes:
+          description: Available JPEG derivatives for an approved generated portrait.
+          type: array
+          items:
+            type: integer
+          const: [640, 1280]
         media_kind:
           type: string
           enum:
@@ -54093,6 +54725,105 @@ components:
           - NOT_READY
       description: Process-required dependencies only. Optional/unapproved business providers disable their own
         capability, not the whole API; no secret dependency details in public output.
+    ArtistNativeIdentityInput:
+      type: object
+      additionalProperties: false
+      required: [name, id_number, consent_version]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          writeOnly: true
+        id_number:
+          type: string
+          pattern: '^[0-9]{17}[0-9Xx]$'
+          writeOnly: true
+        consent_version:
+          const: PM04_ACTIVE_LIVENESS_TRIAL_V1
+    ArtistNativeIdentityResponse:
+      type: object
+      additionalProperties: false
+      required: [meta, data]
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          type: object
+          additionalProperties: false
+          required: [available, session]
+          properties:
+            available:
+              type: boolean
+            session:
+              type: [object, 'null']
+              additionalProperties: false
+              required: [id, status, expires_at, artist_record_id]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                status:
+                  enum: [STARTING, READY, UNKNOWN, VERIFIED, REJECTED, EXPIRED]
+                expires_at:
+                  type: string
+                  format: date-time
+                artist_record_id:
+                  type: [string, 'null']
+                  format: uuid
+            capture:
+              description: 只在首次会话签发返回的短时 SDK 参数
+              type: object
+              additionalProperties: false
+              required: [token, client_config, access_key, secret_key, session_token]
+              properties:
+                token:
+                  type: string
+                client_config:
+                  type: string
+                access_key:
+                  type: string
+                secret_key:
+                  type: string
+                session_token:
+                  type: string
+    OrdinaryIdentityVerificationInput:
+      type: object
+      additionalProperties: false
+      required: [name, id_number, consent_version]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          writeOnly: true
+        id_number:
+          type: string
+          pattern: '^[0-9]{17}[0-9Xx]$'
+          writeOnly: true
+        consent_version:
+          type: string
+          const: PM04_TWO_FACTOR_TRIAL_20261208
+    OrdinaryIdentityVerificationResponse:
+      type: object
+      additionalProperties: false
+      required: [meta, data]
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          type: object
+          additionalProperties: false
+          required: [available, outcome, attempt_id]
+          properties:
+            available:
+              type: boolean
+            outcome:
+              type: string
+              enum: [NOT_STARTED, UNKNOWN, MATCH, MISMATCH]
+            attempt_id:
+              type: [string, 'null']
+              format: uuid
     AccountResponse:
       type: object
       additionalProperties: false

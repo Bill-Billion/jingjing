@@ -8,12 +8,12 @@ const { error } = require('../party/policy');
 const { previewMarking, embedComment, readComment } = require('./cover-marking');
 const sha = value => createHash('sha256').update(value).digest('hex');
 const inputOptions = ['-protocol_whitelist', 'file,pipe', '-format_whitelist', 'mov', '-enable_drefs', '0'];
-function videoInfo(info) {
+function videoInfo(info,{maxDurationSeconds=1800}={}) {
   const videos = info.streams?.filter(x => x.codec_type === 'video') || [];
   const audio = info.streams?.filter(x => x.codec_type === 'audio') || [];
   const duration = Number(info.format?.duration);
   if (videos.length !== 1 || audio.length > 1 || videos.length + audio.length !== info.streams.length ||
-      !info.format?.format_name?.split(',').includes('mp4') || !Number.isFinite(duration) || duration <= 0 || duration > 1800 ||
+      !info.format?.format_name?.split(',').includes('mp4') || !Number.isFinite(duration) || duration <= 0 || duration > maxDurationSeconds ||
       !Number.isInteger(videos[0].width) || !Number.isInteger(videos[0].height) ||
       videos[0].width < 1 || videos[0].height < 1 || videos[0].width > 4096 || videos[0].height > 4096) {
     throw error('MEDIA_FORMAT_UNSUPPORTED', 409);

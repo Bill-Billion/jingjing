@@ -14,6 +14,16 @@ import 'notices_api.dart';
 import 'notices_models.dart';
 import 'notices_submission.dart';
 
+bool noticeAcceptsSubmissions(Map<String, dynamic> notice, DateTime now) {
+  final start = DateTime.tryParse('${notice['valid_from']}');
+  final end = DateTime.tryParse('${notice['valid_until']}');
+  return notice['accept_submissions'] == true && start != null && end != null &&
+      !start.isAfter(now) && end.isAfter(now);
+}
+
+String _submissionAvailability(NoticePublic item) =>
+    noticeAcceptsSubmissions(item.notice, DateTime.now()) ? '接受投稿' : '当前不接受投稿';
+
 class NoticesPage extends StatelessWidget {
   const NoticesPage(
       {super.key,
@@ -366,54 +376,10 @@ class _NoticeScreenState extends State<_NoticeScreen> {
     await load();
   }
 
-  Widget _featuredNotice(NoticePublic item) => tradeSection('通告详情速览', [
-        LayoutBuilder(builder: (context, constraints) {
-          final compact = constraints.maxWidth < 300 ||
-              MediaQuery.textScalerOf(context).scale(14) / 14 > 1.2;
-          final information = Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${noticeTypes[item.notice['type']]} · ${item.notice['city']}',
-                    style: const TextStyle(color: AccountTheme.accent, fontSize: 12)),
-                const SizedBox(height: 12),
-                Text(item.notice['title'],
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, height: 1.4)),
-                const SizedBox(height: 12),
-                if (item.notice['details']['roles'] is String)
-                  Text(item.notice['details']['roles'],
-                      maxLines: 3, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AccountTheme.muted, height: 1.5)),
-                const SizedBox(height: 8),
-                Text('开始 ${tradeDate(item.notice['valid_from'])}',
-                    style: const TextStyle(fontSize: 12, color: AccountTheme.muted)),
-              ]));
-          Widget poster(double width) => Container(
-              width: width,
-              constraints: const BoxConstraints(minHeight: 220),
-              color: AccountTheme.selectedSurface,
-              alignment: Alignment.center,
-              padding: const EdgeInsets.all(16),
-              child: const Text('未提供海报', textAlign: TextAlign.center,
-                  style: TextStyle(color: AccountTheme.muted, fontSize: 12)));
-          return Container(
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(color: AccountTheme.surface,
-                  borderRadius: BorderRadius.circular(14)),
-              child: compact
-                  ? Column(crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [poster(constraints.maxWidth), information])
-                  : IntrinsicHeight(child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [poster(constraints.maxWidth * .56),
-                        Expanded(child: information)])));
-        }),
-        const Divider(height: 24),
+  Widget _featuredNotice(NoticePublic item) => tradeSection('公开通告', [
+        _noticeRow(item),
         Text(item.raw['official'] == true ? '平台官方发布' : '普通已审通告',
             style: const TextStyle(fontSize: 12, color: AccountTheme.muted)),
-        tradeFact('实际截止', tradeDate(item.notice['valid_until'])),
-        tradeButton('查看要求与投稿方式',
-            busy || api.pendingOperations.isNotEmpty ? null
-                : () => go('/notices/public?noticeId=${item.id}'), outline: true),
       ]);
 
   Widget _noticeDestinations() => LayoutBuilder(builder: (context, constraints) {
@@ -468,6 +434,11 @@ class _NoticeScreenState extends State<_NoticeScreen> {
                               style: const TextStyle(fontSize: 12,
                                   color: AccountTheme.muted, height: 1.5)),
                           const SizedBox(height: 8),
+                          Text(_submissionAvailability(item),
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600,
+                                  color: noticeAcceptsSubmissions(item.notice, DateTime.now())
+                                      ? AccountTheme.accent : AccountTheme.muted)),
+                          const SizedBox(height: 6),
                           Text(item.notice['description'], maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 13,
@@ -536,9 +507,9 @@ class _NoticeScreenState extends State<_NoticeScreen> {
                 kind: 'NOTICE',
                 targetId: n.id,
                 purchaseAction: FilledButton(
-                    onPressed: busy || n.notice['accept_submissions'] != true
+                    onPressed: busy || !noticeAcceptsSubmissions(n.notice, DateTime.now())
                         ? null : () => _chooseSubmission(n.id),
-                    child: Text(n.notice['accept_submissions'] == true
+                    child: Text(noticeAcceptsSubmissions(n.notice, DateTime.now())
                         ? '选择投稿方式' : '当前未开放投稿')))
             : widget.mode == 'records'
                 ? LayoutBuilder(builder: (context, constraints) {
@@ -653,32 +624,9 @@ class _NoticeScreenState extends State<_NoticeScreen> {
                 outline: true),
           ],
           if (n != null) ...[
-            LayoutBuilder(builder: (context, constraints) {
-              final compact = constraints.maxWidth < 340 ||
-                  MediaQuery.textScalerOf(context).scale(14) / 14 > 1.2;
-              final summary = Column(
-                  crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${noticeTypes[n.notice['type']]} / ${n.notice['city']}',
-                    style: const TextStyle(fontSize: 12, color: AccountTheme.accent)),
-                const SizedBox(height: 12),
-                Text(n.notice['title'], style: const TextStyle(
-                    fontSize: 24, fontWeight: FontWeight.w900, height: 1.4)),
-              ]);
-              if (compact) {
-                return Column(crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  summary,
-                  const SizedBox(height: 16),
-                  _noPoster(width: 112, height: 144),
-                ]);
-              }
-              return Row(crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                Expanded(child: summary),
-                const SizedBox(width: 16),
-                _noPoster(width: 112, height: 144),
-              ]);
-            }),
+            tradeHeading(n.notice['title'], eyebrow: '${noticeTypes[n.notice['type']]} · ${n.notice['city']}'),
+            tradeFact('截止时间', tradeDate(n.notice['valid_until'])),
+            tradeFact('投稿状态', _submissionAvailability(n)),
             const SizedBox(height: 24),
             tradeSection('通告要求', [
               Text(n.notice['description'],
@@ -711,7 +659,7 @@ class _NoticeScreenState extends State<_NoticeScreen> {
                   style: TextStyle(color: AccountTheme.muted, fontSize: 12, height: 1.6)),
             ]),
             tradeSection('招募与制作', [
-              tradeFact('公开投稿', n.notice['accept_submissions'] == true
+              tradeFact('公开投稿', noticeAcceptsSubmissions(n.notice, DateTime.now())
                   ? '接受投稿，提交时仍需核对原通告资格与有效期' : '未开放投稿'),
               const Text('暂未提供定角与拍摄进度。',
                   style: TextStyle(color: AccountTheme.muted, fontSize: 12, height: 1.6)),
@@ -722,8 +670,8 @@ class _NoticeScreenState extends State<_NoticeScreen> {
                 ? '此为平台官方发布；普通机构不能冒用官方身份。'
                 : '通告经独立审核。投稿仅单向递交，不自动付款、签约或开放私聊。'),
             _stageCard('下一步',
-                n.notice['accept_submissions'] == true ? '选择合适的投稿方式' : '查看公开信息',
-                n.notice['accept_submissions'] == true
+                noticeAcceptsSubmissions(n.notice, DateTime.now()) ? '选择合适的投稿方式' : '查看公开信息',
+                noticeAcceptsSubmissions(n.notice, DateTime.now())
                     ? '投递前需确认本人与形象授权，提交后可在“我的投稿与接收箱”查看结果。'
                     : '本通告未开放投稿，仅展示发布方提供的信息。',
                 icon: Icons.send_outlined),

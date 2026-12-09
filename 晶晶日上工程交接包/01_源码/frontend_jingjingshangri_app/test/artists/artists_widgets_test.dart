@@ -9,14 +9,17 @@ import 'package:provider/provider.dart';
 import 'package:jingjingshangri_app/account/account_session.dart';
 import 'package:jingjingshangri_app/account/read_failure_widgets.dart';
 import 'package:jingjingshangri_app/artists/artists_forms.dart';
+import 'package:jingjingshangri_app/artists/artists_files.dart';
 import 'package:jingjingshangri_app/artists/artists_pages.dart';
 import '../account/fake_account_api.dart';
 import '../navigation/app_navigation_test.dart' as nav;
 import 'artists_fixtures.dart';
 
 class Picker extends FilePickerPlatform {
-  Picker({this.name = 'consent.txt'});
+  Picker({this.name = 'consent.txt', this.ready});
   final String name;
+  final Future<void>? ready;
+  int opens = 0;
   @override
   Future<FilePickerResult?> pickFiles(
           {String? dialogTitle,
@@ -30,13 +33,16 @@ class Picker extends FilePickerPlatform {
           bool withReadStream = false,
           bool lockParentWindow = false,
           bool readSequential = false,
-          bool cancelUploadOnWindowBlur = true}) async =>
-      FilePickerResult([
-        PlatformFile(
-            name: name,
-            size: artistBytes.length,
-            readStream: Stream.value(artistBytes))
-      ]);
+          bool cancelUploadOnWindowBlur = true}) async {
+    opens++;
+    await ready;
+    return FilePickerResult([
+      PlatformFile(
+          name: name,
+          size: artistBytes.length,
+          readStream: Stream.value(artistBytes))
+    ]);
+  }
 }
 
 Future<void> host(WidgetTester t, AccountSession s, Widget child) async {
@@ -102,6 +108,96 @@ Future<void> dateInput(WidgetTester t, String key, DateTime value) async {
 }
 
 void main() {
+  testWidgets('数字人原页重开后继续等待任务，未知回包先重读再以原键恢复', (t) async {
+    final path = '$artistRoot/people/$personKey/avatars/$avatarKey/portraits';
+    final requests = <String>[];
+    String? sentKey;
+    var writes = 0, supplements = 0;
+    final group = {
+      'id': recordKey,
+      'person_id': personKey,
+      'avatar_id': avatarKey,
+      'object_version': 7,
+      'source_version': 1,
+      'status': 'WAITING_SERVICE',
+      'slots': [
+        {'position': 'FRONT_HALF', 'state': 'WAITING_SERVICE', 'attempts': []},
+        {'position': 'FRONT_FULL', 'state': 'WAITING_SERVICE', 'attempts': []},
+        {'position': 'SIDE_HEAD', 'state': 'WAITING_SERVICE', 'attempts': []},
+      ],
+      'replaceable_positions': ['FRONT_HALF'],
+    };
+    final meta = {
+      'request_id': 'portrait-resume-test',
+      'actor': {'account_id': accountId},
+      'acting_party': personId,
+    };
+    final adapter = artistAdapter(override: (r) {
+      if (r.path == path) {
+        requests.add('GET');
+        return envelopeWithMeta(group, meta);
+      }
+      if (r.path == '$path/supplements') {
+        requests.add('SUPPLEMENT');
+        supplements++;
+        expect(r.headers['X-Acting-Party'], personId);
+        expect(r.headers['If-Match'], '"7"');
+        expect(r.data, {'reference_assets': {'FRONT_HALF': assetKey}});
+        return envelopeWithMeta(group, meta);
+      }
+      if (r.path == '$artistRoot/assets/$assetKey') {
+        return envelope(assetData(bytes: artistBytes, purpose: 'AVATAR_MATERIAL')
+          ..['media_type'] = 'image/jpeg');
+      }
+      if (r.path == '$path/resume') {
+        requests.add('POST');
+        expect(r.headers['X-Acting-Party'], personId);
+        expect(r.headers['If-Match'], '"7"');
+        expect(r.data, isEmpty);
+        final key = r.headers['Idempotency-Key'] as String;
+        if (++writes == 1) {
+          sentKey = key;
+          return envelope({'code': 'COMMIT_OUTCOME_UNKNOWN'}, status: 503, error: true);
+        }
+        expect(key, sentKey);
+        return envelopeWithMeta(group, meta);
+      }
+      if (r.path.endsWith('/foundation')) return envelopeWithMeta(null, meta);
+      if (r.path.endsWith('/card-imports')) {
+        return envelopeWithMeta({'items': [], 'next_cursor': null}, meta);
+      }
+      if (r.path.endsWith('/phase3/services')) {
+        return envelopeWithMeta({'image_generation': 'WAITING_APPROVAL'}, meta);
+      }
+      return null;
+    });
+    final session = (await t.runAsync(() => artistSession(adapter)))!;
+    const route = '/artists/avatar?personId=$personKey&avatarId=$avatarKey';
+    await nav.openApp(t, session, route: route);
+    await show(t, find.text('核对原任务并继续'));
+    expect(requests, ['GET']);
+    await t.pumpWidget(const SizedBox.shrink());
+    await nav.openApp(t, session, route: route);
+    await show(t, find.text('替换正面半身参考图'));
+    expect(find.text('替换正面全身参考图'), findsNothing);
+    await press(t, find.text('核对原任务并继续'));
+    await press(t, find.text('恢复原材料、请求编号及版本'));
+    expect(requests, ['GET', 'GET', 'GET', 'POST', 'GET', 'POST']);
+    expect(writes, 2);
+    await show(t, find.text('核对原任务并继续'));
+    expect(find.textContaining('等待服务条件'), findsWidgets);
+    expect(find.textContaining('整组已交付'), findsNothing);
+    final picker = t.widget<ArtistFiles>(find.byWidgetPredicate(
+        (widget) => widget is ArtistFiles && widget.portraitSlot == '$avatarKey:FRONT_HALF'));
+    // The JPEG bridge is exercised independently. Deliver its private asset ID here.
+    picker.onChanged!([assetKey]);
+    await t.pumpAndSettle();
+    await press(t, find.text('提交已选参考图补件'));
+    expect(requests.sublist(6), ['GET', 'SUPPLEMENT']);
+    expect(supplements, 1);
+    expect(writes, 2);
+    expect(t.takeException(), isNull);
+  });
   testWidgets('公开艺人目录503用C06且返回保留城市标签，重读不创建业务', (t) async {
     var failed = true;
     final a = artistAdapter(
@@ -181,6 +277,10 @@ void main() {
     expect(find.byType(CheckboxListTile), findsNothing);
     await input(t, 'reason', '按本次意见补充全身照。');
     await press(t, find.byKey(const ValueKey('artist-upload-REVIEW_EVIDENCE')));
+    final upload = a.requests.singleWhere(
+        (r) => r.method == 'POST' && r.path == '$artistRoot/people/$personKey/assets');
+    expect(upload.queryParameters['purpose'], 'REVIEW_EVIDENCE');
+    expect(upload.data, artistBytes);
     await press(t, find.byKey(const ValueKey('artist-submit')));
     await press(t, find.text('确认办理'));
     final write = a.requests.singleWhere((r) => r.path == path);
@@ -414,6 +514,11 @@ void main() {
     await input(t, 'terms', '本人仅同意用于这个私人档案。');
     await press(
         t, find.byKey(const ValueKey('artist-upload-CONSENT_EVIDENCE')));
+    final upload = a.requests.singleWhere(
+        (r) => r.method == 'POST' && r.path == '$artistRoot/people/$personKey/assets');
+    expect(upload.headers['X-Acting-Party'], personId);
+    expect(upload.queryParameters['purpose'], 'CONSENT_EVIDENCE');
+    expect(upload.data, artistBytes);
     await press(t, find.byKey(const ValueKey('artist-submit')));
     final dialog = find.byType(AlertDialog);
     expect(find.text('确认本次授权'), findsOneWidget);
@@ -434,6 +539,28 @@ void main() {
         DateTime(2026, 1, 1, 9).toUtc().toIso8601String());
     expect(r.data['consent']['valid_until'],
         DateTime(2030, 1, 1, 9).toUtc().toIso8601String());
+    expect(t.takeException(), isNull);
+  });
+  testWidgets('授权选择器打开时禁止重复选择，撤权后迟到文件不上传', (t) async {
+    final selection = Completer<void>();
+    final oldPicker = FilePickerPlatform.instance;
+    final picker = Picker(ready: selection.future);
+    FilePickerPlatform.instance = picker;
+    addTearDown(() => FilePickerPlatform.instance = oldPicker);
+    final adapter = artistAdapter();
+    final session = (await t.runAsync(() => artistSession(adapter)))!;
+    await nav.openApp(t, session,
+        route: '/artists/form?mode=CONSENT&personId=$personKey&avatarId=$avatarKey');
+    final button = find.byKey(const ValueKey('artist-upload-CONSENT_EVIDENCE'));
+    await press(t, button);
+    expect(picker.opens, 1);
+    expect(t.widget<OutlinedButton>(button).onPressed, isNull);
+    session.denyArtists();
+    selection.complete();
+    await nav.frames(t);
+    expect(adapter.requests.where((r) =>
+        r.method == 'POST' && r.path == '$artistRoot/people/$personKey/assets'),
+        isEmpty);
     expect(t.takeException(), isNull);
   });
   testWidgets('412保留原因，显式核对新版本后才按新版本再次提交', (t) async {

@@ -104,10 +104,10 @@
       "note": "安装或引用不证明实际向第三方传输数据；未据此宣布已合规或已开通"
     },
     {
-      "name": "ali-oss",
-      "locked_version": "6.23.0",
-      "declared_range": "6.23.0",
-      "purpose_from_code": "私有文件存储适配器",
+      "name": "@volcengine/tos-sdk",
+      "locked_version": "2.9.1",
+      "declared_range": "2.9.1",
+      "purpose_from_code": "火山引擎私有 TOS 存储、分片续传及短效读取适配器",
       "source_references": [
         "src/modules/providers/private-storage.js"
       ],
@@ -362,7 +362,7 @@
         "src/modules/providers/private-storage.js",
         "src/modules/works/assets.js"
       ],
-      "recipient": "已配置OSS私有桶",
+      "recipient": "火山引擎上海私有 TOS 存储桶",
       "fields": [
         "文件字节",
         "服务器生成的私有对象键",
@@ -370,24 +370,40 @@
       ],
       "gate": "归属权限、私有ACL、禁止覆盖、服务验证记录",
       "retention": "当前对象删除结果与历史版本/备份分别核对",
-      "live_status": "本轮使用隔离存储测试"
+      "live_status": "已实测合成小样、500 MB 和 2 GB 分片传输。部署性能、生命周期和第三方义务留后续核验"
     },
     {
       "name": "文件内容机审",
       "sources": [
         "src/modules/media/moderation-provider.js",
         "src/modules/media/service.js",
-        "src/modules/media/moderation-audio.js"
+        "src/modules/media/moderation-audio.js",
+        "src/modules/media/moderation-volc.js"
       ],
-      "recipient": "可选阿里云内容审核，未代替甲方选定产品",
+      "recipient": "当前试测使用火山内容风险识别；保留既有阿里云 Green 适配",
       "fields": [
-        "文本内容或私有OSS桶/对象/地域",
+        "文本内容或供审核方短期读取同件原件的私有文件地址",
         "服务器生成的任务关联编号",
         "服务代码"
       ],
       "gate": "默认关闭；生效规则明确供应商；配置与服务验证均一致",
       "retention": "本地保留精简判定、请求/任务编号和覆盖数量/时长等结构，不保存原始风险正文；供应商保留待产品条款确认",
-      "live_status": "未开通实测；请求和返回使用合成替身测试"
+      "live_status": "火山文本、图片、独立音频、视频合成小样实测；大视频送审边界和正式条款待核"
+    },
+    {
+      "name": "账户二要素试测",
+      "sources": [
+        "src/modules/auth/ordinary-identity.js",
+        "src/modules/providers/volc-identity-two-factor.js"
+      ],
+      "recipient": "火山业务安全身份要素核验",
+      "fields": [
+        "同意参加的成年本人姓名和身份证号",
+        "提交时间和应用及服务识别信息"
+      ],
+      "gate": "默认关闭，仅限获准的隔离账号。本人单独同意，成年及校验位预检，批次最多六次",
+      "retention": "本地表只保存核验结果、请求号、同意记录及防重放消息认证码。试测后按项目确认的时限清理",
+      "live_status": "一笔获准的成年本人真实二要素核验取得一致回执；正式上线及合规审阅仍待确认"
     },
     {
       "name": "视频水印与AI标识",
@@ -395,7 +411,7 @@
         "src/modules/media/marking.js",
         "src/modules/media/service.js"
       ],
-      "recipient": "本机FFmpeg进程，随后私有OSS",
+      "recipient": "本机 FFmpeg 进程，随后私有 TOS",
       "fields": [
         "授权源视频",
         "已审核标识文本",
@@ -514,16 +530,20 @@
     {
       "name": "实名与活体绑定入口",
       "sources": [
+        "src/modules/artists/native-identity.js",
+        "src/modules/providers/volc-identity-native.js",
         "src/modules/artists/identity-provider.js",
         "src/modules/governance/business-gate.js"
       ],
-      "recipient": "尚未选定并绑定具体实名/活体产品",
+      "recipient": "火山引擎身份认证增强版，限获准成年人的有源活体隔离试测；正式环境仍未绑定",
       "fields": [
-        "尚未落实供应商请求字段，不能据通用verify接口声称已提交身份资料"
+        "本人姓名、身份证号，经单独同意在试测 App 提交",
+        "活体所需人脸影像由 SDK 采集并提交供应商",
+        "一次性核身令牌、短期凭据、请求编号及核验结论"
       ],
-      "gate": "默认未实现；受信服务端绑定、同环境/配置验证、原请求恢复能力是前提；HTTP请求不能自选绑定",
-      "retention": "具体产品、授权及回执保留规则待确认；不填写虚构期限",
-      "live_status": "默认拒绝与合成绑定隔离检查；未调用真实实名/活体"
+      "gate": "试测环境、获准成年本人账号、近期手机号登录、截止时间、独立同意和次数限制；服务端查询原令牌并核验供应商结论，客户端回调不能授予资格",
+      "retention": "姓名及身份证号不落库，服务端只保留短期加密令牌及业务结论；查询不索取人脸图或视频。正式保留期限和供应商处理条款待审",
+      "live_status": "AssumeRole 已验证，增强版真实活体仍待角色业务策略挂载及 Android 真机操作"
     },
     {
       "name": "自动电子签启用检查",

@@ -1,9 +1,9 @@
 'use strict';
 const { descriptor, assertUsable, failure } = require('./readiness');
 const { createLogger } = require('../../infrastructure/observability');
-const methods = Object.freeze({ IdentityProvider:['verify'],PaymentProvider:['create','query','refund'],ObjectStorageProvider:['put','get','sign','remove'],
+const methods = Object.freeze({ IdentityProvider:['verify'],PaymentProvider:['create','query','refund'],ObjectStorageProvider:['put','get','sign','remove','begin','parts','signPart','complete','abort','stream','putFile'],
   ModerationProvider:['inspect'],DigitalHumanProvider:['submit','query'],ESignProvider:['create','query'],SmsProvider:['send'] });
-function createAdapter({ provider, repository, inspect, operations = {}, logger = createLogger(), timeoutMs = 15000 }) {
+function createAdapter({ provider, repository, inspect, checkReadiness, operations = {}, logger = createLogger(), timeoutMs = 15000 }) {
   const identity = descriptor(provider);
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000) throw failure('INVALID_PROVIDER_TIMEOUT');
   return Object.freeze({
@@ -17,7 +17,10 @@ function createAdapter({ provider, repository, inspect, operations = {}, logger 
         logger.warn('provider_call_blocked', { ...meta, error_code:'PROVIDER_OPERATION_NOT_IMPLEMENTED' });
         throw failure('PROVIDER_OPERATION_NOT_IMPLEMENTED');
       }
-      try { await assertUsable(repository, identity, await this.inspect()); }
+      try {
+        if (checkReadiness) await checkReadiness();
+        else await assertUsable(repository, identity, await this.inspect());
+      }
       catch (cause) {
         const known = ['PROVIDER_NOT_IMPLEMENTED','PROVIDER_NOT_CONFIGURED','PROVIDER_ENVIRONMENT_NOT_VERIFIED','PROVIDER_NOT_VERIFIED','PROVIDER_CONFIGURATION_CHANGED','VERIFICATION_EVIDENCE_REQUIRED'];
         const code = known.includes(cause?.code) ? cause.code : 'PROVIDER_STATE_UNAVAILABLE';

@@ -17,6 +17,7 @@ import 'support/collections.dart';
 import 'support/tickets.dart';
 import 'discovery/public_discovery.dart';
 import 'operations/identity_notifications.dart';
+import 'pages/identity/ordinary_identity_page.dart';
 import 'account/business_library.dart';
 import 'customization/customization_page.dart';
 import 'licensing/license_pages.dart';
@@ -193,12 +194,16 @@ class JingjingShangriApp extends StatelessWidget {
               '/finance/dispute/new' => FinanceFormPage(
                   mode: 'DISPUTE', id: uri.queryParameters['recordId'] ?? ''),
               '/finance/notifications' => const FinanceNotificationsPage(),
+              '/identity/ordinary' => const OrdinaryIdentityPage(),
               '/identity' ||
               '/my-humans' ||
               '/artists' =>
                 const ArtistPeoplePage(),
               '/artists/person' => ArtistPersonPage(
                   personId: uri.queryParameters['personId'] ?? ''),
+              '/artists/avatar' => ArtistAvatarPage(
+                  personId: uri.queryParameters['personId'] ?? '',
+                  avatarId: uri.queryParameters['avatarId'] ?? ''),
               '/artists/records' => ArtistRecordsPage(
                   personId: uri.queryParameters['personId'] ?? '',
                   kind: uri.queryParameters['kind'] ?? 'CONSENT'),

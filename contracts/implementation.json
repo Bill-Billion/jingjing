@@ -1,9 +1,37 @@
 {
-  "version": "0.31.83-rc.1",
+  "version": "0.31.85-rc.1",
   "isolated_tested_operations": [
+    "P3SupplementPortraits",
+    "P3ResumePortraits",
+    "P3MaterialOptions",
+    "P3CompleteTransfer",
+    "P3PreparePart",
+    "P3DownloadMaterial",
+    "P3HandoverEvent",
+    "P3SaveHandover",
+    "P3DecidePortrait",
+    "P3GetHandover",
+    "P3AssigneeOptions",
+    "P3ServiceStates",
+    "P3CancelTransfer",
+    "P3DecideCard",
+    "P3DownloadReviewAsset",
+    "P3GetCardForReview",
+    "P3GetFoundation",
+    "P3GetPortraits",
+    "P3GetPortraitsForReview",
+    "P3GetTransfer",
+    "P3ListCards",
+    "P3RequestPortraits",
+    "P3ReviewQueue",
+    "P3SaveFoundation",
+    "P3StartTransfer",
+    "P3SubmitCard",
     "createSmsChallenge",
     "createSession",
     "getCurrentAccount",
+    "getOrdinaryIdentityVerification",
+    "submitOrdinaryIdentityVerification",
     "listMyParties",
     "getParty",
     "updatePartyDisplayName",
@@ -182,6 +210,9 @@
     "getArtistRecord",
     "createArtistAvatar",
     "verifyArtistIdentity",
+    "getArtistNativeIdentity",
+    "startArtistNativeIdentity",
+    "queryArtistNativeIdentity",
     "declareArtistConsent",
     "createArtistDelegation",
     "createArtistVariant",
@@ -1627,7 +1658,7 @@
     "production_enabled": false
   },
   "pm04_phase3": {
-    "contract_revision": "0.31.83-rc.1",
+    "contract_revision": "0.31.85-rc.1",
     "archive_base": "534222fc",
     "shared_source": "6ef624c48341f0db70ff200e9dfed3a4686ae366",
     "operations": [
@@ -1635,135 +1666,160 @@
         "operation_id": "P3GetFoundation",
         "method": "GET",
         "path": "/api/v1/artists/people/{person_id}/avatars/{avatar_id}/foundation",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3SaveFoundation",
         "method": "PUT",
         "path": "/api/v1/artists/people/{person_id}/avatars/{avatar_id}/foundation",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3ListCards",
         "method": "GET",
         "path": "/api/v1/artists/people/{person_id}/avatars/{avatar_id}/card-imports",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3SubmitCard",
         "method": "POST",
         "path": "/api/v1/artists/people/{person_id}/avatars/{avatar_id}/card-imports",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3GetCardForReview",
         "method": "GET",
         "path": "/api/v1/artists/phase3/card-imports/{record_id}",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3DecideCard",
         "method": "POST",
         "path": "/api/v1/artists/phase3/card-imports/{record_id}/decisions",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3GetPortraits",
         "method": "GET",
         "path": "/api/v1/artists/people/{person_id}/avatars/{avatar_id}/portraits",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3RequestPortraits",
         "method": "POST",
         "path": "/api/v1/artists/people/{person_id}/avatars/{avatar_id}/portraits",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3GetPortraitsForReview",
         "method": "GET",
         "path": "/api/v1/artists/phase3/portrait-groups/{record_id}",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3DecidePortrait",
         "method": "POST",
         "path": "/api/v1/artists/phase3/portrait-groups/{record_id}/decisions",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3ReviewQueue",
         "method": "GET",
         "path": "/api/v1/artists/phase3/reviews",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3ServiceStates",
         "method": "GET",
         "path": "/api/v1/artists/phase3/services",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3AssigneeOptions",
         "method": "GET",
         "path": "/api/v1/production/projects/{record_id}/assignee-options",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3GetHandover",
         "method": "GET",
         "path": "/api/v1/production/projects/{record_id}/handover",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3SaveHandover",
         "method": "PUT",
         "path": "/api/v1/production/projects/{record_id}/handover",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3HandoverEvent",
         "method": "POST",
         "path": "/api/v1/production/projects/{record_id}/handover/events",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3DownloadMaterial",
         "method": "GET",
         "path": "/api/v1/production/projects/{record_id}/handover/materials/{asset_id}/content",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
+      },
+      {
+        "operation_id": "P3DownloadReviewAsset",
+        "method": "GET",
+        "path": "/api/v1/artists/phase3/review-assets/{record_id}/{asset_id}",
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3StartTransfer",
         "method": "POST",
         "path": "/api/v1/media/transfers",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3GetTransfer",
         "method": "GET",
         "path": "/api/v1/media/transfers/{record_id}",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3PreparePart",
         "method": "POST",
         "path": "/api/v1/media/transfers/{record_id}/parts",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3CompleteTransfer",
         "method": "POST",
         "path": "/api/v1/media/transfers/{record_id}/complete",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       },
       {
         "operation_id": "P3CancelTransfer",
         "method": "POST",
         "path": "/api/v1/media/transfers/{record_id}/cancel",
-        "status": "NOT_IMPLEMENTED"
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
+      },
+      {
+        "operation_id": "P3SupplementPortraits",
+        "method": "POST",
+        "path": "/api/v1/artists/people/{person_id}/avatars/{avatar_id}/portraits/supplements",
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
+      },
+      {
+        "operation_id": "P3ResumePortraits",
+        "method": "POST",
+        "path": "/api/v1/artists/people/{person_id}/avatars/{avatar_id}/portraits/resume",
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
+      },
+      {
+        "operation_id": "P3MaterialOptions",
+        "method": "GET",
+        "path": "/api/v1/production/projects/{record_id}/handover/material-options",
+        "status": "IMPLEMENTED_ISOLATED_TESTS"
       }
     ],
+    "test_scope": "Loopback HTTP and disposable MySQL. Image generation, review and OSS transfers use explicit synthetic providers in tests.",
     "real_providers_enabled": false
   }
 }

@@ -125,8 +125,8 @@ void main() {
         s = (await tester.runAsync(() => buyerSession(a)))!;
     await nav.openApp(tester, s, route: '/my');
     nav.expectFiveTabs();
-    await reveal(tester, find.text('资金与收益'));
-    await tester.tap(find.text('资金与收益'));
+    await reveal(tester, find.text('经营与收益'));
+    await tester.tap(find.text('经营与收益'));
     await nav.frames(tester);
     await press(tester, '我的结算');
     expect(find.byType(NavigationBar), findsNothing);

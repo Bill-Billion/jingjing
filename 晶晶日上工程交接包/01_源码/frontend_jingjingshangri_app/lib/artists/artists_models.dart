@@ -70,10 +70,35 @@ const artistMedia = {
   'pdf': 'application/pdf',
   'txt': 'text/plain',
 };
+const artistPrivateMedia = {
+  ...artistMedia,
+  'webp': 'image/webp',
+  'heic': 'image/heic',
+  'heif': 'image/heif',
+  'm4a': 'audio/x-m4a',
+};
+int? artistMultipartLimit(String type) => switch (type) {
+      'image/jpeg' ||
+      'image/png' ||
+      'image/webp' ||
+      'image/heic' ||
+      'image/heif' ||
+      'application/pdf' =>
+        20 * 1024 * 1024,
+      'audio/mpeg' ||
+      'audio/wav' ||
+      'audio/mp4' ||
+      'audio/x-m4a' =>
+        25 * 1024 * 1024,
+      'video/mp4' => 200000000,
+      _ => null,
+    };
 const maxArtistBytes = 8 * 1024 * 1024;
 
 class ArtistPublicMediaItem {
-  ArtistPublicMediaItem._(this.id, this.type, this.kind, this.size, this.hash);
+  ArtistPublicMediaItem._(this.id, this.type, this.kind, this.size, this.hash,
+      this.hasPortraitPreviews);
+  final bool hasPortraitPreviews;
   final String id, type, kind, hash;
   final int size;
   String get label => const {
@@ -87,7 +112,14 @@ class ArtistPublicMediaItem {
 
   static ArtistPublicMediaItem parse(dynamic value) {
     final d = artistMap(value);
-    artistRequire(d.length == 5 &&
+    final sizes = d['portrait_preview_sizes'];
+    artistRequire((d.length == 5 && !d.containsKey('portrait_preview_sizes') ||
+            d.length == 6 &&
+                d['media_type'] == 'image/jpeg' &&
+                sizes is List &&
+                sizes.length == 2 &&
+                sizes[0] == 640 &&
+                sizes[1] == 1280) &&
         artistId(d['asset_id']) &&
         d['byte_size'] is int &&
         d['byte_size'] > 0 &&
@@ -105,7 +137,7 @@ class ArtistPublicMediaItem {
             d['media_kind'] &&
         d['media_kind'] != null);
     return ArtistPublicMediaItem._(d['asset_id'], d['media_type'],
-        d['media_kind'], d['byte_size'], d['content_sha256']);
+        d['media_kind'], d['byte_size'], d['content_sha256'], sizes != null);
   }
 }
 

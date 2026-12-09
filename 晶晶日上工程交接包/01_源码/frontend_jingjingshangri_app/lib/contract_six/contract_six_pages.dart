@@ -1002,6 +1002,7 @@ class _SixState extends CommunityPageState<_Six> with WidgetsBindingObserver {
       ];
     }
     final deliveries = communityMap(r['deliveries']);
+    final resolution = communityMaybeMap(r['resolution']);
     return [
       communityFact('案件状态', sixState(r['current_status'])),
       communityFact('本案限制',
@@ -1028,7 +1029,28 @@ class _SixState extends CommunityPageState<_Six> with WidgetsBindingObserver {
         ]),
       ...sixFacts(r['information_request'], '补件要求'),
       ...sixFacts(r['pending_review'], '待独立复核'),
-      ...sixFacts(r['resolution'], '本案处理结论'),
+      if (resolution.isNotEmpty)
+        sixSection('本案处理结论', [
+          communityFact('处理结果', switch (resolution['decision']) {
+            'RESTORE' => '已解除本案限制',
+            'MAINTAIN' => '维持本案限制',
+            'REJECT_NOTICE' => '已退回侵权通知',
+            _ => '结果待核对',
+          }),
+          if (resolution['reason'] != null)
+            communityFact('处理理由', resolution['reason']),
+          if (resolution['basis'] != null)
+            communityFact('原处理依据', resolution['basis']),
+          if (resolution['at'] is String && DateTime.tryParse(resolution['at']) != null)
+            communityFact('结论记录时间', zonedTradeDate(resolution['at'])),
+          if (widget.operations && resolution['reviewer_account_id'] != null)
+            ExpansionTile(
+              title: const Text('独立复核记录'),
+              children: [
+                SelectableText('${resolution['reviewer_account_id']}'),
+              ],
+            ),
+        ]),
       if (r['history'] is List && (r['history'] as List).isNotEmpty)
         sixSection('处理进度', [
           for (final entry in communityRows(r['history'])) ...[
