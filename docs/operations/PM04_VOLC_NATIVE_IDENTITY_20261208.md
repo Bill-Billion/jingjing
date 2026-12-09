@@ -28,6 +28,12 @@
 - Flutter 定向静态分析通过。Android 试测包实际构建，APK v2 签名验证通过，已逐项核对官方 AAR 的 9 个 arm64 库均进入安装包。产物 `jingjing-native-identity-android-arm64-debug.apk`，152,439,701 字节，SHA-256 `e3fffeab23bc2f662e8137cf85abb1638f3ae5aef4f08fba94f8258637d1d088`。官方 AAR 的部分遥测类出现 D8 栈映射警告，最终构建成功，运行表现留真机确认。
 - 发布时未识别到 USB Android 真机，角色业务策略挂载未获确认。真实有源认证会话、相机采集、人证比对和业务通过回执仍待实测。
 
+## 2026-12-09 Android 真机复测
+
+- Xiaomi 13 首轮已完成会话签发及一次服务端查询，火山返回未通过，请求号 `20261209115828734140CB1CA93CFF6C9B`，艺人身份保持未核验。结果记录未提供拒绝原因。测试人员报告姓名框弹出英语安全键盘。
+- 修复候选 `ec5912fd` 将姓名框声明为姓名输入，并停用输入法个性化学习。旧配置在当前 Flutter Android 引擎中将姓名框标为可见密码。身份证号仍遮盖显示。Flutter 定向静态分析和 Android 构建通过，独立测试包的 v2 签名通过，SHA-256 为 `7a32266e5b9afae7c9e9d7b17172ae9e870baf4d05f11c49e8c55007f2a45f54`。
+- 修复包已在 Xiaomi 13 安装并实际输入中文。测试人员本人同意并完成相机流程。本轮仅创建一个会话，服务端查询一次，火山请求号 `202612091205512E4B7FE6BFC55180BCFD`。原会话、艺人身份记录及 App 结果一致为通过。试测使用本机隔离库和独立账户。
+
 ## 官方资料
 
 - [增强版 SDK 下载](https://docs.volcengine.com/docs/large-model-of-image-generation/sdk-overview?lang=zh)
