@@ -1,0 +1,260 @@
+{
+  "synthetic_only": true,
+  "front_base": "ddb7cbfb42a96437b72843302810193704a4bbf0",
+  "checkout_base": "7a733c5b4dd0f4cfb179963e2bd4a568ef918a20",
+  "notes": [
+    "两次前置从合成已受理的故事和已审规格开始，Vue 提交、独立审价，Flutter Web 接受，非一笔贯通交付。",
+    "外部签约及首期付款凭证由本人上传，审核人分别读取、核实。截图为核实前，数据库快照为核实后。",
+    "自营首款另建隔离订单，调试版 Flutter Web 从订单进入收银，在回环同源提供静态文件。结果由测试提供方选择，再正常模拟短信登录找回付款。无真实收款。",
+    "付款项的 HTTP 路径为挂载后记录。只收录必要写操作，不包含请求体、登录凭证或文件地址。"
+  ],
+  "samples": {
+    "direct": {
+      "request": "c11bd205-5c34-46bf-90b1-4341720119a5",
+      "quote": "b46eec39-ff1b-4469-906b-dfbc660b1853",
+      "order": "3ce8f6fb-1b40-499b-a431-292adcc8ab29",
+      "contract_hash": "5204e0365e87dfcbf1e581bec968dbf389f81e8a3732f5f9c7f1a95e84d5ac6c",
+      "quote_status": "APPROVED",
+      "different_reviewer": true,
+      "channel": "ALIPAY",
+      "mode": "SELF_OPERATED",
+      "installment_minor": [
+        3000,
+        4000,
+        3001
+      ]
+    },
+    "assisted": {
+      "request": "18d8a966-fc99-4c4e-a030-574b17720dd1",
+      "quote": "0f15d5e5-f128-431e-808c-a9cc032ab40a",
+      "order": "aac2778d-b812-486d-87c0-bbd0e6b392d9",
+      "contract_hash": "82f21d4605b99a53053b144ef23ca7529685b2dbfa51ff8c7bcc6cb1dfe6a530",
+      "quote_status": "APPROVED",
+      "different_reviewer": true,
+      "channel": "EXTERNAL",
+      "mode": "EXTERNAL_CONTRACT",
+      "installment_minor": [
+        3000,
+        4000,
+        3001
+      ]
+    }
+  },
+  "verified_external": [
+    {
+      "id": "b9e910c2-1f73-4c2a-a30a-5d9457a2068e",
+      "key": null,
+      "amount_minor": 0,
+      "currency": "CNY",
+      "status": "VERIFIED",
+      "reviewed_at": "2026-12-14T09:24:09.709Z",
+      "contract_sha256": "82f21d4605b99a53053b144ef23ca7529685b2dbfa51ff8c7bcc6cb1dfe6a530",
+      "evidence_sha256": "30638c76aaf922b7e55106ff62741d94e3f201343edb858fb9d42e36a677874f"
+    },
+    {
+      "id": "4a716f07-ba66-4b4f-ad2c-b351d2cbfdc9",
+      "key": "first",
+      "amount_minor": 3000,
+      "currency": "CNY",
+      "status": "VERIFIED",
+      "reviewed_at": "2026-12-14T09:26:23.899Z",
+      "contract_sha256": "82f21d4605b99a53053b144ef23ca7529685b2dbfa51ff8c7bcc6cb1dfe6a530",
+      "evidence_sha256": "e4696e516bbcd58c7d704a6003cbd2afd932b4af1b33c49a66c87c07be06bc5f"
+    }
+  ],
+  "front_db": [
+    {
+      "id": "0f15d5e5-f128-431e-808c-a9cc032ab40a",
+      "kind": "QUOTE",
+      "current_status": "ACCEPTED",
+      "channel": "EXTERNAL"
+    },
+    {
+      "id": "3ce8f6fb-1b40-499b-a431-292adcc8ab29",
+      "kind": "ORDER",
+      "current_status": "OPEN",
+      "channel": "ALIPAY",
+      "contract": "5204e0365e87dfcbf1e581bec968dbf389f81e8a3732f5f9c7f1a95e84d5ac6c",
+      "received_minor": 0
+    },
+    {
+      "id": "aac2778d-b812-486d-87c0-bbd0e6b392d9",
+      "kind": "ORDER",
+      "current_status": "OPEN",
+      "channel": "EXTERNAL",
+      "contract": "82f21d4605b99a53053b144ef23ca7529685b2dbfa51ff8c7bcc6cb1dfe6a530",
+      "received_minor": 0,
+      "facts": [
+        [
+          "VERIFIED",
+          0
+        ],
+        [
+          "VERIFIED",
+          3000
+        ]
+      ]
+    },
+    {
+      "id": "b46eec39-ff1b-4469-906b-dfbc660b1853",
+      "kind": "QUOTE",
+      "current_status": "ACCEPTED",
+      "channel": "ALIPAY"
+    }
+  ],
+  "cashier_previous": [
+    {
+      "id": "443e33bd-6582-48ad-8a9d-0cc4a4497c7b",
+      "kind": "ORDER",
+      "current_status": "OPEN",
+      "channel": "ALIPAY",
+      "contract": "ac5110149935a1041b59a6470eab6da563bfd29b98435496ed767e74ac21948f",
+      "received_minor": 0
+    },
+    {
+      "id": "4aaf3bc4-5ea6-403a-b8be-0d0e51367c34",
+      "kind": "QUOTE",
+      "current_status": "ACCEPTED",
+      "channel": "ALIPAY"
+    },
+    {
+      "id": "f684fc36-bc58-4fd1-8faf-aded3f8fa988",
+      "kind": "PAYMENT",
+      "current_status": "PENDING",
+      "amount": 3000
+    }
+  ],
+  "cashier_final": [
+    {
+      "id": "443e33bd-6582-48ad-8a9d-0cc4a4497c7b",
+      "kind": "ORDER",
+      "current_status": "PARTIALLY_PAID",
+      "channel": "ALIPAY",
+      "contract": "ac5110149935a1041b59a6470eab6da563bfd29b98435496ed767e74ac21948f",
+      "received_minor": 3000
+    },
+    {
+      "id": "4aaf3bc4-5ea6-403a-b8be-0d0e51367c34",
+      "kind": "QUOTE",
+      "current_status": "ACCEPTED",
+      "channel": "ALIPAY"
+    },
+    {
+      "id": "f684fc36-bc58-4fd1-8faf-aded3f8fa988",
+      "kind": "PAYMENT",
+      "current_status": "SUCCEEDED",
+      "amount": 3000
+    }
+  ],
+  "front_post": [
+    {
+      "time": "2026-12-14T09:21:04.019Z",
+      "method": "POST",
+      "path": "/quotes",
+      "status": 200,
+      "request_id": "3a1a5b6b-60cc-41ae-979a-271139719327"
+    },
+    {
+      "time": "2026-12-14T09:21:35.388Z",
+      "method": "POST",
+      "path": "/records/b46eec39-ff1b-4469-906b-dfbc660b1853/reviews",
+      "status": 200,
+      "request_id": "d8cf497b-c6cd-4a04-aedb-3deb7fdb42e2"
+    },
+    {
+      "time": "2026-12-14T09:21:36.456Z",
+      "method": "POST",
+      "path": "/quotes",
+      "status": 200,
+      "request_id": "b944e8cc-803f-4664-be02-961ce4e0b63f"
+    },
+    {
+      "time": "2026-12-14T09:21:37.308Z",
+      "method": "POST",
+      "path": "/records/0f15d5e5-f128-431e-808c-a9cc032ab40a/reviews",
+      "status": 200,
+      "request_id": "b9fc5d66-3766-4d98-ac87-9d0c0894ad46"
+    },
+    {
+      "time": "2026-12-14T09:22:44.123Z",
+      "method": "POST",
+      "path": "/quotes/b46eec39-ff1b-4469-906b-dfbc660b1853/acceptance",
+      "status": 200,
+      "request_id": "8563a78d-3c5e-4b1d-9270-df1979f42744"
+    },
+    {
+      "time": "2026-12-14T09:22:48.711Z",
+      "method": "POST",
+      "path": "/quotes/0f15d5e5-f128-431e-808c-a9cc032ab40a/acceptance",
+      "status": 200,
+      "request_id": "a36ea219-96df-4652-85ac-7598eba49e7e"
+    },
+    {
+      "time": "2026-12-14T09:24:03.213Z",
+      "method": "POST",
+      "path": "/assets",
+      "status": 200,
+      "request_id": "80290f00-1682-467b-a046-80ec3da68281"
+    },
+    {
+      "time": "2026-12-14T09:24:08.833Z",
+      "method": "POST",
+      "path": "/orders/aac2778d-b812-486d-87c0-bbd0e6b392d9/contract-facts",
+      "status": 200,
+      "request_id": "2ce4884b-2fa7-4e7e-a672-1d04a3b97cdb"
+    },
+    {
+      "time": "2026-12-14T09:24:09.714Z",
+      "method": "POST",
+      "path": "/orders/aac2778d-b812-486d-87c0-bbd0e6b392d9/contract-facts/review",
+      "status": 200,
+      "request_id": "587c1e78-d3a5-4ad8-b5ce-1a6dd8eb3e1d"
+    },
+    {
+      "time": "2026-12-14T09:25:10.332Z",
+      "method": "POST",
+      "path": "/assets",
+      "status": 200,
+      "request_id": "b104a40d-2e9c-4fed-8da4-f918273b9431"
+    },
+    {
+      "time": "2026-12-14T09:26:14.894Z",
+      "method": "POST",
+      "path": "/assets",
+      "status": 200,
+      "request_id": "86f25f9a-4d6a-4d90-8e96-5fac2f65b784"
+    },
+    {
+      "time": "2026-12-14T09:26:23.048Z",
+      "method": "POST",
+      "path": "/orders/aac2778d-b812-486d-87c0-bbd0e6b392d9/contract-facts",
+      "status": 200,
+      "request_id": "94f4e6f0-c37e-4aa7-a5aa-395c8c901525"
+    },
+    {
+      "time": "2026-12-14T09:26:23.904Z",
+      "method": "POST",
+      "path": "/orders/aac2778d-b812-486d-87c0-bbd0e6b392d9/contract-facts/review",
+      "status": 200,
+      "request_id": "3069845c-88e0-4552-acdb-fb3e55b18546"
+    }
+  ],
+  "front_reclaimed": true,
+  "cashier_post": [
+    {
+      "time": "2026-12-14T09:45:45.896Z",
+      "method": "POST",
+      "path": "/payments",
+      "status": 200,
+      "request_id": "82dfdbea-6815-4e13-a09f-b3af5b15f26b"
+    },
+    {
+      "time": "2026-12-14T09:46:51.191Z",
+      "method": "POST",
+      "path": "/payments/f684fc36-bc58-4fd1-8faf-aded3f8fa988/reconciliation",
+      "status": 200,
+      "request_id": "6122f67e-2bdf-4256-9418-01bfb186a47c"
+    }
+  ],
+  "cashier_reclaimed": true
+}
