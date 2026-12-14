@@ -1,7 +1,7 @@
 "use strict";
 const {randomUUID:key,randomBytes,createHash}=require('node:crypto');
 const {digest,createRuleContent}=require('../../src/modules/governance/content');
-async function seedStock(db,{ruleKey='stock.synthetic',marketplaceFinance=null}={}){
+async function seedStock(db,{ruleKey='stock.synthetic',marketplaceFinance=null,approvedSelfSaleEnv=null}={}){
  const principals=new Map(),resolvePrincipal=async ctx=>principals.get(ctx),secret=randomBytes(32).toString('base64');
  const parties=require('../../src/modules/party/repository').createPartyRepository(db,{resolvePrincipal}),auth=require('../../src/modules/auth/repository').createAuthRepository(db,{secret});
  const artists=require('../../src/modules/artists/repository').createArtistRepository(db,{resolvePrincipal}),stock=require('../../src/modules/stock/repository').createStockRepository(db,{resolvePrincipal}),trade=require('../../src/modules/trade/repository').createTradeRepository(db,{resolvePrincipal});
@@ -33,7 +33,21 @@ async function seedStock(db,{ruleKey='stock.synthetic',marketplaceFinance=null}=
  async function listing(){let r=await stock.create(seller.ctx,{...listingInput,operation_key:key()});r=await reviewListing(r,'RIGHTS');return reviewListing(r,'CONTENT');}
  async function checkout(r,u=buyer){return trade.stockCheckout(u.ctx,{party_id:u.personal_party_id,listing_id:r.id,offer_sha256:r.content_sha256,channel:'ALIPAY',operation_key:key()});}
  const config={provider:'ALIPAY',environment:'SANDBOX',app_id:'synthetic.app',merchant_id:'synthetic.merchant',merchant_party_id:seller.personal_party_id,config_revision:'test'};
- async function payment(order,u=buyer,apply=true){const p=await trade.preparePayment(u.ctx,{party_id:u.personal_party_id,order_id:order.id,installment_key:'stock',operation_key:key()},config);const proof={...config,payment_id:p.id,currency:'CNY',amount_minor:100,transaction_id:'synthetic.'+p.id,status:'SUCCEEDED',product_id:null,app_account_token:null};if(apply)await trade.applyPayment(proof);return {payment:p,proof};}
+ // Explicit opt-in solely for tests of an independently reviewed, self-operated stock item.
+ // Keep the ordinary fixture unapproved so it still exercises the default denial.
+ if(approvedSelfSaleEnv){
+  const merchant=seller.personal_party_id;
+  require('../../src/modules/trade/commerce').registerSandbox(db,
+    {...approvedSelfSaleEnv,MYSQL_DATABASE:db.database,JX_PAYMENT_SIMULATOR_ENABLED:'true'},merchant,
+    [{spec_id:spec.id,version:spec.object_version,type:'STOCK_VIDEO',channels:['ALIPAY'],
+      seller_party_id:merchant,payee_party_id:merchant,responsible_party_id:merchant,
+      provider_party_id:merchant,rights_approved:true}]);
+  config.app_id=config.merchant_id='SIMULATED_ONLY';
+ }
+ async function payment(order,u=buyer,apply=true){const p=await trade.preparePayment(u.ctx,{party_id:u.personal_party_id,order_id:order.id,installment_key:'stock',operation_key:key()},config);const proof={...config,payment_id:p.id,currency:'CNY',amount_minor:100,transaction_id:'synthetic.'+p.id,status:'SUCCEEDED',product_id:null,app_account_token:null};if(apply){
+   if(approvedSelfSaleEnv)await trade.claim(u.ctx,p.id,u.personal_party_id,'PAYMENT');
+   await trade.applyPayment(proof);
+  }return {payment:p,proof};}
  return {talentId,talentData,publishSales,publication,principals,resolvePrincipal,secret,users,seller,buyer,reviewer,outsider,buyer2,artists,stock,trade,bytes,storageFactory,supply,halo,avatar,consent,spec,file,preview,evidence,ruleId,listingInput,reviewListing,listing,checkout,payment,config,person};
 }
 module.exports={seedStock};
