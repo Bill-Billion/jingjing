@@ -112,7 +112,8 @@ test('restored refund rechecks current authority, provider binding and receipt f
    const stale=await attempt();assert.equal(stale.status,'RUNNING');await held();
    await assert.rejects(R2.applyVerifiedReceipt(proof,{task:stale}),{code:'LEASE_LOST'});
    queryHook=null;const completed=await attempt();assert.equal(completed.status,'SUCCEEDED');assert.equal((await reread()).current_status,'SUCCEEDED');
-   assert.equal((await balance()).reserved_balance_minor,0);assert.equal(sendCalls,0);
+   assert.equal((await balance()).reserved_balance_minor,0);
+   assert.equal((await balance()).historical_custody.reserved_balance_minor,0);assert.equal(sendCalls,0);
    const receiptRows=(await restored.execute("SELECT id FROM wallet_records WHERE kind='RECHARGE_REFUND_RECEIPT' AND parent_id=?",[original.id]))[0];assert.equal(receiptRows.length,1);
    const settled=await balance(),finalCase=await reread();assert.deepEqual(await R2.applyVerifiedReceipt(proof),finalCase);
    await assert.rejects(R2.applyVerifiedReceipt({...proof,refund_transaction_id:'synthetic-conflicting-success'}),{code:'CUSTODY_REFUND_TERMINAL_CONFLICT'});
@@ -132,7 +133,10 @@ test('restored refund rechecks current authority, provider binding and receipt f
     await closedDb.execute('UPDATE platform_jobs SET next_run_at=CURRENT_TIMESTAMP(6) WHERE id=?',[q.job_id]);const task=await JC.claim('synthetic-closed-recovery',60000);assert.equal(task.id,q.job_id);
     const out=await h.recover(task,{});await JC.finish(task,out);assert.equal(out.status,'SUCCEEDED');
     const state=await RC.read(buyer.ctx,{record_id:original.id,party_id:buyer.personal_party_id});assert.equal(state.current_status,'CLOSED');const cash=await WC.summary(buyer.ctx,{party_id:buyer.personal_party_id});
-    assert.equal(cash.reserved_balance_minor,0);assert.equal(cash.available_balance_minor,originalWallet.available_balance_minor+1000);
+    assert.equal(cash.reserved_balance_minor,0);assert.equal(cash.available_balance_minor,originalWallet.available_balance_minor);
+    assert.equal(originalWallet.historical_custody.reserved_balance_minor,1000);
+    assert.equal(cash.historical_custody.reserved_balance_minor,0);
+    assert.equal(cash.historical_custody.available_balance_minor,originalWallet.historical_custody.available_balance_minor+1000);
     assert.equal(Number((await closedDb.execute("SELECT COUNT(*) n FROM wallet_records WHERE kind='RECHARGE_REFUND_RECEIPT' AND parent_id=?",[original.id]))[0][0].n),0);
     assert.deepEqual(await RC.applyVerifiedReceipt(closedProof),state);await assert.rejects(RC.applyVerifiedReceipt(proof),{code:'CUSTODY_REFUND_TERMINAL_CONFLICT'});assert.deepEqual(await WC.summary(buyer.ctx,{party_id:buyer.personal_party_id}),cash);
     assert.equal(closeQueries,1);assert.equal(closeSends,0);assert.equal(await mysqlReady(closedDb)(),false);
