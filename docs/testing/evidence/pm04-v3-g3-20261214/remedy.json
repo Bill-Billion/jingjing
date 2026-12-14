@@ -1,0 +1,124 @@
+{
+  "legacy": {
+    "draw": "77de81ec-6c68-4ce9-bb74-be749d59917d",
+    "grant": "239d8154-0742-4f91-94a4-f6d538d1da2b",
+    "pool": "627cbda7-be15-4215-9165-71b289ece09c",
+    "proof": "560e58cc-5af3-42c7-aa0e-37bffd12607d",
+    "effective": "EXPIRED",
+    "draws": 1,
+    "new_issuer": "NEW_LOTTERY_DISABLED",
+    "history_upgraded": true
+  },
+  "read_snapshots": [
+    {
+      "op": "applied",
+      "rows": [
+        {
+          "id": "77de81ec-6c68-4ce9-bb74-be749d59917d",
+          "current_status": "SETTLED",
+          "kind": "DRAW",
+          "object_version": 2
+        },
+        {
+          "id": "239d8154-0742-4f91-94a4-f6d538d1da2b",
+          "current_status": "REMEDY_PENDING",
+          "kind": "GRANT",
+          "object_version": 2
+        },
+        {
+          "id": "ef1dcc05-9414-4413-a85e-bf9dd1cbce71",
+          "current_status": "IN_REVIEW",
+          "kind": "REMEDY",
+          "object_version": 1
+        }
+      ]
+    },
+    {
+      "op": "reviewed",
+      "rows": [
+        {
+          "id": "77de81ec-6c68-4ce9-bb74-be749d59917d",
+          "current_status": "SETTLED",
+          "kind": "DRAW",
+          "object_version": 2
+        },
+        {
+          "id": "239d8154-0742-4f91-94a4-f6d538d1da2b",
+          "current_status": "REMEDY_PENDING",
+          "kind": "GRANT",
+          "object_version": 2
+        },
+        {
+          "id": "ef1dcc05-9414-4413-a85e-bf9dd1cbce71",
+          "current_status": "IN_REVIEW",
+          "kind": "REMEDY",
+          "object_version": 1
+        }
+      ]
+    },
+    {
+      "op": "resolved",
+      "rows": [
+        {
+          "id": "77de81ec-6c68-4ce9-bb74-be749d59917d",
+          "current_status": "SETTLED",
+          "kind": "DRAW",
+          "object_version": 2
+        },
+        {
+          "id": "239d8154-0742-4f91-94a4-f6d538d1da2b",
+          "current_status": "POINTS_RETURNED",
+          "kind": "GRANT",
+          "object_version": 3
+        },
+        {
+          "id": "ef1dcc05-9414-4413-a85e-bf9dd1cbce71",
+          "current_status": "RESOLVED",
+          "kind": "REMEDY",
+          "object_version": 2
+        }
+      ]
+    }
+  ],
+  "first_vue": [
+    {
+      "name": "synthetic proof",
+      "method": "POST",
+      "path": "/api/v1/supply/assets",
+      "status": 200,
+      "id": "55362a55-ee28-4c59-88fe-bc07afe376f7",
+      "state": "READY",
+      "request": "a8ca83b8-e077-46f9-be9d-669d68696b55"
+    },
+    {
+      "name": "review-original-remedy",
+      "method": "POST",
+      "path": "/api/v1/redemption/remedies/ef1dcc05-9414-4413-a85e-bf9dd1cbce71/review",
+      "status": 409,
+      "code": "PRIVATE_MATERIAL_NOT_READY",
+      "request": "07c01e54-9c3b-47ef-a953-3c84782a0b2e"
+    }
+  ],
+  "fixed_vue": [
+    {
+      "name": "review-original-remedy",
+      "method": "POST",
+      "path": "/api/v1/redemption/remedies/ef1dcc05-9414-4413-a85e-bf9dd1cbce71/review",
+      "status": 200,
+      "id": "ef1dcc05-9414-4413-a85e-bf9dd1cbce71",
+      "state": "RESOLVED",
+      "version": 2,
+      "request": "211a8929-15ad-4557-8484-f00be9e0aeec"
+    }
+  ],
+  "grant_readback": {
+    "idMatch": true,
+    "pointsReturned": true
+  },
+  "separate_apk_credit_fixture": {
+    "reason": "Original account hourly SMS limit. No further login was attempted with it. Separate synthetic account for credit record decoding only.",
+    "source": "REWARD_REMEDY",
+    "delta": 600,
+    "same_as_remedy": false
+  }
+}
