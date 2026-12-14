@@ -1,0 +1,13 @@
+﻿id,原业务,S3同案结论,实际范围,证据或用例入口,剩余
+E2E-01,现货视频购买,PARTIAL,现货双渠道订单。原价 9900 分，普通渠道核一次许可、跨人拒读、合成字节下载、全退后拒读。余额原单退款回 30000 分。,v3-commerce.integration,两端目录→付款→文件验收及可播放媒体，Vue 旧交易夹具阻断
+E2E-02,人工定制,PARTIAL,直接及代传两单从项目后段至客户四次确认及交付，外部实收 0。Flutter 同单回读。,"direct.json, assisted.json",模板与非标入口至合同、分期及授权的全页面操作。前置与付款准备使用服务夹具。
+E2E-03,线下试镜,PARTIAL,预约待互认拒旧收银、互认后会话及工单的实际 HTTP。,v3-audition.integration,从 App 邀约经 Vue 到履约、撤销及历史订单，旧用例仍失败。
+E2E-04,通告投稿及商单,PARTIAL,投稿和互认后同一会话回读、越权拒绝，互认未自动建单。,v3-notice.integration,两端发单至合同全程、关闭历史履约及人员变更。
+E2E-05,多人共创,BLOCKED_OR_NOT_PROVEN,仅获得组件及部分服务回执。,server-index.json,10 人成团、20 人权益、逐人授权及退出与交付同案。
+E2E-06,晶钻与制作券,PARTIAL,有自营资源才开放固定兑换，三个面额经实际 HTTP 验证。,redemption-fixed-denominations.integration,完整晶钻来源、占券、核销、退回及双端余额，旧兑换用例需分流。
+E2E-07,晶钻抽奖及奖品,BLOCKED_OR_NOT_PROVEN,V3 暂停新增。旧脚本的正向抽奖与现规则冲突。,server-index.json,旧奖品履约、入口拒绝、任务重放和历史读取。禁止为取绿开放活动。
+E2E-08,星探储值及会员,PARTIAL,29900+100 分跨门槛，原充值退款 100 分后重核。新旧各 30000 分隔离。,"v3-commerce.integration, wallet-cross-period.integration, history.json",六级权益、两端实办及全部消费保护，外部准入另保留。
+E2E-09,曝光权益及月冠军,BLOCKED_OR_NOT_PROVEN,保留本次榜单及费率旧用例失败。,server-index.json,按 V3 核对可用资源、曝光、投票、月冠军及历史义务。
+E2E-10,原MCN合作与旧单,BLOCKED_OR_NOT_PROVEN,原机构及商单历史链存在失败。,server-index.json,互认和解除、历史收益与退款、失权原链接及页面。
+E2E-11,个人信息与注销,PARTIAL,独审材料、监护及交易副本接口验证，错配商户拒绝及原商户退款复核。,privacy-response-delivery.integration,撤权后旧资料、页面缓存及历史订单可办范围，真实留存和处理另审。
+E2E-12,参演发行收入,BLOCKED_OR_NOT_PROVEN,外部付款凭证与渠道账分开，两单制作不能替代发行。,server-index.json,参演非标合同、角色权限、成片至发行事实与收入，同案复测。

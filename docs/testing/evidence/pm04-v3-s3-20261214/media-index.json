@@ -1,0 +1,103 @@
+{
+  "log": "media-env.log",
+  "sha256": "843782798a1a812b95a47f60517e690bbef3df12edbce26f36d691913e8bbd9c",
+  "counts": {
+    "tests": 94,
+    "suites": 0,
+    "pass": 78,
+    "fail": 16,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "grouped_by_first_indicator": {
+    "MISSING_OBJECT": 8,
+    "SELF_SALE_NOT_APPROVED": 3,
+    "ARTIST_HOSTING_REQUIRED": 3,
+    "ARTIST_FIRST_CREATION_ALREADY_RESERVED": 1,
+    "SUBTESTS": 1
+  },
+  "failures": [
+    {
+      "test": "paid hosting is linked to one avatar; duplicate sync never extends the paid term",
+      "location": "artists.integration.test.cjs:305:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "unpaid creation cannot be delivered and a second avatar cannot double-charge first creation",
+      "location": "artists.integration.test.cjs:309:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "creation retries use the purchased limit; failure leaves a refund obligation, never a fake refund",
+      "location": "artists.integration.test.cjs:318:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "L1 and public directory need identity and reviewed independent public consent",
+      "location": "artists.integration.test.cjs:327:10",
+      "observed": "ARTIST_HOSTING_REQUIRED"
+    },
+    {
+      "test": "approved media manifest preserves privacy, explicit portrait choice and withdrawal",
+      "location": "artists.integration.test.cjs:328:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "public detail and new invitation use a live approved listing; withdrawn context cannot be submitted",
+      "location": "artists.integration.test.cjs:349:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "L2 fee binds one application; supplemental review is same case and does not sell another fee",
+      "location": "artists.integration.test.cjs:370:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "archive material consent stays tied to the exact latest submitted versions",
+      "location": "artists.integration.test.cjs:382:10",
+      "observed": "ARTIST_FIRST_CREATION_ALREADY_RESERVED"
+    },
+    {
+      "test": "versioned updates reject stale changes and audit failure rolls back both data and request key",
+      "location": "artists.integration.test.cjs:436:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "only selected public preview bytes and attached reviewer evidence are downloadable",
+      "location": "artists.integration.test.cjs:452:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "ranking listen reads authorized audio bytes before counting and deduplicates",
+      "location": "artists.integration.test.cjs:458:10",
+      "observed": "ARTIST_HOSTING_REQUIRED"
+    },
+    {
+      "test": "renewal reminder can be cancelled; unpaid service cancellation requires cancelling its real order",
+      "location": "artists.integration.test.cjs:482:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "appeal records a challenge without silently reversing original decision or granting rights",
+      "location": "artists.integration.test.cjs:488:10",
+      "observed": "ARTIST_HOSTING_REQUIRED"
+    },
+    {
+      "test": "expired hosting removes new listing eligibility but retains delivered archive and owned files",
+      "location": "artists.integration.test.cjs:496:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "withdrawing public consent hides directory immediately but keeps historical records and files",
+      "location": "artists.integration.test.cjs:502:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "artist rights and delegated access in isolated MySQL",
+      "location": "artists.integration.test.cjs:8:1",
+      "observed": "SUBTESTS"
+    }
+  ],
+  "skips": []
+}
