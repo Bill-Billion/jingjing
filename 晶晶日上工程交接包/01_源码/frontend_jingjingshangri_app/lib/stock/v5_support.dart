@@ -653,7 +653,7 @@ String v5Error(AccountError e, {bool writing = false}) {
     'AUDITION_TIME_NOT_AVAILABLE': '请在所选可约窗口内选择本次真实起止时间，单次不超过24小时。',
     'AUDITION_APPOINTMENT_NOT_STARTED': '尚未到预约时间，请在约定时间后签到',
     'COMMERCIAL_ORDER_REQUIRED': '只有原商业订单及其有效参与方可以进入本单会话。',
-    'COMMERCIAL_ACCEPTANCE_REQUIRED': '本单尚未完成买方确认，暂不能开放会话。',
+    'COMMERCIAL_ACCEPTANCE_REQUIRED': '当前合作未满足会话开放条件，请查看双方确认和撤回状态。',
     'COMMERCIAL_CONVERSATION_AWAITING_PAYMENT': '原商业订单尚无核实收款，会话未开放。',
     'COMMERCIAL_CONVERSATION_FROZEN': '原订单或独立客服已冻结本单会话，当前不能继续写入或读取联系卡。',
     'COMMERCIAL_CONVERSATION_ARCHIVED': '本单会话已归档，当前不能继续写入或读取联系卡。',

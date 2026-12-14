@@ -171,7 +171,12 @@ class WalletRecord {
       if (data['source_kind'] == 'CONSUMPTION') {
         v5Require(v5Id(data['order_id']));
       } else {
-        v5Require(['REGISTER', 'DAILY_CHECKIN', 'REVIEW', 'SHARE']
+        if (data['event_kind'] == 'REWARD') {
+          v5Require(v5Hash(data['source_ref']) &&
+              data['paid_minor'] == 0 &&
+              data['refunded_minor'] == 0);
+        }
+        v5Require(['REGISTER', 'DAILY_CHECKIN', 'REVIEW', 'SHARE', 'REWARD']
             .contains(data['event_kind']));
       }
     }

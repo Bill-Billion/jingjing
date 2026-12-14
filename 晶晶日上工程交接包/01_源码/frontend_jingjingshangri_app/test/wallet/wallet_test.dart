@@ -52,6 +52,25 @@ void main() {
     expect(WalletRule(rule).rule['aftercare_days']['CUSTOMIZATION'], isNull);
   });
 
+  test('存量权益补偿晶钻按免费来源读取，保留摘要和资金边界', () {
+    final row = walletEarning();
+    final data = Map<String, dynamic>.from(row['data'] as Map);
+    row['data'] = data;
+    data.remove('order_id');
+    data.addAll({
+      'source_kind': 'FREE', 'event_kind': 'REWARD', 'source_ref': 'a' * 64,
+      'paid_minor': 0, 'refunded_minor': 0,
+    });
+    expect(WalletRecord(row, personId).data['event_kind'], 'REWARD');
+    for (final change in [
+      {'event_kind': 'UNKNOWN'}, {'source_ref': 'bad'},
+      {'paid_minor': 1}, {'refunded_minor': 1},
+    ]) {
+      final changed = {...row, 'data': {...data, ...change}};
+      expect(() => WalletRecord(changed, personId), throwsA(isA<AccountError>()));
+    }
+  });
+
   test('晶钻批次验证本人归属与来源，不让花费、过期或冲回超过原批次', () {
     final record = WalletRecord(walletEarning(), personId);
     expect(record.data['growth_reversed'], 9);

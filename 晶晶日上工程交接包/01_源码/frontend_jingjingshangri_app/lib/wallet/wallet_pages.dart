@@ -994,7 +994,8 @@ class _WalletScreenState extends State<_WalletScreen> {
                         'REGISTER': '注册',
                         'DAILY_CHECKIN': '北京时间每日签到',
                         'REVIEW': '已核实评价',
-                        'SHARE': '已核实分享'
+                        'SHARE': '已核实分享',
+                        'REWARD': '权益奖励或补偿'
                       }[d['event_kind']] ?? d['event_kind']}'),
           tradeFact('本批次发放', d['points']),
           tradeFact('本批次已使用', d['spent']),
