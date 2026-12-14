@@ -14,6 +14,41 @@ export function poolReviewEvidence(record:BusinessData|null):ReferenceOption[]{
  if(!Array.isArray(ids)||ids.some(v=>!uuid(v)))return []
  return [...new Set(ids as string[])].map(value=>({value,label:'本奖池已列明的核验依据 · '+value.slice(-8),record:{id:value,pool_id:record.id}}))
 }
+// Use the operator's existing read-only queue. An independent reviewer
+// cannot supply their own upload as evidence owned by the original stock.
+export async function remedyReviewEvidence(
+  remedy:BusinessData|null,
+  fetchPage:(kind:'GRANT'|'STOCK',cursor:string)=>Promise<BusinessData>,
+):Promise<ReferenceOption[]> {
+  if (!remedy || remedy.kind!=='REMEDY' || remedy.current_status!=='IN_REVIEW' ||
+      !uuid(remedy.id) || !uuid(remedy.parent_id) || !uuid(remedy.owner_party_id)) return []
+  async function find(kind:'GRANT'|'STOCK', id:string) {
+    let cursor=''
+    for (let page=0;page<20;page++) {
+      const result=await fetchPage(kind,cursor)
+      const rows=rowsOf(result)
+      const matches=rows.filter(r=>r.id===id)
+      if (matches.length) return matches.length===1 && matches[0]?.kind===kind ? matches[0] : undefined
+      if (!uuid(result.next_cursor) || result.next_cursor<=cursor || rows.at(-1)?.id!==result.next_cursor) break
+      cursor=result.next_cursor
+    }
+  }
+  const grant=await find('GRANT',remedy.parent_id)
+  if (!grant || grant.owner_party_id!==remedy.owner_party_id ||
+      grant.current_status!=='REMEDY_PENDING' || !uuid(grant.parent_id)) return []
+  const stock=await find('STOCK',grant.parent_id)
+  // An expired unbound award has no fulfillment_party_id. In that case
+  // the grant's immutable parent stock identifies the original supplier.
+  const provider=rowData(grant).fulfillment_party_id
+  if (!stock || !uuid(stock.owner_party_id) ||
+      (provider!=null && stock.owner_party_id!==provider)) return []
+  const ids=rowData(stock).evidence_asset_ids
+  if (!Array.isArray(ids) || ids.length>10 || !ids.every(uuid)) return []
+  return [...new Set(ids)].map(value=>({
+    value,label:'原供给方已提交的库存依据 · '+value.slice(-8),
+    record:{id:value,stock_id:stock.id,grant_id:grant.id},
+  }))
+}
 export function sourceFor(key:string,context:Record<string,unknown>,domain:string,party:string):ReferenceSource|null{
  const person=context.person_id||context.seller_person_id
  if(domain==='privacy'&&key==='evidence_asset_ids'&&context.privacy_action==='response')return uuid(context.request_id)?{path:`/privacy/operations/requests/${context.request_id}/response-file-options?limit=20`,party:'none',privacyResponseFiles:context.request_id}:null

@@ -14,4 +14,18 @@ try{
  assert(!sourceFor('stock_id',{...context,key:'missing'},'redemption',party).filter(good));assert.equal(sourceFor('stock_id',{redemption_action:'exchange'},'redemption',party).path,'/redemption/catalog')
  const pool={id:id(20),kind:'POOL',current_status:'IN_REVIEW',data:{evidence_asset_ids:[id(21),id(21),id(22)]}};assert.deepEqual(poolReviewEvidence(pool).map(x=>x.value),[id(21),id(22)]);for(const bad of [null,{...pool,kind:'STOCK'},{...pool,current_status:'PUBLISHED'},{...pool,id:'invalid'},{...pool,data:{evidence_asset_ids:[id(21),'invalid']}}])assert.deepEqual(poolReviewEvidence(bad),[]);
  console.log('PASS pool stock: operator directory includes non-exchange free prize; own approved matching-kind inventory only; channels distinct; pagination retained; public exchange source unchanged')
+ const {remedyReviewEvidence}=await server.ssrLoadModule('/src/business/references.ts')
+ const remedy={id:id(14),owner_party_id:id(12),parent_id:id(11),kind:'REMEDY',current_status:'IN_REVIEW'}
+ const grant={id:id(11),owner_party_id:id(12),parent_id:id(13),kind:'GRANT',current_status:'REMEDY_PENDING',data:{fulfillment_party_id:id(20)}}
+ const stock={id:id(13),owner_party_id:id(20),kind:'STOCK',data:{evidence_asset_ids:[id(25)]}}
+ const pick=async (g,s)=>remedyReviewEvidence(remedy,async (kind,cursor)=>kind==='STOCK'
+   ? {items:[s]} : cursor?{items:[g]}:{items:[{id:id(3)}],next_cursor:id(3)})
+ assert.deepEqual((await pick({...grant,data:{binding:null}},stock)).map(x=>x.value),[id(25)])
+ assert.deepEqual((await pick(grant,stock)).map(x=>x.value),[id(25)])
+ for(const row of [{...grant,owner_party_id:id(2)},{...grant,current_status:'FULFILLED'},{...grant,parent_id:id(9)}]){
+   assert.deepEqual(await pick(row,stock),[])
+ }
+ assert.deepEqual(await pick(grant,{...stock,owner_party_id:id(2)}),[])
+ assert.deepEqual(await pick(grant,{...stock,data:{evidence_asset_ids:['bad']}}),[])
+ console.log('PASS historical remedy: linked issuer evidence only; pagination, status, owner and asset isolation')
 }finally{await server.close()}
