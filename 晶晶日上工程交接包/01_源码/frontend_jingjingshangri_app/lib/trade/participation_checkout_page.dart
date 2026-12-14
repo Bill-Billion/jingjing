@@ -34,7 +34,7 @@ class _CheckoutState extends State<_Checkout> {
   late final api = TradeApi(widget.session);
   ProjectRecord? agreement, project;
   String? error;
-  String channel = 'ALIPAY';
+  final String channel = 'EXTERNAL';
   bool busy = true;
   int ticket = 0;
   @override
@@ -82,11 +82,11 @@ class _CheckoutState extends State<_Checkout> {
   Future<void> submit() async {
     final epoch = widget.session.epoch, party = api.owner(), a = agreement;
     final recovering = pending;
-    if (!recovering && (a == null || amount <= 0 || channel == 'CUSTODY' || project?.owner != party)) {
+    if (!recovering && (a == null || amount <= 0 || channel != 'EXTERNAL' || project?.owner != party)) {
       return;
     }
     if (!await tradeConfirm(
-            context, recovering ? '恢复原参演订单请求' : '按原参演约定建立付款订单', [
+            context, recovering ? '恢复原参演订单请求' : '按原参演约定登记合同费用', [
           if (project != null) tradeFact('参演项目', project!.data['title']),
           tradeFact('本次现金金额', tradeMoney(amount)),
           tradeFact('付款渠道', tradeChannel(channel)),
@@ -144,19 +144,9 @@ class _CheckoutState extends State<_Checkout> {
             tradeFact('核定现金金额', tradeMoney(amount)),
             tradeFact('原约定用途', agreement!.data['terms']?['permitted_uses']),
             if (project?.owner != api.owner())
-              const Text('只有本项目出品方可按会签完成的约定建立付款订单。'),
+              const Text('只有本项目出品方可按会签完成的约定登记合同费用。'),
             if (amount == 0) const Text('本次约定没有现金付款，不创建付款订单。'),
-            DropdownButtonFormField<String>(
-                initialValue: channel,
-                decoration: const InputDecoration(labelText: '付款渠道'),
-                items: const [
-                  DropdownMenuItem(value: 'ALIPAY', child: Text('支付宝')),
-                  DropdownMenuItem(
-                      value: 'CUSTODY', enabled: false, child: Text('资金托管账户 · 当前服务未接通'))
-                ],
-                onChanged: busy || pending
-                    ? null
-                    : (v) => setState(() => channel = v!)),
+            const Text('本笔为外部合同费用。双方直接办理付款，提交凭证后由财务独立核验。'),
           ]),
         if (pending) const Text('上次请求结果待核实。恢复时沿用原内容、渠道和请求编号。'),
         tradeButton('重新读取原约定', busy || pending ? null : load, outline: true),
@@ -174,9 +164,9 @@ class _CheckoutState extends State<_Checkout> {
                   (!pending &&
                       (agreement == null ||
                           amount <= 0 ||
-                          channel == 'CUSTODY' ||
+                          channel != 'EXTERNAL' ||
                           project?.owner != api.owner()))
               ? null
               : submit,
-          child: Text(pending ? '恢复原订单请求' : '按原约定建立付款订单')));
+          child: Text(pending ? '恢复原订单请求' : '按原约定登记合同费用')));
 }

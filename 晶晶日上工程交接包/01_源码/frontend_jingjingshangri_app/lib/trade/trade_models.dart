@@ -549,7 +549,7 @@ void _quote(Map<String, dynamic> d) {
   }
   tradeRequire(d['currency'] == 'CNY' &&
       tradeMinor(d['total_minor'], zero: fullCoverage) &&
-      ['ALIPAY', 'APPLE', 'CUSTODY'].contains(d['channel']) &&
+      ['ALIPAY', 'APPLE', 'CUSTODY','EXTERNAL'].contains(d['channel']) &&
       ['DIRECT_SUPPLIER', 'PLATFORM_PRINCIPAL']
           .contains(d['transaction_model']) &&
       isContractId('${d['rule_id']}') &&
@@ -715,7 +715,7 @@ bool tradeSame(dynamic a, dynamic b) {
 }
 
 String tradeChannel(dynamic channel) =>
-    const {'ALIPAY': '支付宝', 'APPLE': 'Apple', 'CUSTODY': '资金托管账户'}[channel] ??
+    const {'ALIPAY': '支付宝', 'APPLE': 'Apple', 'CUSTODY': '余额（按原资金来源）','EXTERNAL':'外部合同直接付款'}[channel] ??
     '未知渠道';
 
 String tradeSpecificationTitle(Map<String, dynamic> spec) =>

@@ -13,6 +13,9 @@ import '../trade/trade_api_test.dart' show buyerSession;
 import '../trade/trade_fixtures.dart' show orderId;
 import 'wallet_fixtures.dart';
 
+Map<String,dynamic> activePrepaid()=>walletSummary()
+ ..['prepaid']={'enabled':true,'simulation':true,'merchant_party_id':personId,'reason':null}
+ ..['spending']={'enabled':true,'reason':null};
 void main() {
   test('累计获得与当前余额分开，旧服务器不伪造累计，错误净额拒绝展示', () {
     final d = walletSummary()
@@ -177,7 +180,7 @@ void main() {
 
   testWidgets('充值按整数分发送并呈现实际503，未显示到账或成功', (t) async {
     final a = FakeAccountAdapter(handler: (r) {
-      if (r.path.endsWith('/summary')) return envelope(walletSummary());
+      if (r.path.endsWith('/summary')) return envelope(activePrepaid());
       if (r.path.endsWith('/recharges')) {
         return envelope({'code': 'CUSTODY_PROVIDER_NOT_CONNECTED'},
             status: 503, error: true);
@@ -209,7 +212,7 @@ void main() {
     final summaryGate = Completer<ResponseBody>();
     final a = FakeAccountAdapter(handler: (r) {
       if (r.path.endsWith('/summary')) {
-        return delaySummary ? summaryGate.future : envelope(walletSummary());
+        return delaySummary ? summaryGate.future : envelope(activePrepaid());
       }
       if (r.method == 'POST' && r.path.endsWith('/recharges')) {
         return envelope({'code': 'SERVICE_UNAVAILABLE'},
@@ -236,7 +239,7 @@ void main() {
     expect(
         a.requests.where((r) => r.path.endsWith('/recharges')), hasLength(1));
     expect(t.widget<FilledButton>(recovery).onPressed, isNull);
-    summaryGate.complete(envelope(walletSummary()));
+    summaryGate.complete(envelope(activePrepaid()));
     await frames(t);
     final writes =
         a.requests.where((r) => r.path.endsWith('/recharges')).toList();
@@ -253,7 +256,7 @@ void main() {
     final summaryGate = Completer<ResponseBody>();
     final a = FakeAccountAdapter(handler: (r) {
       if (r.path.endsWith('/summary')) {
-        return delaySummary ? summaryGate.future : envelope(walletSummary());
+        return delaySummary ? summaryGate.future : envelope(activePrepaid());
       }
       if (r.method == 'POST' && r.path.endsWith('/recharges')) {
         return envelope({'code': 'SERVICE_UNAVAILABLE'},
@@ -277,7 +280,7 @@ void main() {
     await frames(t);
     s.select(identity(orgId));
     await frames(t);
-    summaryGate.complete(envelope(walletSummary()));
+    summaryGate.complete(envelope(activePrepaid()));
     await frames(t);
     expect(
         a.requests.where((r) => r.path.endsWith('/recharges')), hasLength(1));

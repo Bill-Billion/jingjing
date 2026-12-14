@@ -253,7 +253,7 @@ class _WalletScreenState extends State<_WalletScreen> {
               eyebrow: switch (widget.mode) {
                 'summary' => isolatedCustodyCheckout
                     ? '本机隔离测试账本'
-                    : '当前托管渠道暂未接通',
+                    : '自营余额与历史账户分开核算',
                 'points' => '消费成长 / 权益使用',
                 'recharge' => '充值到你的消费余额',
                 'records' => '每一笔，都有来处',
@@ -277,16 +277,20 @@ class _WalletScreenState extends State<_WalletScreen> {
           ],
           if (widget.mode == 'summary' && s != null) ...[
             _metric('可消费余额', v5Money(s.raw['available_balance_minor']),
-                description: '用于平台内符合条件的消费'),
+                description: '仅限同一销售方获准的自营商品和制作服务'),
             _metric('冻结金额', v5Money(s.raw['reserved_balance_minor']), size: 24,
                 description: '付款中预留，查看相关订单与解除条件'),
             tradeSection('余额用于消费', [
               const Text('充值余额不可提现、不可转让；与艺人经营收入分开。',
                   style: TextStyle(color: AccountTheme.muted, height: 1.6)),
-              tradeFact('账面余额', v5Money(s.raw['recorded_balance_minor'])),
-              appNotice(isolatedCustodyCheckout
+              tradeFact('自营预付款', v5Money(s.raw['recorded_balance_minor'])),
+              if(s.raw['historical_custody']!=null)
+                tradeFact('历史托管余额 · 仅原路退款',v5Money(s.raw['historical_custody']['recorded_balance_minor'])),
+              if(s.raw['other_prepaid']!=null)
+                tradeFact('其他主体余额 · 不可混用',v5Money(s.raw['other_prepaid']['recorded_balance_minor'])),
+              appNotice(widget.session.api.isolatedCommerce && s.raw['prepaid']?['enabled']==true
                   ? '这里显示隔离测试余额。可用于本机测试订单，退款退回原模拟充值来源。'
-                  : '充值托管与余额付款服务尚未接通。这里按服务器展示真实账本。')
+                  : '当前不可新增充值或使用余额付款。历史退款仍可按原来源申请。')
             ]),
             tradeSection('充值记录预览', [
               const Text('按需读取，最多 5 页（100 条），按真实申请时间排序；旧记录无申请时间时采用实际入账时间。待核实不代表到账。'),
@@ -319,7 +323,7 @@ class _WalletScreenState extends State<_WalletScreen> {
             else
               appNotice('当前服务器尚未提供累计获得晶钻，暂不以可用余额代替。'),
             _metric('当前可用晶钻', s.raw['available_points'],
-                description: '可用于符合条件的抽奖和兑换，实际资格以专用规则为准。'),
+                description: '可按当前规则兑换已开放的权益，实际资格以专用规则为准。'),
             ..._scoutProgress(s).take(1),
             _entry('星探权益', '查看真实会员年与成长门槛', '/wallet/scout'),
             tradeSection('晶钻与消费成长', [
@@ -353,7 +357,7 @@ class _WalletScreenState extends State<_WalletScreen> {
                   }
                 }),
             appNotice(
-                '评价与分享奖励尚未开放。兑换、抽奖和投票须各自读取专用业务规则与资格，不用钱包旧汇总标志冒充已开放或永久关闭。'),
+                '评价与分享奖励尚未开放。抽奖暂停新增。兑换和投票须各自读取专用业务规则与资格，不用钱包旧汇总标志冒充已开放或永久关闭。'),
             tradeSection('晶钻办理入口', [
               const Text('先读取各业务当前规则，不以钱包余额推断已经取得参加资格。',
                   style: TextStyle(color: AccountTheme.muted, height: 1.6)),
@@ -362,7 +366,7 @@ class _WalletScreenState extends State<_WalletScreen> {
                 for (final entry in [
                   ('兑换与制作金', '/redemption'),
                   ('我的权益', '/redemption?view=grants'),
-                  ('已审抽奖活动', '/redemption?view=pools'),
+
                   ('原次抽奖结果', '/redemption?view=draws'),
                   ('榜单与月冠军', '/engagement?view=rankings'),
                 ])
@@ -477,10 +481,10 @@ class _WalletScreenState extends State<_WalletScreen> {
           if (widget.mode == 'recharge' && s != null) ...[
             _metric('当前可用余额', v5Money(s.raw['available_balance_minor']),
                 size: 28, description: '以本人当前账本为准，充值申请不是到账事实。'),
-            appNotice(const bool.fromEnvironment('CLIENT_TEST_ONLY')
+            appNotice(widget.session.api.isolatedCommerce && s.raw['prepaid']?['enabled']==true
                 ? '模拟余额充值，不涉及真实资金。成功后记入测试账本，充值不直接赠消费晶钻。'
-                : '消费者充值托管尚未接通。本页按实际接口核对未开通结果；未产生充值、到账或自动扣款事实。充值不是会费，也不直接赠消费晶钻。'),
-            V5Form(
+                : '自营充值暂不可用，需完成成年实名并开通对应销售方的预付服务。充值不是会费，也不直接赠消费晶钻。'),
+            if (widget.session.api.isolatedCommerce && s.raw['prepaid']?['enabled']==true) V5Form(
                 key: const ValueKey('wallet-recharge-form'),
                 api: api,
                 title: '核对本次充值',

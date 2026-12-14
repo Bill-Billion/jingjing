@@ -22,7 +22,7 @@ function createInvoiceRepository(db,{resolvePrincipal=async()=>null,env={}}={}){
   for(const raw of refunds){const d=P.verified(raw);if(d.currency!==o.data.quote.currency||environment&&d.environment!==environment)throw error('INVOICE_FINANCIAL_FACT_INVALID',503);pending=add(pending,d.amount_minor);}
   if(refunded>received)throw error('FINANCIAL_INVARIANT_BROKEN',503);
   const [requests]=await tx.execute('SELECT id,occupied_minor FROM invoice_requests WHERE order_id=?',[o.id]);let occupied=0;for(const r of requests)if(r.id!==exclude)occupied=add(occupied,Number(r.occupied_minor));
-  return {order_id:o.id,currency:o.data.quote.currency,environment,received_minor:received,refunded_minor:refunded,pending_refund_minor:pending,occupied_minor:occupied,available_minor:Math.max(0,received-refunded-pending-occupied)};
+  return {order_id:o.id,currency:o.data.quote.currency,environment,received_minor:received,refunded_minor:refunded,pending_refund_minor:pending,occupied_minor:occupied,available_minor:o.data.quote.commerce&&o.data.quote.commerce.funding!=='DIRECT'?0:Math.max(0,received-refunded-pending-occupied)};
  }
  async function dto(tx,r,o,a,i){const b=await basis(tx,o,r.id);
   const handle=i.operations?await authorizeOperator(tx,{account_id:a.id,action:'INVOICE_HANDLE'}):false;

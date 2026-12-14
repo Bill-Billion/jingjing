@@ -122,7 +122,7 @@ void main() {
       await session.login('13800000000', invitationId, '123456');
       session.select(identity(personId));
       final api = TradeApi(session);
-      await expectLater(api.participationCheckout(agreementId, hash, 'CUSTODY'),
+      await expectLater(api.participationCheckout(agreementId, hash, 'EXTERNAL'),
           throwsA(isA<AccountError>()));
       final before = adapter.requests.length;
       await api.retry(path);
@@ -140,7 +140,7 @@ void main() {
       expect(attempts.last.data, {
         'agreement_id': agreementId,
         'agreement_sha256': hash,
-        'channel': 'CUSTODY',
+        'channel': 'EXTERNAL',
       });
       expect(attempts.first.headers['Idempotency-Key'],
           attempts.last.headers['Idempotency-Key']);

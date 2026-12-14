@@ -9,6 +9,11 @@ import '../production/production_widgets_test.dart' show reveal;
 import '../supply/supply_fixtures.dart' show assetData, bytes;
 import '../trade/trade_api_test.dart' show buyerSession;
 import 'finance_fixtures.dart';
+import 'package:jingjingshangri_app/finance/finance_forms.dart';
+import 'package:provider/provider.dart';
+import 'package:jingjingshangri_app/account/account_session.dart';
+import 'package:jingjingshangri_app/finance/finance_pages.dart';
+import '../stock/v5_test_host.dart' show host;
 
 class _Picker extends FilePickerPlatform {
   @override
@@ -83,12 +88,8 @@ void main() {
     expect(find.text('¥640.00'), findsWidgets);
     expect(find.text('尚待支付给本人'), findsNothing);
     expect(find.text('当前可申请'), findsNothing);
-    await reveal(tester, find.text('申请收益收款'));
-    expect(
-        tester
-            .widget<FilledButton>(find.widgetWithText(FilledButton, '申请收益收款'))
-            .onPressed,
-        isNull);
+    expect(find.text('申请收益收款'), findsNothing);
+    expect(find.text('查看历史收款'), findsOneWidget);
   });
 
   testWidgets('本人结算无全局钱包，320宽负余额/追回应收与真实到账分开', (tester) async {
@@ -112,12 +113,8 @@ void main() {
     expect(find.text('¥100.00'), findsOneWidget);
     expect(
         a.requests.any((r) => r.path.startsWith('/api/v1/wallet/')), isFalse);
-    await reveal(tester, find.text('申请收益收款'));
-    expect(
-        tester
-            .widget<FilledButton>(find.widgetWithText(FilledButton, '申请收益收款'))
-            .onPressed,
-        isNull);
+    expect(find.text('申请收益收款'), findsNothing);
+    expect(find.text('查看历史收款'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets('五栏目保留；我的结算子页无底栏，返回我的仍有商单/项目/许可', (tester) async {
@@ -402,8 +399,12 @@ void main() {
           return null;
         }),
         s = (await tester.runAsync(() => buyerSession(a)))!;
-    await nav.openApp(tester, s,
-        route: '/finance/payout/new?agreementId=$agreementKey');
+    // V3 no longer links the historical form. Preserve its original component regression.
+    await tester.pumpWidget(ChangeNotifierProvider<AccountSession>.value(value:s,
+      child: MaterialApp(home:const FinanceFormPage(mode:'PAYOUT',id:agreementKey),
+        onGenerateRoute:(settings)=>MaterialPageRoute(settings:settings,builder:(_)=>FinanceRecordPage(
+          recordId:Uri.parse(settings.name!).queryParameters['recordId']!)))));
+    await nav.frames(tester);
     await reveal(tester, find.widgetWithText(TextField, '申请金额（元）'));
     expect(
         tester
@@ -464,8 +465,8 @@ void main() {
                 ? envelope({...financeBalances(), 'items': <Object>[]})
                 : null),
         s = (await tester.runAsync(() => buyerSession(a)))!;
-    await nav.openApp(tester, s,
-        route: '/finance/payout/new?agreementId=$agreementKey');
+    // V3 no longer links the historical form. Preserve its original component regression.
+    await host(tester,s,const FinanceFormPage(mode:'PAYOUT',id:agreementKey));
     await reveal(tester, find.text('金额待核对'));
     expect(find.text('金额待核对'), findsOneWidget);
     expect(find.text('服务器没有返回本人可申请额度，不能填写其他主体金额。'), findsOneWidget);

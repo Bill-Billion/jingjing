@@ -19,6 +19,8 @@ function createTradeRouters({db,resolvePrincipal,env={},providersFactory,storage
  post('/records/:record_id/reviews','review',['decision','reason'],{existing:true});
  post('/quotes/:record_id/acceptance','accept',['quote_sha256','reward_selection'],{party:true,existing:true});
  post('/orders/:record_id/cancellation','cancel',['reason'],{party:true,existing:true});
+ post('/orders/:record_id/contract-facts','submitContractFact',['contract_sha256','installment_key','amount_minor','evidence_asset_id'],{party:true,existing:true});
+ post('/orders/:record_id/contract-facts/review','reviewContractFact',['fact_id','decision','reason'],{existing:true});
  post('/payments','startPayment',['order_id','installment_key'],{party:true,target:service});
  post('/payments/:record_id/reconciliation','reconcilePayment',['transaction_id'],{party:true,target:service});
  post('/refunds','requestRefund',['payment_id','allocations','reason'],{party:true});

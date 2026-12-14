@@ -166,7 +166,7 @@ class NoticeRecord {
             v5Id(q['merchant_party_id']));
       }
     }
-    v5Require(raw['chat_enabled'] == null || raw['chat_enabled'] == false);
+    v5Require(raw['chat_enabled'] == null || raw['chat_enabled'] == false || (raw['kind']=='CASE' && data['cooperation']=='MUTUAL_V3' && raw['chat_enabled']==true));
     v5Require(raw['order_id'] == null || v5Id(raw['order_id']));
   }
   final Map<String, dynamic> raw;

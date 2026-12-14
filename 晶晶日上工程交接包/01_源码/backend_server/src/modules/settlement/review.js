@@ -6,6 +6,8 @@ function methods(H){const {db,actor,access,operator,payer,mutate,insert,save,ent
  async review(ctx,i){shape(i,['record_id','expected_version','decision','reason','verification','operation_key']);label(i.reason,4000);shape(i.verification,CHECKS);if(CHECKS.some(k=>typeof i.verification[k]!=='boolean'))throw error('INVALID_VERIFICATION',400);if(!['APPROVED','REJECTED'].includes(i.decision))throw error('INVALID_REVIEW',400);return mutate(ctx,i,'REVIEW',(tx,a,g,r)=>operator(tx,a,g,r,true),async(tx,a,g,r)=>{if(!['AGREEMENT','STATEMENT','RECEIPT','SETTLEMENT','ADJUSTMENT','PAYOUT','PAYOUT_EVIDENCE','RECOVERY'].includes(r.kind)||!['IN_REVIEW','REQUESTED'].includes(r.current_status))throw error('FINANCE_REVIEW_NOT_PENDING',409);if(i.decision==='APPROVED'&&CHECKS.some(k=>i.verification[k]!==true))throw error('FINANCE_VERIFICATION_REQUIRED',409);
  const data={...r.data,review:{decision:i.decision,reason:i.reason,verification:i.verification,reviewer_account_id:a.id,method:'INDEPENDENT_MANUAL_EVIDENCE_REVIEW'}};
  if(i.decision==='REJECTED')return save(tx,a,g,r,'REJECTED',data,'FINANCE_REJECTED');
+ if(['SETTLEMENT','PAYOUT','ADJUSTMENT','RECOVERY'].includes(r.kind)||r.kind==='AGREEMENT'&&g.data.source_type==='ORDER')
+   throw error('NEW_SETTLEMENT_DISABLED',409);
  if(r.kind==='AGREEMENT'){const source=await S.source(tx,g.data.source_type,g.data.source_id);if(source.hash!==g.data.source_sha256)throw error('FINANCE_SOURCE_CHANGED',409);await C.asset(tx,g.data.evidence_asset_id,g.owner_party_id);S.validateRules(source,g.data.rules,g.data.source_type);}
  else await S.liveAgreement(tx,g);
  if(r.kind==='RECOVERY')await require('./recovery').approve(tx,g,r);

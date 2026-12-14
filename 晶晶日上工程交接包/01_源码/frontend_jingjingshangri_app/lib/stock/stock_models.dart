@@ -14,7 +14,7 @@ const stockExcluded = [
 ];
 const stockStatuses = {
   'IN_REVIEW': '等待内容与权利独立审核',
-  'LISTED': '双项审核通过，公开销售',
+  'LISTED': '双项审核通过，允许展示',
   'REJECTED': '审核未通过',
   'UNLISTED': '已停止新销售',
   'RIGHTS_HOLD': '权利暂停',
@@ -57,6 +57,13 @@ class StockOffer {
   }
   final Map<String, dynamic> data;
   late final StockLicense license;
+  List<String> get approvedChannels {
+    final c=data['commerce'];
+    if(c is! Map || c['mode']!='SELF_OPERATED'|| c['simulation']!=true ||
+      c['responsible_party_id']!=data['seller_party_id']|| c['payee_party_id']!=data['seller_party_id']||
+      c['channels'] is! List) { return const []; }
+    return [for(final item in ['ALIPAY','CUSTODY']) if(c['channels'].contains(item)) item];
+  }
   String get id => data['id'];
   String get hash => data['offer_sha256'];
   String get title => data['title'];

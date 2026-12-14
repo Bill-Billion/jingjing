@@ -1,0 +1,56 @@
+{
+  "synthetic_only": true,
+  "cases": [
+    {
+      "name": "仅展示",
+      "schema": "V3Commerce",
+      "value": {
+        "mode": "DISPLAY_ONLY",
+        "responsible_party_id": null,
+        "payee_party_id": null,
+        "simulation": false,
+        "channels": [],
+        "reason": "SELF_SALE_NOT_APPROVED"
+      }
+    },
+    {
+      "name": "外部合同",
+      "schema": "V3Commerce",
+      "value": {
+        "mode": "EXTERNAL_CONTRACT",
+        "responsible_party_id": "00000000-0000-4000-8000-000000000003",
+        "payee_party_id": "00000000-0000-4000-8000-000000000003",
+        "simulation": false
+      }
+    },
+    {
+      "name": "签署材料",
+      "schema": "V3ContractFactSubmission",
+      "value": {
+        "contract_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "installment_key": null,
+        "amount_minor": 0,
+        "evidence_asset_id": "00000000-0000-4000-8000-000000000003"
+      }
+    },
+    {
+      "name": "首期款材料",
+      "schema": "V3ContractFactSubmission",
+      "value": {
+        "contract_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "installment_key": "start",
+        "amount_minor": 4199,
+        "evidence_asset_id": "00000000-0000-4000-8000-000000000004"
+      }
+    },
+    {
+      "name": "独审退回",
+      "schema": "V3ContractFactReview",
+      "value": {
+        "fact_id": "00000000-0000-4000-8000-000000000005",
+        "decision": "REJECT",
+        "reason": "收款方与原合同不一致"
+      }
+    }
+  ]
+}

@@ -32,11 +32,27 @@ function balances(topups,spends,refunds=[]){
  });
 }
 async function snapshot(tx,party){return balances(await C.rows(tx,party,'RECHARGE'),await C.rows(tx,party,'CASH_SPEND'),await C.rows(tx,party,'RECHARGE_REFUND'));}
-async function overview(tx,party){const spends=await C.rows(tx,party,'CASH_SPEND'),topups=await C.rows(tx,party,'RECHARGE'),refunds=await C.rows(tx,party,'RECHARGE_REFUND'),available=P.sum(balances(topups,spends,refunds).map(l=>l.available_minor)),reserved=P.sum([...spends.filter(s=>['HELD','UNKNOWN'].includes(s.current_status)).flatMap(s=>s.data.allocations.map(a=>a.amount_minor-a.returned_minor)),...refundReservations(refunds).map(r=>r.data.amount_minor)]);return {recorded_balance_minor:P.sum([available,reserved]),available_balance_minor:available,reserved_balance_minor:reserved};}
+async function overview(tx,party,merchant=null){
+ const spends=await C.rows(tx,party,'CASH_SPEND'),topups=await C.rows(tx,party,'RECHARGE'),refunds=await C.rows(tx,party,'RECHARGE_REFUND');
+ const lots=balances(topups,spends,refunds);
+ function group(predicate){
+  const keys=new Set(topups.filter(predicate).map(r=>r.id));
+  const available=P.sum(lots.filter(l=>keys.has(l.id)).map(l=>l.available_minor));
+  const reserved=P.sum([...spends.filter(s=>['HELD','UNKNOWN'].includes(s.current_status))
+   .flatMap(s=>s.data.allocations.filter(x=>keys.has(x.recharge_id)).map(a=>a.amount_minor-a.returned_minor)),
+   ...refundReservations(refunds).filter(r=>keys.has(r.parent_id)).map(r=>r.data.amount_minor)]);
+  return {recorded_balance_minor:P.sum([available,reserved]),available_balance_minor:available,reserved_balance_minor:reserved};
+ }
+ const legacy=group(t=>t.data.funding!=='SELF_PREPAID');
+
+ return {...group(t=>t.data.funding==='SELF_PREPAID'&&t.data.merchant_party_id===merchant),
+  historical_custody:legacy,other_prepaid:group(t=>t.data.funding==='SELF_PREPAID'&&t.data.merchant_party_id!==merchant)};
+}
 async function find(tx,payment){const r=await A.one(tx,"SELECT * FROM wallet_records WHERE kind='CASH_SPEND' AND source_key=? FOR UPDATE",[digest(['CASH_SPEND',payment])]);if(!r)throw error('WALLET_SPEND_MISSING',409);return C.checked(r);}
 // Runs inside trade.preparePayment: order lock precedes account lock. A trusted adapter supplies binding.
 async function reserve(tx,a,order,payment,config){
  if(payment.data.provider!=='CUSTODY')return;
+ if(order.data.quote.commerce&&(order.data.quote.commerce.funding!=='SELF_PREPAID'||config.custody_binding?.provider!=='SIMULATED_PREPAID'))throw error('PREPAID_NOT_APPROVED',409);
  if(!config.custody_binding)throw error('CUSTODY_PROVIDER_NOT_CONNECTED',503);
  const binding=require('./custody').config(config.custody_binding);
  if(binding.environment!==payment.data.environment||binding.merchant_id!==payment.data.merchant_id||binding.revision!==payment.data.config_revision)throw error('CUSTODY_CONFIG_INVALID',409);
@@ -45,7 +61,7 @@ async function reserve(tx,a,order,payment,config){
  let left=payment.data.amount_minor;const allocations=[];
  for(const lot of candidates){const n=Math.min(left,lot.available_minor);if(n)allocations.push({recharge_id:lot.id,amount_minor:n,returned_minor:0});left-=n;if(!left)break;}
  if(left)throw error('WALLET_BALANCE_INSUFFICIENT',409);
- return C.insert(tx,a,'CASH_SPEND',order.buyer_party_id,payment.id,'HELD',{account_id:account.id,order_id:order.id,payment_id:payment.id,binding,currency:'CNY',amount_minor:payment.data.amount_minor,allocations,transaction_id:null,refund_ids:[]},payment.id);
+ return C.insert(tx,a,'CASH_SPEND',order.buyer_party_id,payment.id,'HELD',{...(order.data.quote.commerce?{funding:'SELF_PREPAID',merchant_party_id:order.merchant_party_id}:{}),account_id:account.id,order_id:order.id,payment_id:payment.id,binding,currency:'CNY',amount_minor:payment.data.amount_minor,allocations,transaction_id:null,refund_ids:[]},payment.id);
 }
 // Called only after the ordinary trade verifier accepts provider proofs. Same transaction as its journal.
 async function payment(tx,p,proof){

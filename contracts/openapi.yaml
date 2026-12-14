@@ -2,7 +2,7 @@ openapi: 3.1.1
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: 晶选片场 R0.6 Platform Foundation API
-  version: 0.31.85-rc.1
+  version: 0.31.86-rc.1
   description: Account, contract, supply and licensing API candidate. Isolated verification only; real providers
     and front-end integration remain unverified.
 servers:
@@ -4400,6 +4400,116 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/TradeAcceptRequest'
+  /api/v1/trade/orders/{record_id}/contract-facts:
+    post:
+      operationId: submitContractFact
+      summary: 买方登记外部签署件或整期付款凭证
+      tags:
+      - trade
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: record_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/ActingParty'
+      responses:
+        '200':
+          description: Committed result. Provider configuration and frontend integration still require separate
+            verification.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TradeRecordResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/V3ContractFactSubmission'
+  /api/v1/trade/orders/{record_id}/contract-facts/review:
+    post:
+      operationId: reviewContractFact
+      x-actor-scope: ACCOUNT_OR_AUTHORIZED_REVIEWER
+      summary: 独立财务核验外部凭证，不产生平台收款
+      tags:
+      - trade
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: record_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Committed result. Provider configuration and frontend integration still require separate
+            verification.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TradeRecordResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/V3ContractFactReview'
   /api/v1/trade/orders/{record_id}/cancellation:
     post:
       operationId: cancelTradeOrder
@@ -17427,8 +17537,8 @@ paths:
   /api/v1/wallet/recharges:
     post:
       operationId: requestWalletRecharge
-      summary: 充值入口暂未启用，明确返回未接通
-      description: 已实现明确拒绝：503 CUSTODY_PROVIDER_NOT_CONNECTED。不创建充值订单，不标记成功，不代表真实充值功能已实现。
+      summary: 核验当前主体的自营充值
+      description: 正式充值暂未获准。仅限隔离数据库上已准入的模拟商户，按原键恢复。
       tags:
       - wallet
       x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
@@ -17437,6 +17547,17 @@ paths:
       - $ref: '#/components/parameters/ActingParty'
       - $ref: '#/components/parameters/IdempotencyKey'
       responses:
+        '200':
+          description: 按当前权限返回实际记录；外部服务、页面验收和正式启用另行确认。
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -49975,6 +50096,75 @@ components:
       - $ref: '#/components/schemas/TradeTraditionalSpecification'
       - $ref: '#/components/schemas/ArtistServiceSpecification'
       - $ref: '#/components/schemas/AuditionSpecification'
+    V3ContractFactSubmission:
+      type: object
+      additionalProperties: false
+      required: [contract_sha256, installment_key, amount_minor, evidence_asset_id]
+      properties:
+        contract_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+        installment_key: {type: [string, 'null'], minLength: 1, maxLength: 128}
+        amount_minor: {type: integer, minimum: 0}
+        evidence_asset_id: {type: string, format: uuid}
+    V3ContractFactReview:
+      type: object
+      additionalProperties: false
+      required: [fact_id, decision, reason]
+      properties:
+        fact_id: {type: string, format: uuid}
+        decision: {enum: [VERIFY, REJECT]}
+        reason: {type: string, minLength: 1, maxLength: 2000}
+    V3ContractFact:
+      type: object
+      additionalProperties: false
+      required: [id, key, amount_minor, currency, contract_sha256, payee_party_id, payer_party_id, evidence_asset_id, evidence_sha256, submitted_by, submitted_at, status]
+      properties:
+        id: {type: string, format: uuid}
+        key: {type: [string, 'null']}
+        currency: {const: CNY}
+        amount_minor: {type: integer, minimum: 0}
+        status: {enum: [SUBMITTED, VERIFIED, REJECTED]}
+        contract_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+        evidence_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+        payee_party_id: {type: string, format: uuid}
+        payer_party_id: {type: string, format: uuid}
+        submitted_by: {type: string, format: uuid}
+        reviewed_by: {type: string, format: uuid}
+        submitted_at: {type: string, format: date-time}
+        reviewed_at: {type: string, format: date-time}
+        evidence_asset_id: {type: string, format: uuid}
+        reason: {type: string, minLength: 1, maxLength: 2000}
+    V3Commerce:
+      type: object
+      additionalProperties: false
+      required: [mode, responsible_party_id, payee_party_id, simulation]
+      properties:
+        mode: {enum: [DISPLAY_ONLY, SELF_OPERATED, EXTERNAL_CONTRACT]}
+        responsible_party_id: {type: [string, 'null'], format: uuid}
+        payee_party_id: {type: [string, 'null'], format: uuid}
+        simulation: {type: boolean}
+        channels: {type: array, uniqueItems: true, items: {enum: [ALIPAY, CUSTODY]}}
+        reason: {enum: [null, SELF_SALE_NOT_APPROVED]}
+        approval_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+        funding: {enum: [DIRECT, SELF_PREPAID]}
+    V3Balance:
+      type: object
+      additionalProperties: false
+      required: [recorded_balance_minor, reserved_balance_minor, available_balance_minor]
+      properties:
+        recorded_balance_minor: {type: integer, minimum: 0}
+        reserved_balance_minor: {type: integer, minimum: 0}
+        available_balance_minor: {type: integer, minimum: 0}
+    V3Accounting:
+      type: object
+      additionalProperties: false
+      required: [mode, contract_minor, external_verified_minor, channel_net_minor, prepaid_consumed_minor, legacy_net_minor]
+      properties:
+        mode: {enum: [HISTORICAL, SELF_OPERATED, EXTERNAL_CONTRACT]}
+        contract_minor: {type: integer, minimum: 0}
+        external_verified_minor: {type: integer, minimum: 0}
+        channel_net_minor: {type: integer}
+        prepaid_consumed_minor: {type: integer}
+        legacy_net_minor: {type: integer}
     TradeRecord:
       oneOf:
       - type: object
@@ -50102,6 +50292,7 @@ components:
             format: uuid
           kind:
             const: ORDER
+          accounting: {$ref: '#/components/schemas/V3Accounting'}
           buyer_party_id:
             anyOf:
             - type: string
@@ -50403,6 +50594,7 @@ components:
       type: object
       additionalProperties: false
       properties:
+        commerce: {$ref: '#/components/schemas/V3Commerce'}
         stock_video:
           $ref: '#/components/schemas/StockTradeSnapshot'
         customization_change:
@@ -50766,6 +50958,7 @@ components:
           - ALIPAY
           - APPLE
           - CUSTODY
+          - EXTERNAL
         transaction_model:
           type: string
           enum:
@@ -50947,6 +51140,7 @@ components:
       type: object
       additionalProperties: false
       properties:
+        contract_facts: {type: array, items: {$ref: '#/components/schemas/V3ContractFact'}}
         quote:
           $ref: '#/components/schemas/TradeQuoteData'
         contract:
@@ -50987,6 +51181,7 @@ components:
       type: object
       additionalProperties: false
       properties:
+        funding: {enum: [DIRECT, SELF_PREPAID]}
         consumer_request_key:
           type: string
           minLength: 1
@@ -51208,6 +51403,7 @@ components:
       type: object
       additionalProperties: false
       properties:
+        funding: {enum: [DIRECT, SELF_PREPAID]}
         guardian_case_id:
           type: string
           format: uuid
@@ -51683,6 +51879,7 @@ components:
           - ALIPAY
           - APPLE
           - CUSTODY
+          - EXTERNAL
         transaction_model:
           type: string
           enum:
@@ -62938,6 +63135,7 @@ components:
       type: object
       additionalProperties: false
       properties:
+        commerce: {$ref: '#/components/schemas/V3Commerce'}
         id:
           type: string
           format: uuid
@@ -64197,6 +64395,7 @@ components:
       type: object
       additionalProperties: false
       properties:
+        cooperation: {const: MUTUAL_V3}
         submission_id:
           type: string
           format: uuid
@@ -64734,7 +64933,7 @@ components:
             - CONFIRM_QUOTE
             - VIEW_ORDER
           chat_enabled:
-            const: false
+            type: boolean
           order_id:
             anyOf:
             - type: string
@@ -65409,6 +65608,8 @@ components:
       type: object
       additionalProperties: false
       properties:
+        mode: {const: DIRECT_CONTRACT}
+        case_id: {type: [string, 'null'], format: uuid}
         offer:
           $ref: '#/components/schemas/AuditionOffer'
         rules:
@@ -67025,6 +67226,8 @@ components:
       type: object
       additionalProperties: false
       properties:
+        funding: {const: SELF_PREPAID}
+        merchant_party_id: {type: string, format: uuid}
         amount_minor: *walletSchema002
         refunded_minor: *walletSchema004
         currency:
@@ -67239,6 +67442,17 @@ components:
       type: object
       additionalProperties: false
       properties:
+        historical_custody: {$ref: '#/components/schemas/V3Balance'}
+        other_prepaid: {$ref: '#/components/schemas/V3Balance'}
+        prepaid:
+          type: object
+          additionalProperties: false
+          required: [enabled, merchant_party_id, simulation, reason]
+          properties:
+            enabled: {type: boolean}
+            merchant_party_id: {type: [string, 'null'], format: uuid}
+            simulation: {type: boolean}
+            reason: {enum: [null, VERIFIED_ADULT_REQUIRED, PREPAID_NOT_APPROVED]}
         account_id: &r09_a5c7fc447476_001
           type: string
           format: uuid
@@ -67299,9 +67513,9 @@ components:
           additionalProperties: false
           properties:
             enabled:
-              const: false
+              type: boolean
             reason:
-              const: CUSTODY_PROVIDER_NOT_CONNECTED
+              enum: [CUSTODY_PROVIDER_NOT_CONNECTED, null, VERIFIED_ADULT_REQUIRED, PREPAID_NOT_APPROVED]
           required:
           - enabled
           - reason
@@ -67550,6 +67764,8 @@ components:
       type: object
       additionalProperties: false
       properties:
+        funding: {const: SELF_PREPAID}
+        merchant_party_id: {type: string, format: uuid}
         account_id:
           type: string
           format: uuid
@@ -70403,9 +70619,7 @@ components:
           type: string
           pattern: ^[a-f0-9]{64}$
         channel:
-          enum:
-          - ALIPAY
-          - CUSTODY
+          const: EXTERNAL
       required:
       - agreement_id
       - agreement_sha256

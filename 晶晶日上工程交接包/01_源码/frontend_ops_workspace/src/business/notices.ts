@@ -6,13 +6,14 @@ const submission=group('submission','具体人物的单向意向',[select('kind'
 const rule=group('rule','发布与投稿规则',[text('version','规则版本',100),select('publishing_policy','本版普通个人发布政策',[['VERIFIED_ADULT_20261111','成年实名普通发布（无需星探）'],['SCOUT_QUALIFIED','历史星探资格规则']]),money('topup_threshold_minor','历史会员资金门槛（普通发布不使用）',1),fixed('membership_days','资格天数',365),numbers('growth_thresholds','五级递增消费成长门槛（5项）',5),group('minimum_levels','历史星探最低等级（普通发布不使用）',[integer('DRAMA','剧集最低级别',1,6),integer('PERFORMANCE','商演最低级别',1,6),fixed('COMMERCIAL','商单最低级别',1),fixed('EVENT','活动最低级别',3),fixed('RECRUITMENT','招募最低级别',1),fixed('OFFICIAL','官方仅专属岗位',null)]),integer('submission_days','投稿有效天数',1,365),long('terms','资格与投稿规则正文',4000)])
 const reviewChecks=(fs:Field[]):Field=>({...group('checks','已实际核验事项',fs),visible:r=>r.decision==='APPROVE',inactive:null})
 const reviewFields=()=>[select('decision','独立核验结论',[['APPROVE','通过'],['REJECT','退回']]),reason()]
-export const notices:Domain={key:'notices',title:'通告与投稿',journal:'CASTING DISPATCH / 06',intro:'按真实资格发布，按具体人物单向投递，感兴趣后由客服关联正式报价。',note:'新已审普通发布政策按成年实名、账号状态和具体可发布类型核验，无需充值星探；旧通告按原规则，机构和官方资格另核。意向、感兴趣与客服关联都不代表付款、签约或已取得出演权；联系与付款留在原订单内。',sections:[
+export const notices:Domain={key:'notices',title:'通告与投稿',journal:'CASTING DISPATCH / 06',intro:'按真实资格发布，按具体人物单向投递，感兴趣后由客服关联正式报价。',note:'新已审普通发布政策按成年实名、账号状态和具体可发布类型核验，无需充值星探；旧通告按原规则，机构和官方资格另核。意向、感兴趣与客服关联都不代表付款、签约或已取得出演权；双方确认并建立工单后按授权沟通，第三方费用按合同直接结算。',sections:[
 {key:'catalog',label:'公开通告',path:'/notices/catalog',detail:'/notices/catalog/:record_id',party:'none',query:[{...select('type','通告类型',noticeTypes),optional:true},{...text('city','城市',80),optional:true},{...date('at','计划参与时间'),optional:true}]},
 {key:'announcements',label:'我的通告',path:'/notices/records',detail:'/notices/records/:record_id',party:'required',fixedQuery:{kind:'NOTICE'}},
 {key:'submissions',label:'投稿与收件箱',path:'/notices/records',detail:'/notices/records/:record_id',party:'required',fixedQuery:{kind:'SUBMISSION'},files:[{label:'读取本次私有材料',path:'/notices/records/:record_id/materials/:asset_id',party:'required'}]},
 {key:'eligibility',label:'发布资格',path:'/notices/eligibility',party:'required',query:[id('rule_id','已审发布规则')]},
 {key:'qualifications',label:'机构资质',path:'/notices/records',detail:'/notices/records/:record_id',party:'required',fixedQuery:{kind:'QUALIFICATION'}},
 {key:'rules',label:'生效规则',path:'/notices/rules',party:'none'},
+{key:'cases',label:'我的合作工单',path:'/notices/records',detail:'/notices/records/:record_id',party:'required',fixedQuery:{kind:'CASE'}},
 {key:'support',label:'客服转单',path:'/notices/records',detail:'/notices/records/:record_id',party:'none',fixedQuery:{kind:'CASE'}},
 {key:'reviews',label:'独立审核',path:'/notices/records',detail:'/notices/records/:record_id',party:'none',query:[select('kind','待审类别',[['NOTICE','通告'],['SUBMISSION','投稿'],['QUALIFICATION','机构资质'],['FACT','资金资格事实'],['RULE','发布规则']])],files:[{label:'核对实际私有依据',path:'/notices/records/:record_id/materials/:asset_id',party:'none'}]}],operations:[
 op('announcement','填写并提交通告','/notices/announcements',[id('rule_id','已审发布规则'),notice()],'required',false,['announcements']),

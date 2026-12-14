@@ -10,6 +10,14 @@ const blocked = (reason: string): ActionAvailability => ({ blocked: true, reason
 /** These are presentation guards from existing domain policies; the server rechecks every write. */
 export function actionAvailability(domain: string, operation: Operation, record: BusinessData | null, context: ActionContext): ActionAvailability {
   const data = rowData(record||{}), key = operation.key, status = String(record?.current_status || '')
+  if(domain==='auditions' && ['checkout','supplement-checkout'].includes(key))
+    return blocked('试镜按合同直接结算，互认后通过工单沟通。')
+  if(domain==='redemption' && ['draw-one','draw-ten','pool','pool-review'].includes(key))
+    return blocked('新增抽奖与奖池已暂停。历史奖品仍按原约定履行。')
+  if(domain==='engagement' && ['link','click','sync-referral'].includes(key))
+    return blocked('新增返佣已暂停，可查历史记录与冲回。')
+  if(domain==='stock' && key==='checkout' && (record?.commerce as BusinessData | undefined)?.mode!=='SELF_OPERATED')
+    return blocked('当前作品仅可展示，未开放自营收款。')
   const targetsRecord = /:(record_id|request_id|order_id|execution_id)/.test(operation.path)
   if (operation.party === 'required' && (!context.partyId || !context.membershipActive)) return blocked('先选择仍有效的办理身份。')
   if (operation.match && (!record || versionOf(record) === null)) return blocked('先读取本次原记录，核对最新状态与版本。')

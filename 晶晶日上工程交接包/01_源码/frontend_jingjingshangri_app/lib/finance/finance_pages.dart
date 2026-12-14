@@ -345,12 +345,8 @@ class _OverviewState extends State<_Overview> {
                   : () => open('/finance/entries?agreementId=${g!.id}'),
               child: const Text('收益流水')),
           FilledButton(
-              onPressed: locked || mine == null ||
-                      mine['available_minor'] <= 0 ||
-                      mine['meaning'] == 'MERCHANT_RETAINED_NOT_TRANSFER'
-                  ? null
-                  : () => open('/finance/payout/new?agreementId=${g!.id}'),
-              child: const Text('申请收益收款')),
+              onPressed: locked ? null : () => open('/finance/records?kind=PAYOUT&agreementId=${g!.id}'),
+              child: const Text('查看历史收款')),
         ));
   }
 }

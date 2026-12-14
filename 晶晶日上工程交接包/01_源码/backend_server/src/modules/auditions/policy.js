@@ -22,5 +22,5 @@ function offer(v){
 }
 function media(v,rules){shape(v,['photos','videos','consent_id']);id(v.consent_id);list(v.photos,id,30);list(v.videos,id,5);if(v.photos.length!==rules.photo_count||v.videos.length!==rules.video_count||new Set([...v.photos,...v.videos]).size!==v.photos.length+v.videos.length)throw error('AUDITION_DELIVERY_COUNT_MISMATCH',400);return copy(v);}
 function cleanMessage(v){label(v,4000);if(/https?:|www\.|微信|加微|私下转账|站外付款|1[3-9]\d{9}/i.test(v))throw error('MESSAGE_REQUIRES_MODERATION',400);return v;}
-function conversation(d,order,at){if(d.dispute||d.reschedule)return 'FROZEN';if(['CANCELLED','REFUND_REQUIRED','REFUNDED','FULFILLED'].includes(d.status))return 'ARCHIVED';if(!d.accepted_at)return 'AWAITING_ACCEPTANCE';if(order.current_status!=='PAID'||order.data.financial.refunded_minor>0)return 'AWAITING_VERIFIED_PAYMENT';return 'OPEN';}
+function conversation(d,order,at){if(d.dispute||d.reschedule)return 'FROZEN';if(['CANCELLED','REFUND_REQUIRED','REFUNDED','FULFILLED'].includes(d.status))return 'ARCHIVED';if(!d.accepted_at)return 'AWAITING_ACCEPTANCE';if(d.mode==='DIRECT_CONTRACT'&&d.case_id)return 'OPEN';if(order?.current_status!=='PAID'||order.data.financial.refunded_minor>0)return 'AWAITING_VERIFIED_PAYMENT';return 'OPEN';}
 module.exports={integer,terms,appointment,offer,media,cleanMessage,conversation};

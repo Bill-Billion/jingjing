@@ -95,9 +95,11 @@ class WalletSummary {
         raw['withdrawal_enabled'] == false &&
         raw['transfer_enabled'] == false &&
         raw['custody']?['enabled'] == false &&
-        raw['spending']?['enabled'] == false &&
         raw['custody']?['reason'] == 'CUSTODY_PROVIDER_NOT_CONNECTED' &&
-        raw['spending']?['reason'] == 'CUSTODY_PROVIDER_NOT_CONNECTED');
+        (raw['prepaid']==null
+          ? (raw['spending']?['enabled']==false && raw['spending']?['reason']=='CUSTODY_PROVIDER_NOT_CONNECTED')
+          : raw['prepaid']['enabled'] is bool && raw['prepaid']['enabled']==raw['spending']?['enabled'] &&
+          (raw['prepaid']['enabled']==false || (raw['prepaid']['simulation']==true && v5Id(raw['prepaid']['merchant_party_id'])))));
     if (raw['cumulative_points'] != null) {
       final total = v5Map(raw['cumulative_points']);
       v5Require(total['version'] == 'NET_ISSUED_V1' &&
