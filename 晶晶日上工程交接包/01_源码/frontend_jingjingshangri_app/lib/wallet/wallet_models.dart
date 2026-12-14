@@ -110,7 +110,7 @@ class WalletSummary {
     }
     final uses = v5Map(raw['point_uses']);
     v5Require(uses['vote_enabled'] is bool &&
-        uses['redemption_enabled'] == false &&
+        uses['redemption_enabled'] is bool &&
         uses['lottery_enabled'] == false);
     membership = v5Map(raw['membership']);
     v5Require(membership['active'] is bool &&

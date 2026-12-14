@@ -35,6 +35,23 @@ const defer=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {pro
 const tests=[],test=(name,run)=>tests.push({name,run})
 try{
  const api=await server.ssrLoadModule('/src/api/modules/production.ts'),{useProduction}=await server.ssrLoadModule('/src/composables/useProduction.ts'),{loginRedirect}=await server.ssrLoadModule('/src/router/loginRedirect.ts'),{productionRoutes}=await server.ssrLoadModule('/src/router/productionRoutes.ts')
+ const {externalProductionReady}=await server.ssrLoadModule('/src/api/modules/trade.ts')
+ test('外部制作凭证逐节点核对原合同、付款双方、金额和审核结果，平台零实收不替代付款',()=>{
+  const fact=(key,amount_minor)=>({key,amount_minor,status:'VERIFIED',payer_party_id:id(1),payee_party_id:id(2),contract_sha256:'a'.repeat(64),currency:'CNY'})
+  const order={kind:'ORDER',current_status:'OPEN',buyer_party_id:id(1),merchant_party_id:id(2),data:{
+   quote:{channel:'EXTERNAL',commerce:{mode:'EXTERNAL_CONTRACT'},installments:[3000,4000,3001].map((n,i)=>({key:String(i),allocations:[{amount_minor:n}]}))},
+   financial:{refunded_minor:0,net_minor:0},contract:{content_sha256:'a'.repeat(64)},contract_facts:[fact(null,0),fact('0',3000),fact('1',4000)]}}
+  assert.equal(externalProductionReady(order,1),true)
+  assert.equal(externalProductionReady(order),false)
+  order.data.contract_facts.push(fact('2',3001))
+  assert.equal(externalProductionReady(order),true)
+  for(const delta of [{status:'SUBMITTED'},{amount_minor:3999},{contract_sha256:'b'.repeat(64)},{payer_party_id:id(4)},{payee_party_id:id(3)}]){
+   const copy=structuredClone(order);Object.assign(copy.data.contract_facts[2],delta)
+   assert.equal(externalProductionReady(copy),false)
+  }
+  order.data.contract_facts.shift()
+  assert.equal(externalProductionReady(order),false)
+ })
  const state=(admin=false)=>{const context=reactive({...admin?reviewer:who,revision:0,scope:'production'}),scope=effectScope(),ui=scope.run(()=>useProduction(()=>context));return {ui,context,scope}}
  const command=()=>({path:`/production/projects/${id(10)}/versions`,body:{stage:'SCRIPT',file_id:id(11),preview_file_id:id(11),note:'真实原版本说明'},version:2,targetId:id(10),projectId:id(10),resultKind:'VERSION',label:'提交当前阶段版本'})
  test('负责人候选保留分页与有效空列表，识别旧路由前核对真实响应范围',async()=>{

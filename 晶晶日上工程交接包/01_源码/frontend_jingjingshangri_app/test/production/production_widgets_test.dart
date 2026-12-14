@@ -461,7 +461,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets('订单展示真实当前阶段，只有全部制作明细当前样片已确认才衔接付款', (tester) async {
-    final adapter = productionAdapter(stage: 'SAMPLE', accepted: true),
+    final adapter = productionAdapter(stage: 'SAMPLE', accepted: true, selfOperated: true),
         s = (await tester.runAsync(() => buyerSession(adapter)))!;
     await nav.openApp(tester, s, route: '/trade/record?recordId=$orderId');
     expect(find.text('查看当前样片'), findsOneWidget);

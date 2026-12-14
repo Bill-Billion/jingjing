@@ -34,6 +34,11 @@ void main() {
   test('账本保留原资金边界和旧用途标志，余额与预留必须整数对平', () {
     final summary = WalletSummary(walletSummary());
     expect(summary.raw['point_uses']['redemption_enabled'], isFalse);
+    final eligible = walletSummary();
+    eligible['point_uses']['redemption_enabled'] = true;
+    expect(WalletSummary(eligible).raw['point_uses']['redemption_enabled'], isTrue);
+    eligible['point_uses'] = <String, dynamic>{...eligible['point_uses'], 'redemption_enabled': 'true'};
+    expect(() => WalletSummary(eligible), throwsA(isA<AccountError>()));
     expect(summary.raw['point_uses']['lottery_enabled'], isFalse);
     expect(summary.raw['available_balance_minor'], 2801);
     expect(summary.membership['level'], 0);

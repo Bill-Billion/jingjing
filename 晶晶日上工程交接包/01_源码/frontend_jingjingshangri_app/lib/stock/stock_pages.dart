@@ -79,7 +79,7 @@ class _StockScreenState extends State<_StockScreen> {
   Timer? purchaseLicenseTimer;
   String? cursor, error, notice;
   String channel = 'ALIPAY';
-  List<String> get available => isolatedCustodyCheckout ? (offer?.approvedChannels ?? const []) : const [];
+  List<String> get available => widget.session.api.isolatedStockCheckout ? (offer?.approvedChannels ?? const []) : const [];
   bool get channelUnavailable => !available.contains(channel);
   bool busy = false,
       opened = false,

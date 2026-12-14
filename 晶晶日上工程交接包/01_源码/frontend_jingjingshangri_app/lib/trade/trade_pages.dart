@@ -210,7 +210,7 @@ class _TradeListState extends State<_TradeList> {
                   Text('${tradeKinds[r.kind]} · ${shortSupplyId(r.id)}',
                       style: const TextStyle(fontSize: 11, color: AccountTheme.muted)),
                   const SizedBox(height: 6),
-                  Text(tradeStatuses[r.status] ?? r.status,
+                  Text(r.displayStatus,
                       style: const TextStyle(fontSize: 12, color: AccountTheme.accent)),
                   if (r.kind == 'ORDER')
                     Text('原单记账收款 ${tradeMoney(r.data['financial']['received_minor'])}',
@@ -876,11 +876,13 @@ class _TradeDetailState extends State<_TradeDetail> {
                 style: TextStyle(fontSize: 12, color: AccountTheme.muted)),
             const SizedBox(height: 10),
             Semantics(header: true,
-                child: Text(tradeStatuses[r.status] ?? r.status,
+                child: Text(r.displayStatus,
                     style: const TextStyle(fontSize: 24,
                         fontWeight: FontWeight.w700, color: AccountTheme.text))),
             const SizedBox(height: 14),
-            Text(fullyCovered
+            Text(r.quote['commerce']?['mode']=='EXTERNAL_CONTRACT'
+                ? '按合同直接向约定的收款方付款。平台仅核验凭证，不代收款项。制作与验收进度请查看原项目。'
+                : fullyCovered
                 ? '本单由制作权益全额抵扣，应付现金为0，无需支付首款、中款或尾款。权益在开工时核销，制作进度与交付仍按原约定确认。'
                 : r.quote['stock_video'] != null
                     ? '付款核实后查看本单内容、原购买许可与售后。'
@@ -933,7 +935,7 @@ class _TradeDetailState extends State<_TradeDetail> {
             snapshot: r.quote['customization_copyright'] is Map
                 ? tradeMap(r.quote['customization_copyright'])
                 : null),
-      if (r.quote['customization'] != null)
+      if (r.quote['customization'] != null && r.quote['commerce']?['mode']!='EXTERNAL_CONTRACT')
         appNotice(tradeCustomizationRulesReady(r)
             ? fullyCovered
                 ? '原故事、报价与合同已固定。按原单预览、确认和验收；本单现金应付为0，生成订单不代表已开工、已交付或已签署。'

@@ -9,7 +9,24 @@ function createCustomizationWorkflow(C){
  async function view(tx,p){const d=await requireFlow(tx,p);return {project_id:p.id,order_id:p.order_id,object_version:p.object_version,...d,cases:await cases(tx,p)};}
  async function mutate(ctx,input,op,role,fn){return db.withTransaction(async tx=>{const a=await actor(tx,ctx),p=await locked(tx,input.record_id,'PROJECT');if(role==='reviewer')await reviewer(tx,a,p);else await access(tx,a,p,input.party_id,role);await command(tx,a,op,input,async()=>{match(p,input.expected_version);const d=await requireFlow(tx,p);await fn(tx,a,p,d,input);return load(tx,p.id,'PROJECT');});return view(tx,await load(tx,p.id,'PROJECT'));});}
  async function changed(tx,a,p,d,event){await S.put(tx,p,d);return save(tx,a,p,p.current_status,p.data,event);}
- async function lineMoney(tx,p){const [rows]=await tx.execute('SELECT r.*,j.direction FROM trade_journal j JOIN trade_records r ON r.id=j.source_id WHERE j.order_id=?',[p.order_id]);let received=0,refunded=0;for(const r of rows){const d=S.decode(r),n=d.allocations.filter(a=>a.line_id===p.data.line_id).reduce((s,a)=>s+a.amount_minor,0);if(r.direction==='RECEIPT')received+=n;else refunded+=n;}return {received,refunded};}
+ async function lineMoney(tx,p,order){
+  const facts=require('../trade/contract-facts');
+  if(facts.external(order)){
+   // Documentary amounts inform the parties' case only. Never post a channel receipt
+   // or infer that an external refund has been paid from a platform journal.
+   const evidence=order.data.contract_facts||[];
+   if(evidence.some(f=>f.status==='SUBMITTED'))
+    throw error('EXTERNAL_CONTRACT_REVIEW_REQUIRED',409);
+   let received=0;
+   for(const f of evidence.filter(f=>f.key!==null&&f.status==='VERIFIED')){
+    const step=order.data.quote.installments.find(x=>x.key===f.key);
+    if(!step||!facts.confirmed(order,f.key)||step.allocations.reduce((n,a)=>n+a.amount_minor,0)!==f.amount_minor)
+     throw error('CUSTOMIZATION_REFUND_RECONCILIATION_REQUIRED',409);
+    for(const a of step.allocations)if(a.line_id===p.data.line_id)received+=a.amount_minor;
+   }
+   return {received,refunded:0};
+  }
+  const [rows]=await tx.execute('SELECT r.*,j.direction FROM trade_journal j JOIN trade_records r ON r.id=j.source_id WHERE j.order_id=?',[p.order_id]);let received=0,refunded=0;for(const r of rows){const d=S.decode(r),n=d.allocations.filter(a=>a.line_id===p.data.line_id).reduce((s,a)=>s+a.amount_minor,0);if(r.direction==='RECEIPT')received+=n;else refunded+=n;}return {received,refunded};}
  async function caseEvidence(tx,p,party,ids){for(const key of ids){const r=await A.one(tx,"SELECT * FROM supply_assets WHERE id=? AND current_status='READY' FOR SHARE",[key]);if(!r||r.owner_party_id!==party||!['REVIEW_EVIDENCE','RIGHTS_EVIDENCE'].includes(r.purpose))throw error('EVIDENCE_NOT_READY',409);}}
  async function storySource(tx,a,p,party){
   if(!party){await reviewer(tx,a,p);if(!await require('../governance/operator-access').authorizeOperator(tx,{account_id:a.id,action:'CUSTOMIZATION_INTAKE'}))throw error('CUSTOMIZATION_FORBIDDEN',403);}
@@ -39,7 +56,7 @@ function createCustomizationWorkflow(C){
  async resolveCustomizationCase(ctx,i){shape(i,['record_id','expected_version','case_id','decision','retained_minor','change_order_id','reason','operation_key']);label(i.reason,4000);if(!['RESUME','CANCEL','CHANGE_ORDER'].includes(i.decision))throw error('INVALID_CASE_DECISION',400);return mutate(ctx,i,'CUSTOMIZATION_CASE_RESOLVE','reviewer',async(tx,a,p,d)=>{
   const c=(await cases(tx,p)).find(c=>c.id===id(i.case_id));if(!c||c.current_status!=='OPEN'||c.created_by===a.id)throw error('CUSTOMIZATION_CASE_NOT_REVIEWABLE',409);const at=await S.now(tx),resolution={decision:i.decision,reason:i.reason,reviewer:a.id,at,retained_minor:i.retained_minor,change_order_id:i.change_order_id};
   if(i.decision==='CANCEL'){
-   if(i.change_order_id!==null)throw error('INVALID_CASE_DECISION',400);const order=await loadOrder(tx,p),money=await lineMoney(tx,p);let confirmed=0;const map={ORDER_ACCEPTED:'SCRIPT',CUSTOMIZATION_INTERIM_CONFIRMED:'SAMPLE',CUSTOMIZATION_SCRIPT_CONFIRMED:'SCRIPT',FINAL_ACCEPTED:'FINAL'};for(const step of order.data.quote.installments){const stage=map[step.trigger];if(p.data.accepted[stage]&&p.data.accepted[stage]===p.data.current[stage])confirmed+=step.allocations.filter(a=>a.line_id===p.data.line_id).reduce((s,a)=>s+a.amount_minor,0);}
+   if(i.change_order_id!==null)throw error('INVALID_CASE_DECISION',400);const order=await loadOrder(tx,p),money=await lineMoney(tx,p,order);let confirmed=0;const map={ORDER_ACCEPTED:'SCRIPT',CUSTOMIZATION_INTERIM_CONFIRMED:'SAMPLE',CUSTOMIZATION_SCRIPT_CONFIRMED:'SCRIPT',FINAL_ACCEPTED:'FINAL'};for(const step of order.data.quote.installments){const stage=map[step.trigger];if(p.data.accepted[stage]&&p.data.accepted[stage]===p.data.current[stage])confirmed+=step.allocations.filter(a=>a.line_id===p.data.line_id).reduce((s,a)=>s+a.amount_minor,0);}
    const refund=P.refundAllowance({kind:c.data.kind,started:!!d.started_at,received:money.received,confirmed,retained:i.retained_minor});if(money.refunded>refund)throw error('CUSTOMIZATION_REFUND_RECONCILIATION_REQUIRED',409);d.cancellation={case_id:c.id,retained_minor:i.retained_minor,refund_minor:refund,received_minor:money.received,approved_at:at,reviewer:a.id,actual_refunded_minor:money.refunded};d.state=refund===0?'CANCELLED':'REFUND_REQUIRED';if(!d.started_at&&order.data.quote.discount?.coverage==='FULL')await require('../redemption/checkout').cancel(tx,a,order);
   }else{
    if(i.retained_minor!==null)throw error('INVALID_CASE_DECISION',400);
@@ -51,7 +68,7 @@ function createCustomizationWorkflow(C){
   const linkedOrder=i.decision==='CANCEL'?c.change_order_id:i.change_order_id;
   const next={...c.data,resolution};try{await tx.execute("UPDATE production_fulfillment_cases SET current_status='RESOLVED',change_order_id=?,data_json=?,data_sha256=? WHERE id=?",[linkedOrder,JSON.stringify(next),digest(next),c.id]);}catch(e){if(e.code==='ER_DUP_ENTRY')throw error('CUSTOMIZATION_CHANGE_ORDER_ALREADY_USED',409);throw e;}await changed(tx,a,p,d,i.decision==='CANCEL'?'CUSTOMIZATION_CANCELLATION_APPROVED':'CUSTOMIZATION_CASE_RESOLVED');
  });},
- async syncCustomizationRefund(ctx,i){shape(i,['record_id','party_id','expected_version','operation_key']);return mutate(ctx,i,'CUSTOMIZATION_REFUND_SYNC','read',async(tx,a,p,d)=>{if(!d.cancellation)throw error('CUSTOMIZATION_CANCELLATION_REVIEW_REQUIRED',409);const money=await lineMoney(tx,p);if(money.received<d.cancellation.received_minor||money.refunded>money.received-d.cancellation.retained_minor)throw error('CUSTOMIZATION_REFUND_RECONCILIATION_REQUIRED',409);if(d.state==='REFUNDED'&&money.received===d.cancellation.received_minor)return;d.cancellation.received_minor=money.received;d.cancellation.refund_minor=money.received-d.cancellation.retained_minor;d.cancellation.actual_refunded_minor=money.refunded;d.state=d.cancellation.refund_minor>0?'REFUND_REQUIRED':'CANCELLED';if(d.cancellation.refund_minor>0&&money.refunded===d.cancellation.refund_minor)d.state='REFUNDED';await changed(tx,a,p,d,d.state==='REFUNDED'?'CUSTOMIZATION_REFUND_RESOLVED':'CUSTOMIZATION_REFUND_CHECKED');});},
+ async syncCustomizationRefund(ctx,i){shape(i,['record_id','party_id','expected_version','operation_key']);return mutate(ctx,i,'CUSTOMIZATION_REFUND_SYNC','read',async(tx,a,p,d)=>{if(!d.cancellation)throw error('CUSTOMIZATION_CANCELLATION_REVIEW_REQUIRED',409);const money=await lineMoney(tx,p,await loadOrder(tx,p));if(money.received<d.cancellation.received_minor||money.refunded>money.received-d.cancellation.retained_minor)throw error('CUSTOMIZATION_REFUND_RECONCILIATION_REQUIRED',409);if(d.state==='REFUNDED'&&money.received===d.cancellation.received_minor)return;d.cancellation.received_minor=money.received;d.cancellation.refund_minor=money.received-d.cancellation.retained_minor;d.cancellation.actual_refunded_minor=money.refunded;d.state=d.cancellation.refund_minor>0?'REFUND_REQUIRED':'CANCELLED';if(d.cancellation.refund_minor>0&&money.refunded===d.cancellation.refund_minor)d.state='REFUNDED';await changed(tx,a,p,d,d.state==='REFUNDED'?'CUSTOMIZATION_REFUND_RESOLVED':'CUSTOMIZATION_REFUND_CHECKED');});},
  async acknowledgeCustomizationDelivery(ctx,i){
   shape(i,['record_id','party_id','expected_version','operation_key']);
   return mutate(ctx,i,'CUSTOMIZATION_DELIVERY_RECEIPT','buyer',async(tx,a,p,d)=>{

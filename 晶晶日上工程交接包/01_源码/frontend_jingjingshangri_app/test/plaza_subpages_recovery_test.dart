@@ -1,3 +1,4 @@
+import 'package:jingjingshangri_app/account/account_api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -246,10 +247,10 @@ void main() {
 
   testWidgets('作品重读新报价后必须重新确认本版许可', (t) async {
     var changed = false;
-    final adapter = FakeAccountAdapter(handler: (request) {
+    final adapter = _JointAdapter(handler: (request) {
       if (request.path == '/api/v1/stock/catalog/$stockId') {
         return envelope({
-          ...stockOffer(),
+          ..._approvedOffer(),
           if (changed) 'unit_minor': 3901,
           if (changed) 'object_version': 4,
           if (changed) 'offer_sha256': 'd' * 64,
@@ -277,11 +278,11 @@ void main() {
 
   testWidgets('购买确认遇到报价变化展示重核状态且不创建旧价订单', (t) async {
     var reads = 0;
-    final adapter = FakeAccountAdapter(handler: (request) {
+    final adapter = _JointAdapter(handler: (request) {
       if (request.path == '/api/v1/stock/catalog/$stockId') {
         reads++;
         return envelope({
-          ...stockOffer(),
+          ..._approvedOffer(),
           if (reads > 1) 'offer_sha256': 'd' * 64,
         });
       }
@@ -324,9 +325,9 @@ void main() {
   });
 
   testWidgets('作品预览撤权清空报价和许可勾选，重读后须重新确认', (t) async {
-    final adapter = FakeAccountAdapter(handler: (request) {
+    final adapter = _JointAdapter(handler: (request) {
       if (request.path == '/api/v1/stock/catalog/$stockId') {
-        return envelope(stockOffer());
+        return envelope(_approvedOffer());
       }
       if (request.path == '/api/v1/stock/catalog/$stockId/preview') {
         return envelope({'code': 'STOCK_RIGHTS_HOLD'},
@@ -370,3 +371,27 @@ void main() {
     expect(t.takeException(), isNull);
   });
 }
+
+class _JointApi extends AccountApi {
+  _JointApi({required super.dio});
+  @override
+  bool get isolatedStockCheckout => isolatedCommerce;
+}
+
+class _JointAdapter extends FakeAccountAdapter {
+  _JointAdapter({required super.handler});
+  @override
+  AccountApi createApi() => _JointApi(
+    dio: Dio(BaseOptions(baseUrl: 'http://127.0.0.1:54418', validateStatus: (_) => true))
+      ..httpClientAdapter = this,
+  );
+}
+
+Map<String, dynamic> _approvedOffer() => {
+  ...stockOffer(),
+  'commerce': {
+    'mode': 'SELF_OPERATED', 'simulation': true,
+    'responsible_party_id': orgId, 'payee_party_id': orgId,
+    'channels': ['ALIPAY'],
+  },
+};

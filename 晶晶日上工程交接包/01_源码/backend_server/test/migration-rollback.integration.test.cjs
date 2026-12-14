@@ -55,7 +55,7 @@ test('failed migration is diagnosed and recovered through isolated maintenance c
   const r0=await approvedCase(1000),q=await schedule(r0);behavior='lost';await advance(q.job_id);behavior='success';
   const original=await read(r0),balance=await summary(),originalJob=await jobs.get(q.job_id);
   const grants=(await db.execute('SELECT * FROM governance_operator_grants ORDER BY id'))[0];
-  assert.equal(original.current_status,'UNKNOWN');assert.equal(balance.reserved_balance_minor,1000);
+  assert.equal(original.current_status,'UNKNOWN');assert.equal(balance.historical_custody.reserved_balance_minor,1000);assert.equal(balance.reserved_balance_minor,0);
   let archived,failedHistory,failedRows;
   await t.test('CLI safety rejects live targets and emits no credentials',async()=>{
    const x=cli('recovery-check','jx_dev');assert.equal(x.code,1);assert.equal(x.out.code,'ISOLATED_TARGET_REQUIRED');

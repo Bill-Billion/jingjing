@@ -16,6 +16,46 @@ Future<AccountSession> buyerSession(FakeAccountAdapter adapter) async {
 }
 
 void main() {
+  test('V3 合同付款凭据逐笔核对，不以外部款冒充平台实收', () {
+    final raw = tradeData('ORDER', status: 'OPEN');
+    final d = raw['data'];
+    final quote = <String, dynamic>{
+      ...d['quote'],
+      'channel': 'EXTERNAL',
+      'transaction_model': 'DIRECT_SUPPLIER',
+      'commerce': {'mode': 'EXTERNAL_CONTRACT'},
+    };
+    d['quote'] = quote;
+    d['contract']['commitments']['quote'] = quote;
+    d['financial'] = {'received_minor': 0, 'refunded_minor': 0, 'net_minor': 0};
+    raw['accounting'] = {
+      'mode':'EXTERNAL_CONTRACT', 'contract_minor':128001,
+      'external_verified_minor':128001, 'channel_net_minor':0,
+      'prepaid_consumed_minor':0, 'legacy_net_minor':0,
+    };
+    Map<String,dynamic> fact(String? key,int amount) => {
+      'status':'VERIFIED','key':key,'amount_minor':amount,'currency':'CNY',
+      'contract_sha256':d['contract']['content_sha256'],
+      'payer_party_id':personId,'payee_party_id':orgId,
+    };
+    final last = fact('sample',90000);
+    d['contract_facts'] = [fact(null,0),fact('deposit',38001),last];
+    TradeRecord read() => TradeRecord.parse(raw, personId);
+    expect(read().data['financial']['net_minor'],0);
+    expect(read().externalMilestonesComplete,isTrue);
+    expect(read().displayStatus,'外部合同各付款节点已核验');
+    for(final key in ['status','contract_sha256','payer_party_id','payee_party_id','amount_minor']){
+      final old=last[key];
+      last[key]=key=='amount_minor'?89999:'SUBMITTED';
+      expect(read().externalMilestonesComplete,isFalse);
+      last[key]=old;
+    }
+    raw['accounting']['channel_net_minor']=128001;
+    expect(read,throwsA(isA<AccountError>()));
+    raw['accounting']['channel_net_minor']=0;
+    raw['unknown']=true;
+    expect(read,throwsA(isA<AccountError>()));
+  });
   test('整数分精确展示与元输入，不接受浮点、指数或超过范围金额', () {
     expect(tradeMoney(128001), '¥1,280.01');
     expect(tradeMoney(900000000000), '¥9,000,000,000.00');

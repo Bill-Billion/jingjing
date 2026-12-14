@@ -121,12 +121,52 @@ test('V3 commerce admission and prepaid sources in isolated MySQL',{skip:!proces
   const ordinary=await service.startPayment(buyer.ctx,{order_id:own.id,party_id:party,installment_key:'stock',operation_key:key()});
   const refs={record_id:ordinary.id,party_id:party};
   await sim.choose(buyer.ctx,{...refs,state:'SUCCEEDED'});
-  for(let i=0;i<2;i++)await service.reconcilePayment(buyer.ctx,{...refs,transaction_id:null});
+  await service.reconcilePayment(buyer.ctx,{...refs,transaction_id:null});
+  const once=await trade.read(buyer.ctx,{party_id:party,record_id:own.id});
+  await service.reconcilePayment(buyer.ctx,{...refs,transaction_id:null});
   const direct=await trade.read(buyer.ctx,{party_id:party,record_id:own.id});
+  assert.equal(direct.object_version,once.object_version);
+  assert.equal(direct.content_sha256,once.content_sha256);
   assert.equal(direct.accounting.channel_net_minor,9900);
   assert.equal(direct.accounting.prepaid_consumed_minor,0);
   assert.equal((await summary()).available_balance_minor,30000);
   assert.deepEqual((await summary()).membership,before.membership);
+  await t.test('original prepaid principal: concurrent claim, unknown, verified partial refund and replay',async()=>{
+   await require('../src/modules/governance/operator-access').maintainOperatorGrant(db,{account_id:reviewer.account_id,
+    action:'WALLET_REFUND_REVIEW',enabled:true,expected_version:0,expires_at:null,authority_ref:'synthetic:wallet',reason:'isolated review'});
+   const R=require('../src/modules/wallet/recharge-refunds').createRechargeRefunds(db,{resolvePrincipal:S.resolvePrincipal});
+   const evidence=await S.supply.upload(buyer.ctx,{party_id:party,purpose:'REVIEW_EVIDENCE',media_type:'text/plain',
+    body:Buffer.from('isolated original refund'),operation_key:key()});
+   const request={party_id:party,recharge_id:first.data.id,amount_minor:100,reason:'partial',evidence_asset_ids:[evidence.id],operation_key:key()};
+   const pending=await R.request(buyer.ctx,request);
+   assert.equal((await R.request(buyer.ctx,request)).id,pending.id);
+   const review={record_id:pending.id,expected_version:pending.object_version,decision:'APPROVE',amount_minor:100,reason:'original source',
+     checks:{identity_verified:true,source_verified:true,refund_basis_verified:true},operation_key:key()};
+   const approved=await R.review(reviewer.ctx,review);
+   const binding=require('../src/modules/trade/commerce').prepaid(db);
+   const claim=()=>R.claim(reviewer.ctx,{record_id:approved.id},binding);
+   const attempts=await Promise.all([claim(),claim()]);
+   assert.equal(attempts.filter(a=>a.dispatch).length,1);
+   const snapshot=async()=>require('../src/modules/artists/context').now(db);
+   const proof={record_id:approved.id,recharge_id:first.data.id,...binding,currency:'CNY',
+     original_transaction_id:approved.data.original_transaction_id,amount_minor:100,refund_transaction_id:null,
+     occurred_at:await snapshot(),status:'UNKNOWN'};
+   assert.equal((await R.applyVerifiedReceipt(proof)).current_status,'UNKNOWN');
+   assert.equal((await claim()).dispatch,false);
+   assert.equal((await summary()).reserved_balance_minor,100);
+   assert.deepEqual((await summary()).membership,before.membership);
+   const done={...proof,status:'SUCCEEDED',occurred_at:await snapshot(),refund_transaction_id:'sim-refund:'+key()};
+   await assert.rejects(R.applyVerifiedReceipt({...done,original_transaction_id:'wrong'}),{code:'CUSTODY_RECEIPT_MISMATCH'});
+   const responses=await Promise.all([R.applyVerifiedReceipt(done),R.applyVerifiedReceipt(done)]);
+   assert.equal(responses[0].object_version,responses[1].object_version);
+   const final=await summary();
+   assert.equal(final.available_balance_minor,29900);
+   assert.equal(final.historical_custody.available_balance_minor,0);
+   assert.equal(final.reserved_balance_minor,0);
+   assert.equal(final.membership.active,false);
+   assert.equal(final.membership.renewal_credit_minor,29900);
+   assert.equal((await C.rows(db,party,'RECHARGE_REFUND_RECEIPT')).length,1);
+  });
   const dest=path.resolve(__dirname,'../../../..','.local/v3-http.json');
   await fs.mkdir(path.dirname(dest),{recursive:true});await fs.writeFile(dest,JSON.stringify({synthetic_only:true,cases:fixtures}));
   const finance=require('../src/modules/settlement/context').context(db,{resolvePrincipal:S.resolvePrincipal});

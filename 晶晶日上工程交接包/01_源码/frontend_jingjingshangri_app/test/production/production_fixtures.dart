@@ -117,6 +117,7 @@ FakeAccountAdapter productionAdapter(
     {String stage = 'SCRIPT',
     bool accepted = false,
     bool paid = false,
+    bool selfOperated = false,
     ResponseBody? Function(RequestOptions)? override}) {
   late FakeAccountAdapter adapter;
   adapter = FakeAccountAdapter(handler: (r) {
@@ -159,6 +160,20 @@ FakeAccountAdapter productionAdapter(
     }
     if (r.path.endsWith(orderId)) {
       final o = tradeData('ORDER', status: paid ? 'PAID' : 'PARTIALLY_PAID');
+      if (selfOperated) {
+        final quote = <String, dynamic>{
+          ...o['data']['quote'],
+          'commerce': {
+            'mode': 'SELF_OPERATED',
+            'simulation': true,
+            'funding': 'DIRECT',
+            'payee_party_id': o['merchant_party_id'],
+            'responsible_party_id': o['merchant_party_id'],
+          },
+        };
+        o['data']['quote'] = quote;
+        o['data']['contract']['commitments']['quote'] = quote;
+      }
       if (paid) {
         o['data']['financial'] = {
           'received_minor': 128001,
