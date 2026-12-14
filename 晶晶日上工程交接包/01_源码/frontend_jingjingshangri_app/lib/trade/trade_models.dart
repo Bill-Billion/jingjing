@@ -434,8 +434,21 @@ void _quote(Map<String, dynamic> d) {
     final stock = tradeMap(d['stock_video']);
     tradeRequire(stock.length == 3 &&
         isContractId('${stock['listing_id']}') &&
-        RegExp(r'^[a-f0-9]{64}$').hasMatch('${stock['offer_sha256']}') &&
-        d['transaction_model'] == 'DIRECT_SUPPLIER');
+        RegExp(r'^[a-f0-9]{64}$').hasMatch('${stock['offer_sha256']}'));
+    if (!d.containsKey('commerce')) {
+      // Historical stock snapshots predate self-operated checkout.
+      tradeRequire(d['transaction_model'] == 'DIRECT_SUPPLIER');
+    } else {
+      final sale = tradeMap(d['commerce']);
+      final prepaid = d['channel'] == 'CUSTODY';
+      tradeRequire(d['transaction_model'] == 'PLATFORM_PRINCIPAL' &&
+          sale['mode'] == 'SELF_OPERATED' &&
+          d['channel'] != 'EXTERNAL' &&
+          sale['funding'] == (prepaid ? 'SELF_PREPAID' : 'DIRECT') &&
+          isContractId('${sale['responsible_party_id']}') &&
+          sale['responsible_party_id'] == sale['payee_party_id'] &&
+          RegExp(r'^[a-f0-9]{64}$').hasMatch('${sale['approval_sha256']}'));
+    }
     validateTradeStockLicense(stock['license'], snapshot: true);
   }
   if (d['audition'] != null) {
@@ -838,7 +851,13 @@ class TradeRecord {
       case 'QUOTE':
         _quote(d);
       case 'ORDER':
-        _quote(tradeMap(d['quote']));
+        final orderQuote = tradeMap(d['quote']);
+        _quote(orderQuote);
+        if (orderQuote['stock_video'] != null &&
+            orderQuote.containsKey('commerce')) {
+          tradeRequire(orderQuote['commerce']['payee_party_id'] ==
+              r['merchant_party_id']);
+        }
         _contract(d['contract'], party);
         final f = tradeMap(d['financial']);
         for (final k in ['received_minor', 'refunded_minor', 'net_minor']) {

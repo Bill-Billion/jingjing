@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:jingjingshangri_app/auditions/auditions_visual.dart';
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +18,18 @@ import 'package:jingjingshangri_app/auditions/auditions_offer_form.dart';
 import '../artists/artists_fixtures.dart' as artist;
 
 void main() {
+  test('互认预约不声称已付款，保留历史已付预约说明', () {
+    final row = auditionBooking(status: 'AWAITING_ACCEPTANCE');
+    final legacy = AuditionRecord(row);
+    expect(legacy.stageLabel, contains('已核实付款'));
+    expect(auditionNextStep(legacy), contains('付款已核实'));
+    row['data'].addAll({'mode': 'DIRECT_CONTRACT', 'order_id': null, 'paid_at': null});
+    final direct = AuditionRecord(row);
+    expect(direct.stageLabel, '等待艺人确认预约');
+    expect(auditionNextStep(direct), contains('平台不代收'));
+    expect(auditionNextStep(direct), isNot(contains('付款已核实')));
+  });
+
   testWidgets('本单双方可补交本人依据，其他身份不可代交，原请求支持中断恢复', (t) async {
     final record = auditionBooking(status: 'DISPUTED')
       ..['conversation_status'] = 'FROZEN';

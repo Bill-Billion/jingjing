@@ -175,6 +175,36 @@ void main() {
       }
     };
     expect(() => validateTradeQuoteData(q), returnsNormally);
+    // Existing third-party contracts have no V3 commerce snapshot.
+    q['transaction_model'] = 'PLATFORM_PRINCIPAL';
+    expect(() => validateTradeQuoteData(q), throwsA(isA<AccountError>()));
+    q['commerce'] = {
+      'mode': 'SELF_OPERATED',
+      'responsible_party_id': l['provider_party_id'],
+      'payee_party_id': l['provider_party_id'],
+      'simulation': true,
+      'approval_sha256': 'b' * 64,
+      'funding': 'DIRECT'
+    };
+    q['channel'] = 'ALIPAY';
+    expect(() => validateTradeQuoteData(q), returnsNormally);
+    q['channel'] = 'CUSTODY';
+    expect(() => validateTradeQuoteData(q), throwsA(isA<AccountError>()));
+    q['commerce']['funding'] = 'SELF_PREPAID';
+    expect(() => validateTradeQuoteData(q), returnsNormally);
+    q['commerce']['payee_party_id'] = quoteId;
+    expect(() => validateTradeQuoteData(q), throwsA(isA<AccountError>()));
+    q['commerce']['payee_party_id'] = l['provider_party_id'];
+    q['transaction_model'] = 'DIRECT_SUPPLIER';
+    expect(() => validateTradeQuoteData(q), throwsA(isA<AccountError>()));
+    q['transaction_model'] = 'PLATFORM_PRINCIPAL';
+    q['commerce']['mode'] = 'EXTERNAL_CONTRACT';
+    expect(() => validateTradeQuoteData(q), throwsA(isA<AccountError>()));
+    q['commerce']['mode'] = 'SELF_OPERATED';
+    q['stock_video']['license']['exclusive'] = true;
+    expect(() => validateTradeQuoteData(q), throwsA(isA<AccountError>()));
+    q.remove('commerce');
+    q['transaction_model'] = 'DIRECT_SUPPLIER';
     q['stock_video']['license']['exclusive'] = true;
     expect(() => validateTradeQuoteData(q), throwsA(isA<AccountError>()));
   });

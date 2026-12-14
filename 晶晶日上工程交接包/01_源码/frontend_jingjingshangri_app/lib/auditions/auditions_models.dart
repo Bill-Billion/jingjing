@@ -185,6 +185,10 @@ class AuditionRecord {
   String get id => raw['id'];
   String get kind => raw['kind'];
   String get status => raw['current_status'];
+  bool get directBooking => kind == 'BOOKING' && data['mode'] == 'DIRECT_CONTRACT';
+  String get stageLabel => directBooking && status == 'AWAITING_ACCEPTANCE'
+      ? '等待艺人确认预约'
+      : auditionStates[status]!;
   String get hash => raw['content_sha256'];
   int get version => raw['object_version'];
   String get title => kind == 'SUPPLEMENT'

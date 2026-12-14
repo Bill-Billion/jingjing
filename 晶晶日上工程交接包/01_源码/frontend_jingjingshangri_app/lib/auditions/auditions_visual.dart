@@ -10,6 +10,8 @@ String auditionNextStep(AuditionRecord record) => switch (record.status) {
   'READY_TO_PAY' => '核对完整约定并建立原订单，随后在原订单中办理付款。',
   'AWAITING_PAYMENT' || 'OPEN' => '前往原订单核对支付结果；提交支付请求不代表已付款。',
   'PAYMENT_REVIEW_REQUIRED' => '付款结果仍待核实，请保留原记录，不重复创建付款。',
+  'AWAITING_ACCEPTANCE' when record.directBooking =>
+    '等待艺人在接单截止前接受或拒绝。费用由双方按合同直接办理，平台不代收。',
   'AWAITING_ACCEPTANCE' => '付款已核实，等待艺人在接单截止前接受或拒绝。',
   'ACCEPTED' => '按已确认的方式履约；行程和取样仍需分别记录。',
   'DEPARTED' => '已记录出发，请按本次预约继续办理到场与取样。',

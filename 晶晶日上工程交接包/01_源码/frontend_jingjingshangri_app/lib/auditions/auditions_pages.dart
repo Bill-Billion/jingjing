@@ -674,7 +674,7 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
               tradeButton('提交本人试镜方案审核', () => go('/auditions/new')),
             for (final x in records)
               tradeSection(x.title, [
-                tradeFact('状态', auditionStates[x.status]),
+                tradeFact('状态', x.stageLabel),
                 Text(auditionNextStep(x), style: const TextStyle(
                     color: AccountTheme.muted, height: 1.6)),
                 if (x.kind == 'BOOKING')
@@ -688,9 +688,9 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
             if (!busy && records.isEmpty) appNotice('本人当前没有可读的本类试镜记录。'),
           ],
           if (r != null && r.kind == 'OFFER') ...[
-            auditionGuide(auditionStates[r.status]!, auditionNextStep(r), label: '方案进度'),
+            auditionGuide(r.stageLabel, auditionNextStep(r), label: '方案进度'),
             tradeSection(r.title, [
-              tradeFact('状态', auditionStates[r.status]),
+              tradeFact('状态', r.stageLabel),
               tradeFact('价格', v5Money(r.data['offer']['unit_minor'])),
               tradeFact('交通', '已含在该一口价内'),
               tradeFact('原规则', r.data['rules']['terms']),
@@ -919,7 +919,7 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
         allOpened = r.mediaIds.isNotEmpty && r.mediaIds.every(opened.contains),
         d = r.data;
     return [
-      auditionGuide(auditionStates[r.status]!, auditionNextStep(r), label: '本单当前进度'),
+      auditionGuide(r.stageLabel, auditionNextStep(r), label: '本单当前进度'),
       if (['REFUND_REQUIRED', 'REFUNDED'].contains(r.status)) ...[
         tradeBanner(
             r.status == 'REFUNDED' && r.raw['refund_is_verified'] == true
@@ -950,7 +950,7 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
       ],
 
       tradeSection(r.title, [
-        tradeFact('实际状态', auditionStates[r.status]),
+        tradeFact('实际状态', r.stageLabel),
         ...auditionAppointmentFacts(v5Map(d['appointment'])),
         tradeFact('本单含交通一口价', v5Money(d['offer']['unit_minor'])),
         tradeFact('取样约定',
@@ -1113,6 +1113,7 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
             outline: true)
       ],
       if (!isBuyer &&
+          !r.directBooking &&
           r.status == 'ACCEPTED' &&
           d['departed_at'] == null &&
           d['reschedule'] == null)
