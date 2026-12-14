@@ -8,8 +8,8 @@ test('personal trade copies preserve receipts, refunds and historical contracts'
  for(const [k,v] of Object.entries({NODE_ENV:'test',DB_CLIENT:'mysql',MYSQL_HOST:'127.0.0.1',MYSQL_PORT:'33316',MYSQL_USER:'jx_local',MYSQL_DATABASE:'jx_dev'}))assert.equal(env[k],v);
  const name=`jx_test_${process.pid}_${randomBytes(6).toString('hex')}`,control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;
  try{
-  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
-  const S=await require('./support/customization-delivery.cjs').seed(db),{buyer,producer,outsider,reviewer,artist:seller}=S.people,trade=S.trade;
+  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});const priorHistory=await require('./helpers/v3-history.cjs').beginHistory(db,env);t.after(()=>priorHistory.stopApis());
+  const S=await require('./support/customization-delivery.cjs').seed(db,{priorHistory}),{buyer,producer,outsider,reviewer,artist:seller}=S.people;let trade=S.trade;
   for(const actor of [buyer,outsider,producer,seller])await require('./helpers/trusted-identity.cjs').seedAdultIdentity(db,S.resolvePrincipal,actor); // Explicit normal transaction actors, including this test's separate personal supplier.
   const repo=require('../src/modules/privacy/repository').createPrivacyRepository(db,{resolvePrincipal:S.resolvePrincipal});
   const request=(who,scopes=['ALL'],type='COPY')=>repo.create(who.ctx,{request:{type,scopes,details:'Synthetic transaction copy'},operation_key:key()});
@@ -22,8 +22,12 @@ test('personal trade copies preserve receipts, refunds and historical contracts'
   const config={provider:'ALIPAY',environment:'SANDBOX',app_id:'synthetic.app',merchant_id:'synthetic.merchant',merchant_party_id:seller.personal_party_id,config_revision:'copy-test'};
   const payment=await trade.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:order.id,installment_key:'first',operation_key:key()},config);
   await trade.applyPayment({...config,payment_id:payment.id,currency:'CNY',amount_minor:10000,transaction_id:'synthetic.'+payment.id,status:'SUCCEEDED',product_id:null,app_account_token:null});
+  const cancellable=await make();
+   const pending=await trade.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:other.id,installment_key:'first',operation_key:key()},config);await trade.claim(buyer.ctx,pending.id,buyer.personal_party_id,'PAYMENT');await trade.dispatchResult(pending.id,null,true);
+  await priorHistory.verifyArchivedOrders();
+  trade=require('../src/modules/trade/repository').createTradeRepository(db,{resolvePrincipal:S.resolvePrincipal});
   let refund=await trade.requestRefund(buyer.ctx,{party_id:buyer.personal_party_id,payment_id:payment.id,allocations:[{line_id:'film',amount_minor:2500}],reason:'Synthetic partial refund',operation_key:key()});
-  refund=await S.reviewTrade(refund);await trade.claim(reviewer.ctx,refund.id,null,'REFUND');
+  refund=await trade.review(reviewer.ctx,{record_id:refund.id,expected_version:refund.object_version,decision:'APPROVED',reason:'synthetic',operation_key:key()});await trade.claim(reviewer.ctx,refund.id,null,'REFUND');
   await trade.applyRefund(refund.id,{...config,refund_id:refund.id,payment_id:payment.id,transaction_id:refund.data.transaction_id,currency:'CNY',amount_minor:2500,status:'SUCCEEDED'});
   server=require('../src/http/account-api').createAccountApi({db,secret:S.secret}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
   const base=`http://127.0.0.1:${server.address().port}`,fixtures=[];
@@ -31,8 +35,8 @@ test('personal trade copies preserve receipts, refunds and historical contracts'
   const ok=r=>{assert.equal(r.status,200,JSON.stringify(r));assert.equal(r.cache,'no-store');return r.data;};
   await t.test('own buyer and seller paginate; organization membership gives no personal copy',async()=>{
    let cursor='',rows=[];do{const p=ok(await page('ORDERS',{query:'&limit=1'+(cursor?'&cursor='+cursor:'')}));rows.push(...p.items);cursor=p.next_cursor;}while(cursor);
-   assert.deepEqual(rows.map(x=>x.id).sort(),[order.id,other.id].sort());assert.deepEqual(rows[0].roles,['BUYER']);
-   const p=ok(await page('ORDERS',{who:seller,req:sellerRequest}));assert.equal(p.items.length,4);assert.deepEqual(p.items[0].roles,['MERCHANT']);
+   assert.deepEqual(rows.map(x=>x.id).sort(),[order.id,other.id,cancellable.id].sort());assert.deepEqual(rows[0].roles,['BUYER']);
+   const p=ok(await page('ORDERS',{who:seller,req:sellerRequest}));assert.equal(p.items.length,5);assert.deepEqual(p.items[0].roles,['MERCHANT']);
    assert.deepEqual(ok(await page('ORDERS',{who:producer,req:orgRequest})).items,[]);assert.equal((await page('SUMMARY',{who:producer,req:orgRequest,record:orgOrder})).status,404);
   });
   await t.test('gross and refund facts remain separate; no provider secrets or false completion',async()=>{
@@ -52,7 +56,7 @@ test('personal trade copies preserve receipts, refunds and historical contracts'
    assert.equal(ok(await page('CONTRACT',{who:seller,req:sellerRequest})).items[0].source_content_sha256,c.source_content_sha256);
   });
   await t.test('scope, account and cursor isolation apply to every request',async()=>{
-   assert.equal((await page('CONTRACT',{req:onlyMoney})).status,409);assert.equal((await page('SUMMARY',{req:onlyContracts})).status,409);assert.equal(ok(await page('ORDERS',{req:onlyContracts})).items.length,2);ok(await page('CONTRACT',{req:onlyContracts}));
+   assert.equal((await page('CONTRACT',{req:onlyMoney})).status,409);assert.equal((await page('SUMMARY',{req:onlyContracts})).status,409);assert.equal(ok(await page('ORDERS',{req:onlyContracts})).items.length,3);ok(await page('CONTRACT',{req:onlyContracts}));
    for(const req of [profile,deletion])assert.equal((await page('SUMMARY',{req})).status,409);
    for(const opts of [{who:outsider},{record:foreign}])assert.equal((await page('SUMMARY',opts)).status,404);
    assert.equal((await page('SUMMARY',{party:buyer.personal_party_id})).status,400);
@@ -66,7 +70,6 @@ test('personal trade copies preserve receipts, refunds and historical contracts'
    try{await db.execute('UPDATE trade_records SET data_json=?,data_sha256=? WHERE id=?',[JSON.stringify(bad),digest(bad),order.id]);assert.equal((await page('CONTRACT')).status,503);}finally{await db.execute('UPDATE trade_records SET data_json=?,data_sha256=? WHERE id=?',[JSON.stringify(original),o.data_sha256,order.id]);}
   });
   await t.test('unknown payment and requested refund never become received or refunded money',async()=>{
-   const pending=await trade.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:other.id,installment_key:'first',operation_key:key()},config);await trade.claim(buyer.ctx,pending.id,buyer.personal_party_id,'PAYMENT');await trade.dispatchResult(pending.id,null,true);
    assert.equal(ok(await page('PAYMENTS',{record:other})).items[0].current_status,'UNKNOWN');assert.equal(ok(await page('SUMMARY',{record:other})).items[0].financial.received_minor,0);assert.deepEqual(ok(await page('JOURNAL',{record:other})).items,[]);
    const unapproved=await trade.requestRefund(buyer.ctx,{party_id:buyer.personal_party_id,payment_id:payment.id,allocations:[{line_id:'film',amount_minor:1000}],reason:'Synthetic unapproved request',operation_key:key()});
    assert.equal(ok(await page('REFUNDS')).items.find(x=>x.id===unapproved.id).current_status,'REQUESTED');assert.equal(ok(await page('SUMMARY')).items[0].financial.refunded_minor,2500);
@@ -75,7 +78,7 @@ test('personal trade copies preserve receipts, refunds and historical contracts'
    const s=ok(await page('SUMMARY')).items[0];assert.ok(s.created_at.endsWith('Z'));assert.equal(s.cancel_reason,null);
    assert.equal(ok(await page('ORDERS')).items.find(x=>x.id===order.id).created_at,s.created_at);
    assert.equal(ok(await page('PAYMENTS')).items.find(x=>x.id===payment.id).expires_at,payment.data.expires_at);assert.equal(ok(await page('REFUNDS')).items.find(x=>x.id===refund.id).expires_at,null);
-   const cancellable=await make();const cancelled=await trade.cancel(buyer.ctx,{record_id:cancellable.id,party_id:buyer.personal_party_id,expected_version:cancellable.object_version,reason:'Synthetic customer cancelled before payment',operation_key:key()});
+   const cancelled=await trade.cancel(buyer.ctx,{record_id:cancellable.id,party_id:buyer.personal_party_id,expected_version:cancellable.object_version,reason:'Synthetic customer cancelled before payment',operation_key:key()});
    const mine=ok(await page('SUMMARY',{record:cancelled})).items[0],supplier=ok(await page('SUMMARY',{who:seller,req:sellerRequest,record:cancelled})).items[0];assert.equal(mine.cancel_reason,'Synthetic customer cancelled before payment');assert.equal(supplier.cancel_reason,mine.cancel_reason);assert.equal(mine.financial.received_minor,0);
    const [[row]]=await db.execute('SELECT data_json,data_sha256 FROM trade_records WHERE id=?',[payment.id]),original=typeof row.data_json==='string'?JSON.parse(row.data_json):row.data_json;
    try{for(const expires_at of ['synthetic-invalid-time','2026-02-30T00:00:00.000Z']){const bad={...original,expires_at};await db.execute('UPDATE trade_records SET data_json=?,data_sha256=? WHERE id=?',[JSON.stringify(bad),digest(bad),payment.id]);assert.equal((await page('PAYMENTS')).status,503);}}finally{await db.execute('UPDATE trade_records SET data_json=?,data_sha256=? WHERE id=?',[JSON.stringify(original),row.data_sha256,payment.id]);}

@@ -26,12 +26,12 @@ test('actual private conversation video and original business notification sourc
   const feed=async(u=buyer)=>ok(await call('GET','/operations/notifications/feed?limit=100',{u,schema:'NotificationFeedResponse'})).items;
   const clear=(snapshot_id,channel)=>call('POST','/operations/notifications/read-all',{body:{snapshot_id,channel},schema:'NotificationReadAllResponse'});
   let asset,video,card,initialSnapshot;
-  await t.test('real MP4 remains private; unpaid and unowned media cannot become conversation messages',async()=>{
+  await t.test('real MP4 remains private; unowned media cannot become conversation messages',async()=>{
    asset=ok(await call('POST','/supply/assets?purpose=WORK_CONTENT&media_type=video%2Fmp4',{u:seller,body:bytes,schema:'SupplyAssetResponse'}));assert.equal(asset.content_sha256,records.media.sha256);records.asset_id=asset.id;
-   bad(await call('POST',thread+'/messages',{u:seller,body:{kind:'MEDIA',asset_id:asset.id}}),409,'COMMERCIAL_CONVERSATION_AWAITING_PAYMENT');
+   assert.equal(order.data.quote.commerce.mode,'EXTERNAL_CONTRACT');assert.equal(order.data.financial.received_minor,0);
    assert.equal(Number((await db.execute("SELECT COUNT(*) n FROM gig_records WHERE kind='COMMERCIAL_MESSAGE'"))[0][0].n),0);
    const cfg={provider:'ALIPAY',environment:'SANDBOX',app_id:'synthetic.app',merchant_id:'synthetic.merchant',merchant_party_id:seller.personal_party_id,config_revision:'synthetic-video'};
-   const payment=await trade.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:order.id,installment_key:'full',operation_key:key()},cfg);await trade.applyPayment({...cfg,payment_id:payment.id,currency:'CNY',amount_minor:10001,transaction_id:'synthetic:'+payment.id,status:'SUCCEEDED',product_id:null,app_account_token:null});records.payment_id=payment.id;
+   await assert.rejects(trade.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:order.id,installment_key:'full',operation_key:key()},cfg),{code:'SELF_SALE_NOT_APPROVED'});
    bad(await call('POST',thread+'/messages',{body:{kind:'MEDIA',asset_id:asset.id}}),409,'PRIVATE_MATERIAL_NOT_READY');
    bad(await call('GET',thread+'/messages',{u:buyer2}),404,'GIG_NOT_FOUND');
   });

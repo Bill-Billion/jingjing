@@ -3,7 +3,7 @@ const A=require('../artists/context'),C=require('./context'),P=require('../artis
 const {id,shape,error}=require('../party/policy');
 
 // Resolve from the booking, never a caller-supplied person or recipient.
-function methods({db,actor}){return {
+function methods({db,actor,eligible}){return {
  async deliveryOptions(ctx,i){
   shape(i,['record_id','party_id','kind','after','limit']);
   const limit=i.limit??20;
@@ -15,7 +15,7 @@ function methods({db,actor}){return {
    const p=await A.person(tx,r.data.offer.person_id);
    await A.authorize(tx,a,p,i.party_id,'MANAGE_MATERIALS');
    P.adult(p,await A.now(tx));await A.avatar(tx,r.data.offer.avatar_id,p);
-   if(order?.current_status!=='PAID'||r.data.dispute||r.data.fulfilled_at||r.data.reschedule||
+   if(!eligible(r,order)||r.data.dispute||r.data.fulfilled_at||r.data.reschedule||
       !(['ARRIVED','DELIVERED'].includes(r.current_status)||r.data.appointment.mode==='ONLINE_MATERIALS'&&r.current_status==='ACCEPTED'))throw error('AUDITION_NOT_DELIVERABLE',409);
    const params=[p.id,...(i.kind==='CONSENT'?[]:[p.owner_party_id]),i.after||'',limit+1];
    const sql=i.kind==='CONSENT'

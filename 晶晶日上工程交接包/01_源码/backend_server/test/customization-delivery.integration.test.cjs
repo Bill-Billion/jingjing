@@ -79,7 +79,7 @@ test('V5 customization actual HTTP: paid manual production, receipts, changes an
  await t.test('person/avatar/version/consents bind actual performer, and manual material use does not require model hosting',async()=>{const cast=await f.actorCast();const x=await create({},cast.roster);const d=await flow(x.project);assert.equal(d.cast_snapshot[0].person_id,cast.person.id);await f.pay(x.order,'first');ok(await command(x.project,'start',producer));await deliver(x.project,'SCRIPT');await cast.repo.withdraw(artist.ctx,{party_id:artist.personal_party_id,person_id:cast.person.id,record_id:cast.production.id,expected_version:cast.production.object_version,reason:'withdraw',operation_key:key()});assert.equal((await call('POST','/production/projects/'+x.project.id+'/files?media_type=text/plain',producer,Buffer.from('new work'))).status,409);});
  await t.test('partial work cancellation cannot retain unconfirmed value; failures override digital non-refund claims',async()=>{const x=await create();await f.pay(x.order,'first');ok(await command(x.project,'start',producer));const v=await deliver(x.project,'SCRIPT');await viewed(v);ok(await accept(v));ok(await command(x.project,'cases',buyer,{kind:'CANCEL',reason:'partial work',evidence_asset_ids:[]}));let cid=(await flow(x.project)).cases.at(-1).id;bad(await command(x.project,'case-resolution',reviewer,{case_id:cid,decision:'CANCEL',retained_minor:3001,change_order_id:null,reason:'too much'}),'CUSTOMIZATION_RETAINED_AMOUNT_INVALID');ok(await command(x.project,'case-resolution',reviewer,{case_id:cid,decision:'CANCEL',retained_minor:1000,change_order_id:null,reason:'confirmed work valued at synthetic 1000'}));assert.equal((await flow(x.project)).cancellation.refund_minor,2000);
  const y=await create();await f.pay(y.order,'first');ok(await command(y.project,'start',producer));const sv=await deliver(y.project,'SCRIPT');await viewed(sv);ok(await accept(sv));ok(await command(y.project,'cases',buyer,{kind:'PRODUCTION_FAILED',reason:'cannot deliver',evidence_asset_ids:[]}));cid=(await flow(y.project)).cases.at(-1).id;bad(await command(y.project,'case-resolution',reviewer,{case_id:cid,decision:'CANCEL',retained_minor:1000,change_order_id:null,reason:'wrong retention'}),'CUSTOMIZATION_RETAINED_AMOUNT_INVALID');ok(await command(y.project,'case-resolution',reviewer,{case_id:cid,decision:'CANCEL',retained_minor:0,change_order_id:null,reason:'failure full refund'}));assert.equal((await flow(y.project)).cancellation.refund_minor,3000);});
- await t.test('payment already in flight when cancellation occurs becomes refund obligation after trusted late receipt',async()=>{const x=await create(),config={provider:'ALIPAY',environment:'SANDBOX',app_id:'synthetic.app',merchant_id:'synthetic.merchant',merchant_party_id:f.org.party_id,config_revision:'r04'};const pay=await f.trade.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:x.order.id,installment_key:'first',operation_key:key()},config);ok(await command(x.project,'cases',buyer,{kind:'CANCEL',reason:'not started',evidence_asset_ids:[]}));const cid=(await flow(x.project)).cases.at(-1).id;ok(await command(x.project,'case-resolution',reviewer,{case_id:cid,decision:'CANCEL',retained_minor:0,change_order_id:null,reason:'cancel'}));assert.equal((await flow(x.project)).state,'CANCELLED');await f.trade.applyPayment({...config,payment_id:pay.id,currency:'CNY',amount_minor:3000,transaction_id:'synthetic.'+pay.id,status:'SUCCEEDED',product_id:null,app_account_token:null});ok(await command(x.project,'refund-sync',buyer));assert.equal((await flow(x.project)).cancellation.refund_minor,3000);assert.equal((await flow(x.project)).state,'REFUND_REQUIRED');});
+ await t.test('payment already in flight when cancellation occurs becomes refund obligation after trusted late receipt',async()=>{const x=await create(),config={provider:'ALIPAY',environment:'SANDBOX',app_id:'SIMULATED_ONLY',merchant_id:'SIMULATED_ONLY',merchant_party_id:f.org.party_id,config_revision:'r04'};const pay=await f.trade.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:x.order.id,installment_key:'first',operation_key:key()},config);assert.equal((await f.trade.claim(buyer.ctx,pay.id,buyer.personal_party_id,'PAYMENT')).dispatch,true);ok(await command(x.project,'cases',buyer,{kind:'CANCEL',reason:'not started',evidence_asset_ids:[]}));const cid=(await flow(x.project)).cases.at(-1).id;ok(await command(x.project,'case-resolution',reviewer,{case_id:cid,decision:'CANCEL',retained_minor:0,change_order_id:null,reason:'cancel'}));assert.equal((await flow(x.project)).state,'CANCELLED');await f.trade.applyPayment({...config,payment_id:pay.id,currency:'CNY',amount_minor:3000,transaction_id:'synthetic.'+pay.id,status:'SUCCEEDED',product_id:null,app_account_token:null});ok(await command(x.project,'refund-sync',buyer));assert.equal((await flow(x.project)).cancellation.refund_minor,3000);assert.equal((await flow(x.project)).state,'REFUND_REQUIRED');});
  await t.test('case evidence is available only to its submitting side and independent reviewer',async()=>{const x=await create(),proof=await f.upload(buyer,'REVIEW_EVIDENCE');ok(await command(x.project,'cases',buyer,{kind:'EXTENSION',reason:'synthetic request',evidence_asset_ids:[proof.id]}));const cid=(await flow(x.project)).cases.at(-1).id,url='/production/projects/'+x.project.id+'/cases/'+cid+'/evidence/'+proof.id;assert.equal((await call('GET',url,buyer)).status,200);assert.equal((await call('GET',url,reviewer,undefined,null,key(),null)).status,200);assert.equal((await call('GET',url,producer)).status,404);assert.equal((await call('GET',url,outsider)).status,404);});
  const Calendar=require('../src/modules/production/working-calendar'),testCalendar=require('./support/working-calendar.cjs');
  async function receipt(p){const d=await flow(p);ok(await call('POST','/operations/notifications/'+d.receipt.notification_event_id+'/read',buyer,{}));return ok(await command(p,'delivery-receipt',buyer));}
@@ -155,7 +155,7 @@ test('V5 customization actual HTTP: paid manual production, receipts, changes an
  });
 
  await t.test('prepared manual payment is rechecked at dispatch after pause, then recovers without duplicate dispatch',async()=>{
-  const x=await create(),config={provider:'ALIPAY',environment:'SANDBOX',app_id:'synthetic.app',merchant_id:'synthetic.merchant',merchant_party_id:f.org.party_id,config_revision:'r04'};
+  const x=await create(),config={provider:'ALIPAY',environment:'SANDBOX',app_id:'SIMULATED_ONLY',merchant_id:'SIMULATED_ONLY',merchant_party_id:f.org.party_id,config_revision:'r04'};
   const payment=await f.trade.preparePayment(buyer.ctx,{party_id:buyer.acting_party_id,order_id:x.order.id,installment_key:'first',operation_key:key()},config);
   ok(await command(x.project,'cases',buyer,{kind:'RIGHTS_DISPUTE',reason:'Pause before provider dispatch',evidence_asset_ids:[]}));
   await assert.rejects(()=>f.trade.claim(buyer.ctx,payment.id,buyer.acting_party_id,'PAYMENT'),e=>e.code==='CUSTOMIZATION_PAYMENT_PAUSED');
@@ -168,23 +168,34 @@ test('V5 customization actual HTTP: paid manual production, receipts, changes an
  });
 
  await t.test('prepared amendment cannot dispatch after original case cancellation; trusted late receipts remain accountable',async()=>{
+  // Contrast an unsent payment with a legitimate callback dispatched before cancellation.
+  for(const dispatched of [false,true]){
   const x=await create();await f.pay(x.order,'first');ok(await command(x.project,'start',producer));
   ok(await command(x.project,'cases',buyer,{kind:'CREATIVE_CHANGE',reason:'Additional ending awaiting decision',evidence_asset_ids:[]}));
   const c=(await flow(x.project)).cases.at(-1),change=await f.newOrder({changeSource:{project_id:x.project.id,case_id:c.id,description:'Additional ending'},sourceStory:x.story});
-  const config={provider:'ALIPAY',environment:'SANDBOX',app_id:'synthetic.app',merchant_id:'synthetic.merchant',merchant_party_id:f.org.party_id,config_revision:'r04'};
+  const config={provider:'ALIPAY',environment:'SANDBOX',app_id:'SIMULATED_ONLY',merchant_id:'SIMULATED_ONLY',merchant_party_id:f.org.party_id,config_revision:'r04'};
   const payment=await f.trade.preparePayment(buyer.ctx,{party_id:buyer.acting_party_id,order_id:change.order.id,installment_key:'change',operation_key:key()},config);
+  if(dispatched)assert.equal((await f.trade.claim(buyer.ctx,payment.id,buyer.acting_party_id,'PAYMENT')).dispatch,true);
   ok(await command(x.project,'case-resolution',reviewer,{case_id:c.id,decision:'CANCEL',retained_minor:0,change_order_id:null,reason:'Buyer declines additional cost and cancels original commission'}));
-  await assert.rejects(()=>f.trade.claim(buyer.ctx,payment.id,buyer.acting_party_id,'PAYMENT'),e=>e.code==='CUSTOMIZATION_CHANGE_SOURCE_INVALID');
+  if(!dispatched){
+   await assert.rejects(()=>f.trade.claim(buyer.ctx,payment.id,buyer.acting_party_id,'PAYMENT'),e=>e.code==='CUSTOMIZATION_CHANGE_SOURCE_INVALID');
   assert.equal(ok(await call('GET','/trade/records/'+payment.id,buyer)).current_status,'CREATED');
+  }
   assert.equal((await flow(x.project)).additional_creative_changes,0);
   const cancelled=(await flow(x.project)).cases.at(-1);
   assert.equal(cancelled.change_order_id,change.order.id,'Cancellation must retain the accepted amendment order for reconciliation');
   const proof={...config,payment_id:payment.id,currency:'CNY',amount_minor:payment.data.amount_minor,transaction_id:'synthetic.late.'+payment.id,status:'SUCCEEDED',product_id:null,app_account_token:null};
+  if(!dispatched){
+   await assert.rejects(f.trade.applyPayment(proof),{code:'PAYMENT_SOURCE_UNVERIFIED'});
+   assert.equal(Number((await db.execute("SELECT COUNT(*) n FROM trade_journal WHERE order_id=?",[change.order.id]))[0][0].n),0);
+   continue;
+  }
   await f.trade.applyPayment(proof);await f.trade.applyPayment(proof);
   assert.equal(Number((await db.execute("SELECT COUNT(*) n FROM trade_journal WHERE order_id=? AND direction='RECEIPT'",[change.order.id]))[0][0].n),1);
   assert.equal((await flow(x.project)).state,'REFUND_REQUIRED');
   assert.equal((await flow(x.project)).additional_creative_changes,0);
   bad(await command(x.project,'case-resolution',reviewer,{case_id:c.id,decision:'CHANGE_ORDER',retained_minor:null,change_order_id:change.order.id,reason:'Late receipt must not resume cancelled case'}),'CUSTOMIZATION_CASE_NOT_REVIEWABLE');
+  }
  });
 
  await t.test('one new story completes manual quotation and 30/40/30 delivery through the same HTTP order',async()=>{

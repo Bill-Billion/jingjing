@@ -674,7 +674,7 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
               tradeButton('提交本人试镜方案审核', () => go('/auditions/new')),
             for (final x in records)
               tradeSection(x.title, [
-                tradeFact('状态', auditionStates[x.status]),
+                tradeFact('状态', x.stageLabel),
                 Text(auditionNextStep(x), style: const TextStyle(
                     color: AccountTheme.muted, height: 1.6)),
                 if (x.kind == 'BOOKING')
@@ -688,9 +688,9 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
             if (!busy && records.isEmpty) appNotice('本人当前没有可读的本类试镜记录。'),
           ],
           if (r != null && r.kind == 'OFFER') ...[
-            auditionGuide(auditionStates[r.status]!, auditionNextStep(r), label: '方案进度'),
+            auditionGuide(r.stageLabel, auditionNextStep(r), label: '方案进度'),
             tradeSection(r.title, [
-              tradeFact('状态', auditionStates[r.status]),
+              tradeFact('状态', r.stageLabel),
               tradeFact('价格', v5Money(r.data['offer']['unit_minor'])),
               tradeFact('交通', '已含在该一口价内'),
               tradeFact('原规则', r.data['rules']['terms']),
@@ -830,7 +830,7 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
               ])),
             ])),
         auditionGuide('先说明用途，再确认约定',
-            '填写真实场地、时间与用途，提交安全核查。通过后再确认订单和付款，之后等待艺人接单。', label: '预约准备'),
+            '填写真实场地、时间与用途，提交安全核查。通过后等待艺人确认。双方按合同直接办理费用。', label: '预约准备'),
         if (!widget.session.isOwner)
           appNotice('当前机构成员可办理获授权的试镜预约，发起新的买方预约须由有效负责人确认。'),
         V5Form(
@@ -919,7 +919,7 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
         allOpened = r.mediaIds.isNotEmpty && r.mediaIds.every(opened.contains),
         d = r.data;
     return [
-      auditionGuide(auditionStates[r.status]!, auditionNextStep(r), label: '本单当前进度'),
+      auditionGuide(r.stageLabel, auditionNextStep(r), label: '本单当前进度'),
       if (['REFUND_REQUIRED', 'REFUNDED'].contains(r.status)) ...[
         tradeBanner(
             r.status == 'REFUNDED' && r.raw['refund_is_verified'] == true
@@ -950,7 +950,7 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
       ],
 
       tradeSection(r.title, [
-        tradeFact('实际状态', auditionStates[r.status]),
+        tradeFact('实际状态', r.stageLabel),
         ...auditionAppointmentFacts(v5Map(d['appointment'])),
         tradeFact('本单含交通一口价', v5Money(d['offer']['unit_minor'])),
         tradeFact('取样约定',
@@ -964,28 +964,10 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
         tradeButton(
             '原订单、真实付款与退款', () => go('/trade/record?recordId=${d['order_id']}'),
             outline: true),
-      if (r.status == 'READY_TO_PAY')
-        V5Form(
-            api: api,
-            title: '固定本次原约定',
-            action: '确认本版并建立未付款订单',
-            suffix: '/checkout',
-            fields: const [
-              V5Field('channel', '本订单支付渠道',
-                  choices: {'ALIPAY': '支付宝', 'CUSTODY': '消费者余额（服务未接通）'})
-            ],
-            buildBody: (v) => {
-                  'booking_id': r.id,
-                  'booking_sha256': r.hash,
-                  'channel': v['channel']
-                },
-            parse: (d) {
-              api.order(d);
-            },
-            reload: latest,
-            onSuccess: (d) => go('/trade/record?recordId=${d['id']}')),
+      if(d['mode']=='DIRECT_CONTRACT' || r.status=='READY_TO_PAY')
+        appNotice('双方确认后建立服务工单并按权限开放会话。费用含交通，按双方合同直接办理，不由平台代收。'),
       if (r.status == 'AWAITING_ACCEPTANCE' && !isBuyer)
-        tradeButton('接受或拒绝本次已付款邀约', () => action(r, 'decision')),
+        tradeButton('接受或拒绝本次试镜邀约', () => action(r, 'decision')),
       if (r.status == 'AWAITING_ACCEPTANCE')
         tradeFact('服务器给出的接单截止', tradeDate(d['accept_by'])),
       if (!isBuyer &&
@@ -1109,7 +1091,7 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
       if (d['dispute'] != null)
         tradeSection('争议待独立处理', [
           Text(d['dispute']['reason']),
-          appNotice('已暂停会话与约定计时。客服独立核定退付，安全离场不自动处罚。'),
+          appNotice('已暂停会话与约定计时。请联系客服按合同协调退付，安全离场不自动处罚。'),
           if ([r.raw['owner_party_id'], r.raw['counterparty_id'], d['dispute']['owner_party_id']].contains(widget.session.partyId))
             tradeButton('为本次争议补交私有依据', () => action(r, 'dispute-evidence'), outline: true)
         ]),
@@ -1131,6 +1113,7 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
             outline: true)
       ],
       if (!isBuyer &&
+          !r.directBooking &&
           r.status == 'ACCEPTED' &&
           d['departed_at'] == null &&
           d['reschedule'] == null)
@@ -1149,36 +1132,8 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
           tradeButton('查看此笔独立补差订单',
               () => go('/trade/record?recordId=${s.data['order_id']}'),
               outline: true)
-        else if (isBuyer && s.status == 'APPROVED')
-          V5Form(
-              key: ValueKey(s.id),
-              api: api,
-              title: '确认已审补差',
-              action: '确认本版独立补差订单',
-              suffix: '/supplements/checkout',
-              fields: const [
-                V5Field('channel', '独立补差支付渠道',
-                    choices: {'ALIPAY': '支付宝', 'CUSTODY': '消费者余额（服务未接通）'})
-              ],
-              buildBody: (v) => {
-                    'supplement_id': s.id,
-                    'supplement_sha256': s.hash,
-                    'channel': v['channel']
-                  },
-              parse: (d) {
-                api.order(d);
-              },
-              reload: () async {
-                final fresh = await api.supplements(r.id);
-                if (mounted) {
-                  setState(() {
-                    supplements.clear();
-                    supplements.addAll(fresh);
-                  });
-                }
-                return null;
-              },
-              onSuccess: (d) => go('/trade/record?recordId=${d['id']}'))
+        else if(isBuyer && s.status=='APPROVED')
+          appNotice('补差条件请依合同直接办理。此处不收款。')
       ],
       if (!isBuyer &&
           widget.session.party?['kind'] == 'PERSON' &&

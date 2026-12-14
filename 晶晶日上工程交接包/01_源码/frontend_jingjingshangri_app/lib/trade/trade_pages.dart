@@ -8,6 +8,8 @@ import '../account/app_visual.dart';
 import '../contracts/contract_text.dart';
 import '../contracts/contract_api.dart' show isContractId;
 import '../supply/supply_widgets.dart';
+import '../supply/supply_api.dart';
+import '../supply/supply_files.dart';
 import 'trade_api.dart';
 import 'trade_models.dart';
 import 'trade_widgets.dart';
@@ -208,7 +210,7 @@ class _TradeListState extends State<_TradeList> {
                   Text('${tradeKinds[r.kind]} · ${shortSupplyId(r.id)}',
                       style: const TextStyle(fontSize: 11, color: AccountTheme.muted)),
                   const SizedBox(height: 6),
-                  Text(tradeStatuses[r.status] ?? r.status,
+                  Text(r.displayStatus,
                       style: const TextStyle(fontSize: 12, color: AccountTheme.accent)),
                   if (r.kind == 'ORDER')
                     Text('原单记账收款 ${tradeMoney(r.data['financial']['received_minor'])}',
@@ -302,6 +304,55 @@ class _TradeDetailState extends State<_TradeDetail> {
   String? error;
   bool busy = false;
   bool cashierConfirmed = false;
+  List<String> evidence=[];
+  late final evidenceApi=SupplyApi(widget.session);
+
+  bool canCollect(TradeRecord r) => widget.session.api.isolatedCommerce &&
+    r.quote['commerce']?['payee_party_id']==r.merchant &&
+    r.quote['commerce']?['responsible_party_id']==r.merchant &&
+    r.quote['commerce']?['mode']=='SELF_OPERATED' && r.quote['commerce']?['simulation']==true;
+
+  List<Map<String, dynamic>> contractFacts(TradeRecord r) {
+    final rows = r.data['contract_facts'];
+    if (rows == null) return const [];
+    tradeRequire(rows is List);
+    return (rows as List).map(tradeMap).toList();
+  }
+
+  Widget externalDocuments(TradeRecord r) {
+    final facts = contractFacts(r);
+    bool recorded(String? key)=> facts.any((e)=>e['key']==key && e['status']!='REJECTED');
+    final signed=facts.any((e)=>e['key']==null && e['status']=='VERIFIED');
+    final path='/api/v1/trade/orders/${r.id}/contract-facts';
+    Widget send(String? key,int amount,String label) => tradeButton(label,locked||evidence.length!=1?null:() async {
+       final file=evidence.single;
+       await mutate(label,path,()=>api.write(path,{
+         'evidence_asset_id':file,'installment_key':key,'amount_minor':amount,
+         'contract_sha256':r.data['contract']['content_sha256']
+       },version:r.version,kind:'ORDER'),facts:[
+         tradeFact('合同',r.title),tradeFact('款项接收方',shortSupplyId(r.merchant)),
+         if(key!=null) tradeFact('凭证金额',tradeMoney(amount)),
+         const Text('仅供独立核验。不会扣款或自动确认履约。')
+       ]);
+       if(mounted && error==null)setState(()=>evidence=[]);
+    });
+    return tradeSection('外部合同与凭证',[
+      const Text('费用由合同双方直接结算。签署件与各期付款凭证分开提交，不计入平台收款、充值或积分。'),
+      tradeFact('付款方',shortSupplyId(r.buyer!)),tradeFact('收款方',shortSupplyId(r.merchant)),
+      for(final f in facts)...[
+        tradeFact(f['key']==null?'合同签署件':'第${f['key']}期 · ${tradeMoney(f['amount_minor'])}',
+          const {'VERIFIED':'已核验','REJECTED':'已退回','SUBMITTED':'待独立核验'}[f['status']]??'待确认'),
+        if(f['reason']!=null) Text(f['reason']),
+      ],
+      if(r.status=='OPEN' && r.isBuyer(api.owner()) && (!recorded(null)||signed && tradeInstallments(r.quote).any((i)=>!recorded(i['key']))))...[
+        const Text('请上传一份与本合同相符的私有凭证，再选择对应操作。'),
+        SupplyFiles(api:evidenceApi,purpose:'REVIEW_EVIDENCE',ids:evidence,enabled:!locked,onChanged:(v)=>setState(()=>evidence=v)),
+        if(!recorded(null))send(null,0,'提交已签合同'),
+        if(signed)for(final i in tradeInstallments(r.quote))if(!recorded(i['key']))
+          send(i['key'],installmentAmount(i),'提交付款凭证 · ${installmentLabel(r,i)}'),
+      ]
+    ]);
+  }
   int ticket = 0;
   final transaction = TextEditingController();
   @override
@@ -825,11 +876,13 @@ class _TradeDetailState extends State<_TradeDetail> {
                 style: TextStyle(fontSize: 12, color: AccountTheme.muted)),
             const SizedBox(height: 10),
             Semantics(header: true,
-                child: Text(tradeStatuses[r.status] ?? r.status,
+                child: Text(r.displayStatus,
                     style: const TextStyle(fontSize: 24,
                         fontWeight: FontWeight.w700, color: AccountTheme.text))),
             const SizedBox(height: 14),
-            Text(fullyCovered
+            Text(r.quote['commerce']?['mode']=='EXTERNAL_CONTRACT'
+                ? '按合同直接向约定的收款方付款。平台仅核验凭证，不代收款项。制作与验收进度请查看原项目。'
+                : fullyCovered
                 ? '本单由制作权益全额抵扣，应付现金为0，无需支付首款、中款或尾款。权益在开工时核销，制作进度与交付仍按原约定确认。'
                 : r.quote['stock_video'] != null
                     ? '付款核实后查看本单内容、原购买许可与售后。'
@@ -848,7 +901,8 @@ class _TradeDetailState extends State<_TradeDetail> {
                     color: AccountTheme.muted)),
           ])),
       _tradeSubjectCard(r.title, '原单版本 ${r.version} · ${tradeMoney(r.amount)}'),
-      if (r.isBuyer(api.owner()))
+      if (r.isBuyer(api.owner()) &&
+          (r.quote['commerce'] == null || r.quote['commerce']['funding'] == 'DIRECT'))
         tradeButton(
             '按本订单申请开票',
             locked
@@ -881,7 +935,7 @@ class _TradeDetailState extends State<_TradeDetail> {
             snapshot: r.quote['customization_copyright'] is Map
                 ? tradeMap(r.quote['customization_copyright'])
                 : null),
-      if (r.quote['customization'] != null)
+      if (r.quote['customization'] != null && r.quote['commerce']?['mode']!='EXTERNAL_CONTRACT')
         appNotice(tradeCustomizationRulesReady(r)
             ? fullyCovered
                 ? '原故事、报价与合同已固定。按原单预览、确认和验收；本单现金应付为0，生成订单不代表已开工、已交付或已签署。'
@@ -908,7 +962,7 @@ class _TradeDetailState extends State<_TradeDetail> {
                   : () => Navigator.pushNamed(context,
                       '/gigs/record?recordId=${r.quote['commercial']['offer_id']}'),
               outline: true),
-          tradeButton(
+          if (r.quote['commerce'] == null) tradeButton(
               '查看佣金核算',
               locked
                   ? null
@@ -966,7 +1020,15 @@ class _TradeDetailState extends State<_TradeDetail> {
                       }),
               outline: true)
         ]),
-      tradeSection('订单付款', [
+      if(r.quote['commerce']?['mode']=='EXTERNAL_CONTRACT') externalDocuments(r),
+      tradeSection('订单金额与来源', [
+        if(r.raw['accounting'] case final Map account)...[
+          tradeFact('平台渠道净收款',tradeMoney(account['channel_net_minor'])),
+          tradeFact('自营预付款已消费',tradeMoney(account['prepaid_consumed_minor'])),
+          tradeFact('外部已核验金额',tradeMoney(account['external_verified_minor'])),
+          if(account['mode']=='HISTORICAL')tradeFact('历史净额',tradeMoney(account['legacy_net_minor'])),
+        ],
+        if(r.quote['commerce']==null)
         tradeButton(
             '查看本订单结算约定',
             locked
@@ -977,9 +1039,9 @@ class _TradeDetailState extends State<_TradeDetail> {
                       if (mounted) load();
                     }),
             outline: true),
-        tradeFact('应付总额', tradeMoney(r.amount)),
+        tradeFact('合同总额', tradeMoney(r.amount)),
         const Divider(),
-        tradeFact('订单记账收款', tradeMoney(f['received_minor']), accent: true),
+        tradeFact('订单已核销金额（含余额）', tradeMoney(f['received_minor']), accent: true),
         const Divider(),
         tradeFact('订单记账退款', tradeMoney(f['refunded_minor'])),
         tradeFact('订单记账净额', tradeMoney(f['net_minor'])),
@@ -988,7 +1050,7 @@ class _TradeDetailState extends State<_TradeDetail> {
       tradeSection('合同与许可', [
         tradeButton(
             '查看原合同内容', locked ? null : () => open(r.id, section: 'contract')),
-        appNotice('合同内容已保存，尚未签署。付款不代替签约、身份和权属核验。'),
+        appNotice('合同内容已保存，签署状态以实际签署材料为准。付款不代替签约、身份和权属核验。'),
         if (r.quote['license_reservation_id'] != null)
           tradeButton(
               '查看关联许可',
@@ -999,7 +1061,7 @@ class _TradeDetailState extends State<_TradeDetail> {
               outline: true)
       ]),
       ...quoteView(r, order: true),
-      if (tradeCustomizationRulesReady(r) &&
+      if (canCollect(r) && tradeCustomizationRulesReady(r) &&
           r.isBuyer(api.owner()) &&
           ['OPEN', 'PARTIALLY_PAID'].contains(r.status))
         tradeSection('办理付款记录', [
@@ -1061,6 +1123,7 @@ class _TradeDetailState extends State<_TradeDetail> {
           r.isBuyer(api.owner()) &&
           ['OPEN', 'REWARD_FUNDED'].contains(r.status) &&
           f['received_minor'] == 0 &&
+          !contractFacts(r).any((fact) => fact['status'] != 'REJECTED') &&
           !payments.any((p) => [
                 'CREATED',
                 'SUBMITTING',
@@ -1133,6 +1196,7 @@ class _TradeDetailState extends State<_TradeDetail> {
   }
 
   List<Widget> cashierView(TradeRecord order) {
+
     final installment = cashierInstallment(order);
     if (installment == null) {
       return [supplyNote('该付款节点不在原订单计划中，请返回原订单核对。', error: true)];
@@ -1140,9 +1204,10 @@ class _TradeDetailState extends State<_TradeDetail> {
     final original = installmentPayment(installment);
     final financial = order.data['financial'];
     final payable = ['OPEN', 'PARTIALLY_PAID'].contains(order.status);
-    final ready = installmentReady(order, installment['trigger']);
+    final ready = canCollect(order) && installmentReady(order, installment['trigger']);
     final channel = order.quote['channel'];
     return [
+      if(!canCollect(order))appNotice('此订单不可新增平台付款。请返回原订单查看合同、既有款项和售后。'),
       tradeHeading('确认付款', eyebrow: '${order.title} / 原订单付款节点', fontSize: 28),
       Container(
           width: double.infinity,
@@ -1185,16 +1250,16 @@ class _TradeDetailState extends State<_TradeDetail> {
             const Icon(Icons.check, color: AccountTheme.accent),
             const SizedBox(width: 12),
             Expanded(
-                child: Text('${tradeChannel(channel)} · 原订单已固定',
+                child: Text('${channel=='CUSTODY' && order.quote['commerce']==null?'资金托管账户':tradeChannel(channel)} · 原订单已固定',
                     style: const TextStyle(
                         color: AccountTheme.accent,
                         fontSize: 18,
                         fontWeight: FontWeight.w700))),
           ])),
       const SizedBox(height: 8),
-      if (channel == 'CUSTODY' && isolatedCustodyCheckout)
+      if (channel == 'CUSTODY' && isolatedCustodyCheckout && canCollect(order))
         appNotice('使用隔离测试余额，结果记入本机测试账本。付款失败会释放预留金额。')
-      else
+      else if(channel=='CUSTODY')
         appNotice('托管消费余额尚未接通，当前不能用于支付。账面余额不代表可支付金额；本页不会切换原订单渠道。'),
       if (original != null)
         tradeSection('本节点原付款', [
@@ -1232,7 +1297,7 @@ class _TradeDetailState extends State<_TradeDetail> {
     final installment = cashierInstallment(order);
     final original =
         installment == null ? null : installmentPayment(installment);
-    final canCreate = installment != null &&
+    final canCreate = canCollect(order) && installment != null &&
         order.isBuyer(api.owner()) &&
         ['OPEN', 'PARTIALLY_PAID'].contains(order.status) &&
         (order.quote['channel'] != 'CUSTODY' || isolatedCustodyCheckout) &&

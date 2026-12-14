@@ -9,7 +9,7 @@ test('release rehearsal with isolated MySQL, encrypted restore and bounded real 
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));assert.equal(env.NODE_ENV,'test');assert.equal(env.MYSQL_HOST,'127.0.0.1');assert.equal(env.MYSQL_DATABASE,'jx_dev');
  const name=`jx_test_${process.pid}_${randomBytes(6).toString('hex')}`,control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;const extraDatabases=[],extraPools=[];
  try{
- await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
+ await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});const priorHistory=await require('./helpers/v3-history.cjs').beginHistory(db,env);t.after(()=>priorHistory.stopApis());
  const principals=new Map(),resolvePrincipal=async ctx=>principals.get(ctx),parties=createPartyRepository(db,{resolvePrincipal}),secret=randomBytes(32).toString('base64'),auth=createAuthRepository(db,{secret}),repo=createTradeRepository(db,{resolvePrincipal});
  const people=[];for(const label of ['seller','buyer','reviewer','stranger']){const ctx={};principals.set(ctx,{subject_ref:'synthetic:'+key()});const p={ctx,...await parties.registerAccount(ctx,{display_name:label}),token:randomBytes(32).toString('base64url')};people.push(p);await db.execute('INSERT INTO auth_sessions(token_hash,account_id,expires_ms) VALUES (?,?,ROUND(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000)+3600000)',[auth.secure.digest('token',p.token),p.account_id]);}
  const [seller,buyer,reviewer,stranger]=people;await require('./helpers/trusted-identity.cjs').seedAdultIdentity(db,resolvePrincipal,buyer);await require('./helpers/trusted-identity.cjs').seedAdultIdentity(db,resolvePrincipal,seller); // Explicit normal merchant publication prerequisite.
@@ -19,7 +19,13 @@ test('release rehearsal with isolated MySQL, encrypted restore and bounded real 
  const providersFactory=()=>({get(code){return {config:config(code),async assertReady(){if(!ready)throw Error('not configured');},async call(method,p){if(method==='create'){calls++;if(fail)throw Error('unknown');return code==='ALIPAY'?{kind:'ALIPAY_APP',order_string:'synthetic-only'}:{kind:'APPLE_STOREKIT2',product_id:p.apple_product_id,app_account_token:p.id};}if(method==='refund')return {status:code==='APPLE'?'AWAITING_APPLE_REQUEST':'PENDING'};return proofs.get(p.id);},async refundQuery(r){return {...r,refund_id:r.id,status:'SUCCEEDED'};},async notification(body){if(body.signedPayload!=='synthetic-verified-token'||!proofs.has('notification'))throw Error('unsigned');return proofs.get('notification');}};}});
  const files=new Map(),storageFactory=()=>({async put({key,body}){files.set(key,body);return {key,size:body.length,sha256:require('node:crypto').createHash('sha256').update(body).digest('hex')};},async getBuffer(key){return files.get(key);}});
  server=createAccountApi({db,secret,tradeProvidersFactory:providersFactory,supplyStorageFactory:storageFactory}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port+'/api/v1/trade',fixtures=[];
- async function api(method,url,person=buyer,body,party=person?.personal_party_id,headers={}){const r=await fetch(base+url,{method,headers:{...(person?{Authorization:'Bearer '+person.token}:{}),...(party?{'X-Acting-Party':party}:{}),...(method==='POST'?{'Content-Type':'application/json','Idempotency-Key':key()}:{}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,body:(r.headers.get('content-type')||'').includes('application/json')?await r.json():await r.text()};}
+ // Only construct the retired paid inputs under 235. All account, rights,
+ // review, delivery and aftercare operations use the current implementation.
+ const archiveApi=await priorHistory.openApi({secret,tradeProvidersFactory:providersFactory,supplyStorageFactory:storageFactory});
+ const issuerBase='http://127.0.0.1:'+archiveApi.address().port+'/api/v1/trade';
+ const issuer=priorHistory.writer('trade/repository','createTradeRepository',{resolvePrincipal});
+ let beforeCutover=true;
+  async function api(method,url,person=buyer,body,party=person?.personal_party_id,headers={}){const r=await fetch((beforeCutover&&method==='POST'&&/^\/(quotes|payments)(\/|$)/.test(url)?issuerBase:base)+url,{method,headers:{...(person?{Authorization:'Bearer '+person.token}:{}),...(party?{'X-Acting-Party':party}:{}),...(method==='POST'?{'Content-Type':'application/json','Idempotency-Key':key()}:{}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,body:(r.headers.get('content-type')||'').includes('application/json')?await r.json():await r.text()};}
  const take=(r,schema='TradeRecordResponse')=>{assert.equal(r.status,200,JSON.stringify(r.body));fixtures.push({schema,value:r.body});return r.body.data;};
  const review=async r=>take(await api('POST','/records/'+r.id+'/reviews',reviewer,{decision:'APPROVED',reason:'synthetic verified'},null,{'If-Match':'"'+r.object_version+'"'}));
  const specification={version:'1',service_tier:'Explicit synthetic tier',sample_seconds:23,final_seconds:119,revision_limit:2,deliverables:['test artifact'],terms:'No real product terms'};
@@ -28,7 +34,15 @@ test('release rehearsal with isolated MySQL, encrypted restore and bounded real 
  const start=(o,op=key())=>api('POST','/payments',buyer,{order_id:o.id,installment_key:'first'},buyer.personal_party_id,{'Idempotency-Key':op});
  const proof=p=>({...config(p.data.provider),payment_id:p.id,currency:'CNY',amount_minor:p.data.amount_minor,status:'SUCCEEDED',transaction_id:'synthetic.'+p.id,product_id:p.data.apple_product_id,app_account_token:p.data.provider==='APPLE'?p.id:null});
 
- spec=await review(take(await api('POST','/specifications',seller,{previous_spec_id:null,title:'Synthetic production',provider_party_id:seller.personal_party_id,line_kind:'PRODUCTION',unit_minor:500000,currency:'CNY',specification})));order=await newOrder();payment=take(await start(order));await repo.applyPayment(proof(payment));
+ spec=await review(take(await api('POST','/specifications',seller,{previous_spec_id:null,title:'Synthetic production',provider_party_id:seller.personal_party_id,line_kind:'PRODUCTION',unit_minor:500000,currency:'CNY',specification})));order=await newOrder();payment=take(await start(order));await issuer.applyPayment(proof(payment));
+ beforeCutover=false;
+ assert.ok(await priorHistory.upgrade()>0);
+ const persisted=take(await api('GET','/records/'+order.id,buyer));
+ assert.deepEqual(persisted.data.contract,order.data.contract);
+ assert.equal((await api('GET','/records/'+order.id,stranger)).status,404);
+ const stopped=await start(order);
+ assert.equal(stopped.body.error.code,'SELF_SALE_NOT_APPROVED');
+
 
  const B=require('../src/operations/backup'),L=require('../src/operations/legacy'),F=require('../src/operations/data-format'),R=require('../src/operations/release-check');
  const {mysqlReady}=require('../src/http/operations'),{createJobRepository}=require('../src/infrastructure/jobs/repository');

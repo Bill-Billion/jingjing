@@ -229,7 +229,7 @@ class _ConversationState extends State<_Conversation>
     final c = conversation;
     return V5Frame(api: api, title: '商业订单专属会话', children: [
       tradeHeading('只谈这一笔合作', eyebrow: '原商业订单 / 明确参与人 / 独立客服'),
-      appNotice('会话随原商业订单的核实收款和有效参与关系开放，不提供站外付款或自由私聊。'),
+      appNotice('双方互认后，获准参与人可按工单沟通。会话开放不代表已签约、付款或获准开工。历史订单仍按原权限办理。'),
       V5RecoveryPanel(
           api: api,
           label: api.recoveryLabel,

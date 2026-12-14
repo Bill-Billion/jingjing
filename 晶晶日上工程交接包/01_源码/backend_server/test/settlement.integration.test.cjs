@@ -11,12 +11,13 @@ test('finance actual HTTP: separately verified receipts, accrual, payouts and co
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));assert.equal(env.NODE_ENV,'test');assert.equal(env.MYSQL_HOST,'127.0.0.1');assert.equal(env.MYSQL_DATABASE,'jx_dev');
  const name=`jx_test_${process.pid}_${randomBytes(6).toString('hex')}`,control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;
  try{
- await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await t.test('existing stage 7 and stage 8 schemas upgrade in order without rewriting applied migrations',async()=>{
+ await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});const history=await require('./helpers/v3-history.cjs').beginHistory(db,env,async()=>{await t.test('existing stage 7 and stage 8 schemas upgrade in order without rewriting applied migrations',async()=>{
  const source=path.resolve(__dirname,'../migrations/mysql-runtime'),root=path.resolve(__dirname,'../../../..','.local'),directory=await fs.mkdtemp(path.join(root,'project-upgrade-'));const copied=[];
- try{const names=(await fs.readdir(source)).filter(x=>x.endsWith('.sql')).sort();for(const boundary of ['0068']){for(const name of names.filter(n=>n.slice(0,4)<=boundary&&!copied.includes(n))){await fs.copyFile(path.join(source,name),path.join(directory,name));copied.push(name);}await migrate(db,{directory});const [rows]=await db.execute("SELECT MAX(version) AS version FROM platform_schema_migrations WHERE status='APPLIED'");assert.equal(rows[0].version,boundary);}await migrate(db);const [rows]=await db.execute("SELECT MAX(version) AS version FROM platform_schema_migrations WHERE status='APPLIED'");assert.equal(rows[0].version,names.at(-1).slice(0,4));await migrate(db);
- }finally{for(const name of copied)await fs.unlink(path.join(directory,name));await fs.rmdir(directory);}
- });
- const principals=new Map(),resolvePrincipal=async ctx=>principals.get(ctx),parties=createPartyRepository(db,{resolvePrincipal}),secret=randomBytes(32).toString('base64'),auth=createAuthRepository(db,{secret}),supply=createSupplyRepository(db,{resolvePrincipal,verifyProjectSource:require('../src/modules/licensing/repository').validBinding}),trade=createTradeRepository(db,{resolvePrincipal,fulfillmentGate:productionPaymentGate});
+ try{const names=(await fs.readdir(source)).filter(x=>x.endsWith('.sql')).sort();for(const boundary of ['0068']){for(const name of names.filter(n=>n.slice(0,4)<=boundary&&!copied.includes(n))){await fs.copyFile(path.join(source,name),path.join(directory,name));copied.push(name);}await migrate(db,{directory});const [rows]=await db.execute("SELECT MAX(version) AS version FROM platform_schema_migrations WHERE status='APPLIED'");assert.equal(rows[0].version,boundary);} }finally{for(const name of copied)await fs.unlink(path.join(directory,name));await fs.rmdir(directory);}
+ });});
+ const principals=new Map(),resolvePrincipal=async ctx=>principals.get(ctx),parties=createPartyRepository(db,{resolvePrincipal}),secret=randomBytes(32).toString('base64'),auth=createAuthRepository(db,{secret}),supply=createSupplyRepository(db,{resolvePrincipal,verifyProjectSource:require('../src/modules/licensing/repository').validBinding});
+ const repoOptions={resolvePrincipal,fulfillmentGate:productionPaymentGate};
+ let trade=history.writer('trade/repository','createTradeRepository',repoOptions);
  const people=[];for(const label of ['producer','buyer','reviewer','outsider','stranger']){const ctx={};principals.set(ctx,{subject_ref:'synthetic:'+key()});const p={ctx,...await parties.registerAccount(ctx,{display_name:label}),token:randomBytes(32).toString('base64url')};people.push(p);await db.execute('INSERT INTO auth_sessions(token_hash,account_id,expires_ms) VALUES (?,?,ROUND(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000)+3600000)',[auth.secure.digest('token',p.token),p.account_id]);}
  const [producer,buyer,reviewer,outsider,stranger]=people;for(const person of [reviewer,producer])for(const action of ['FINANCE_REVIEW','TRADE_REFUND','PROJECT_REVIEW','TRADE_REVIEW','PRODUCTION_REVIEW','SUPPLY_REVIEW_PROFILE','SUPPLY_REVIEW_RIGHTS','SUPPLY_REVIEW_CONTENT','SUPPLY_REVIEW_CONSENT'])await maintainOperatorGrant(db,{account_id:person.account_id,action,enabled:true,expires_at:null,expected_version:0,authority_ref:'synthetic:test',reason:'isolated test'});
  await require('./helpers/trusted-identity.cjs').seedAdultIdentity(db,resolvePrincipal,buyer); // Normal buyer fixture only; no paid halo.
@@ -51,7 +52,9 @@ test('finance actual HTTP: separately verified receipts, accrual, payouts and co
 
  // Build a real paid production through public HTTP; upstream media/payments remain synthetic.
  project=productionTake(await api('POST','/projects',producer,projectInput));project=await review(project);first=await pay('first');scriptV=await deliver('SCRIPT');await accept(scriptV);sample=await deliver('SAMPLE');await accept(sample);await accept(await deliver('ROUGH_CUT'));final=await deliver('FINAL');await accept(final);await pay('last');
- const buyerProof=await assets.upload(buyer.ctx,{party_id:buyer.personal_party_id,purpose:'RIGHTS_EVIDENCE',media_type:'text/plain',body:Buffer.from('synthetic release rights'),operation_key:key()});
+ // Only legacy agreement, accrual and payment requests can originate before 236.
+ trade=createTradeRepository(db,repoOptions);
+  const buyerProof=await assets.upload(buyer.ctx,{party_id:buyer.personal_party_id,purpose:'RIGHTS_EVIDENCE',media_type:'text/plain',body:Buffer.from('synthetic release rights'),operation_key:key()});
  const root=base.replace('/production','/projects');
  async function call(method,url,person=buyer,body,party=person?.personal_party_id,headers={}){const r=await fetch(root+url,{method,headers:{...(person?{Authorization:'Bearer '+person.token}:{}),...(party?{'X-Acting-Party':party}:{}),...(method==='POST'?{'Content-Type':'application/json','Idempotency-Key':key()}:{}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,body:(r.headers.get('content-type')||'').includes('application/json')?await r.json():Buffer.from(await r.arrayBuffer())};}
  const take=(r,schema='ProjectRecordResponse')=>{assert.equal(r.status,200,JSON.stringify(r.body));return r.body.data;};
@@ -75,7 +78,11 @@ test('finance actual HTTP: separately verified receipts, accrual, payouts and co
  for(const outcome of ['SUBMITTED','PUBLISHED']){const event=take(await post('/releases/'+release.id+'/external-events',release,{outcome,external_reference:'synthetic:'+key(),occurred_at:'2020-01-01T00:00:00.000Z',evidence_asset_id:buyerProof.id,note:'synthetic external evidence'}));take(await rev(event));release=await read(release);}
  const platformProof=await assets.upload(outsider.ctx,{party_id:outsider.personal_party_id,purpose:'RIGHTS_EVIDENCE',media_type:'text/plain',body:Buffer.from('synthetic bank destination'),operation_key:key()});
  const financeRoot=root.replace('/projects','/finance'),requests=[];
- async function fc(method,url,person=producer,body,party=person?.personal_party_id,headers={}){const response=await fetch(financeRoot+url,{method,headers:{...(person?{Authorization:'Bearer '+person.token}:{}),...(party?{'X-Acting-Party':party}:{}),...(method==='POST'?{'Content-Type':'application/json','Idempotency-Key':key()}:{}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});const result={status:response.status,body:(response.headers.get('content-type')||'').includes('application/json')?await response.json():Buffer.from(await response.arrayBuffer())};if(response.status===200&&method==='POST')requests.push({url,body});return result;}
+ const predecessor=await history.openApi({secret,supplyStorageFactory:storageFactory});
+ const oldFinance='http://127.0.0.1:'+predecessor.address().port+'/api/v1/finance';
+ let retiredIssuance=true;
+ t.after(()=>history.stopApis());
+ async function fc(method,url,person=producer,body,party=person?.personal_party_id,headers={}){const response=await fetch((retiredIssuance&&method==='POST'&&/\/(agreements|settlements|payouts|recoveries|adjustments|reviews)$/.test(url)?oldFinance:financeRoot)+url,{method,headers:{...(person?{Authorization:'Bearer '+person.token}:{}),...(party?{'X-Acting-Party':party}:{}),...(method==='POST'?{'Content-Type':'application/json','Idempotency-Key':key()}:{}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});const result={status:response.status,body:(response.headers.get('content-type')||'').includes('application/json')?await response.json():Buffer.from(await response.arrayBuffer())};if(response.status===200&&method==='POST')requests.push({url,body});return result;}
  const ft=(r,schema='FinanceRecordResponse')=>{assert.equal(r.status,200,JSON.stringify(r.body));fixtures.push({schema,value:r.body});return r.body.data;};
  const fp=(url,row,body,person=producer,party=person?.personal_party_id,headers={})=>fc('POST',url,person,body,party,{'If-Match':'"'+row.object_version+'"',...headers});
  const fr=(r,p=producer,party=p.personal_party_id)=>fc('GET','/records/'+(r.id||r),p,undefined,party).then(ft);
@@ -384,6 +391,23 @@ test('finance actual HTTP: separately verified receipts, accrual, payouts and co
   const daily=await db.withTransaction(tx=>require('../src/modules/reconciliation/sources').facts(tx,{business_date:new Date(Date.now()+8*3600000).toISOString().slice(0,10),merchant_party_id:producer.personal_party_id,...config}));
   const returns=daily.items.filter(x=>[recoveryFirst.id,recoverySecond.id,remaining.id].includes(x.record_id));assert.deepEqual(returns.map(x=>x.amount_minor).sort((a,b)=>a-b),[80,120,800]);assert.ok(returns.every(x=>x.kind==='SPLIT'&&x.direction==='IN'));assert.ok(!daily.items.some(x=>[recoveryStale.id,duplicate.id].includes(x.record_id)));
   await fs.writeFile(path.resolve(__dirname,'../../../..','.local/partial-recovery-records.json'),JSON.stringify({synthetic_only:true,real_services:false,frontend_run:false,order_id:order.id,agreement_id:g.id,payout_id:payout.id,first_receipt_id:recoveryFirst.id,second_receipt_id:recoverySecond.id,stale_receipt_id:recoveryStale.id,final_receipt_id:remaining.id,original_payout_minor:1000,recovery_due_before:200,first_return_minor:80,remaining_recovery_due:120,second_return_minor:120,recovery_due_after:0,additional_full_bank_return_minor:800,limits:['SANDBOX synthetic trusted payment and bank receipts; no external payment or recovery','Actual HTTP production and finance actions; no current referral commission attribution','Additional 800 return is bank-return compatibility, not an 800 debt claim']},null,2));
+ });
+ const originalCount=await history.upgrade();
+ assert.equal(originalCount,1);
+ trade=createTradeRepository(db,repoOptions);
+ await assert.rejects(()=>pay('first'),{code:'LEGACY_PAYMENT_CLOSED'});
+ await migrate(db);
+ const [[last]]=await db.execute("SELECT MAX(version) AS version FROM platform_schema_migrations WHERE status='APPLIED'");
+ const applied=(await fs.readdir(path.resolve(__dirname,'../migrations/mysql-runtime'))).filter(x=>x.endsWith('.sql')).sort();
+ assert.equal(last.version,applied.at(-1).slice(0,4));
+
+
+ retiredIssuance=false;
+ await t.test('238 retains the scoped agreement but refuses new automatic accounting',async()=>{
+  assert.equal((await fr(g)).id,g.id);
+  assert.equal((await fc('GET','/records/'+g.id,stranger)).status,404);
+  const fresh=await fc('POST','/agreements',producer,agreementInput);
+  assert.equal(fresh.body.error.code,'NEW_SETTLEMENT_DISABLED');
  });
  await t.test('personal income uses posted own shares including payout returns; no other party amounts or estimated revenue',async()=>{
   for(const category of ['contracts','works']){for(const who of [producer,buyer]){const response=await fetch(base.replace('/production','/me/business/'+category),{headers:{Authorization:'Bearer '+who.token,'X-Acting-Party':who.personal_party_id}});const value=await response.json();assert.equal(response.status,200);assert.equal(value.data.partial,false,JSON.stringify(value));fixtures.push({name:'personal-'+category+'-'+who.account_id,schema:'PersonalCenterResponse',value});if(category==='works'){assert.ok(value.data.sections.find(x=>x.source==='PRODUCTION_PROJECTS').items.some(x=>x.record_id===project.id));if(who===producer)assert.ok(value.data.sections.find(x=>x.source==='SUPPLY_WORKS').items.some(x=>x.record_id===work.id));}}}

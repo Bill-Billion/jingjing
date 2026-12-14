@@ -1229,7 +1229,7 @@ class _EngagementState extends CommunityPageState<_Engagement> {
   }
 
   List<Widget> referralsView() => [
-        communityHeading('推荐与回报', '只记录一级推荐。计提、冲回和实际到账分别核对。'),
+        communityHeading('历史推荐记录', '已暂停新增返佣。原应计、退款冲回和到账分别保留。'),
         menu(),
         const SizedBox(height: 20),
         for (final r in rows)
@@ -1255,33 +1255,7 @@ class _EngagementState extends CommunityPageState<_Engagement> {
                 communityRecordId(r)
               ]),
         if (rows.isEmpty) appNotice('暂无属于当前身份的推荐返佣记录。'),
-        tradeSection('核对推荐归因', [
-          appNotice(
-              '建立推荐来源需要当前生效规则与服务方安全目录，当前接口尚未提供可选来源。可先核对已有原订单的归因、退款冲回和应计结果。'),
-          communitySelect(
-              '我的原订单',
-              order.text,
-              [
-                for (final r in orders.where((r) => r.quote['referral'] is Map))
-                  (
-                    r.id,
-                    '${r.title} · ${communityState(r.status)} · 版本${r.version}'
-                  )
-              ],
-              enabled ? (v) => setState(() => order.text = v ?? '') : null),
-          for (final original in orders.where((r) => r.id == order.text))
-            ...sixFacts(original.quote['referral'], '原订单的直接推荐约定'),
-          tradeButton(
-              '核对该订单推荐结果',
-              enabled && order.text.isNotEmpty
-                  ? () => submit(() async {
-                        await actBound('referrals/sync', {
-                          'order_id': communityRequiredId(order.text, '原订单')
-                        });
-                      })
-                  : null,
-              outline: true)
-        ])
+
       ];
   List<Widget> mcnView() {
     final d = detail;

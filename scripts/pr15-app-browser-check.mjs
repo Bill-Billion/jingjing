@@ -61,19 +61,9 @@ async function confirm(label, route) { await (await scrollButton(label)).click()
 let order, payment, refund
 // Merchant-only quote creation is a prerequisite for the buyer App, exercised via normal HTTP auth.
 async function freshQuote() {
-  async function actor(name) {
-    const person = state.accounts[name]
-    const req = async (path, body) => { const r = await fetch(state.apiUrl + '/api/v1' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify(body) }); assert(r.ok); return (await r.json()).data }
-    const challenge = await req('/auth/sms-challenges', { phone: person.phone, purpose: 'LOGIN' })
-    const result = await req('/auth/sessions', { phone: person.phone, challenge_id: challenge.challenge_id, code: (await control('/code?phone=' + person.phone, 'GET')).code })
-    return { ...person, token: result.access_token }
-  }
-  const seller = await actor('seller'), reviewer = await actor('reviewer')
-  async function write(person, path, body, version, party) {
-    const r = await fetch(state.apiUrl + '/api/v1/trade' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + person.token, 'Idempotency-Key': crypto.randomUUID(), ...(party ? { 'X-Acting-Party': party } : {}), ...(version ? { 'If-Match': `"${version}"` } : {}) }, body: JSON.stringify(body) }); const j = await r.json(); assert(r.ok, `${path}: ${r.status} ${j.error?.code || ''}`); return j.data
-  }
-  const q = await write(seller, '/quotes', { buyer_party_id: buyer.personalPartyId, lines: [{ line_id: 'production', spec_id: state.records.publishedSpec.id, quantity: 1 }], installments: [{ key: 'first', trigger: 'ORDER_ACCEPTED', allocations: [{ line_id: 'production', amount_minor: 500000 }], apple_product_id: null }], channel: 'ALIPAY', transaction_model: 'DIRECT_SUPPLIER', rule_id: state.ruleId, expires_at: '2099-01-01T00:00:00.000Z', payment_window_minutes: 30, license_reservation_id: null }, undefined, seller.personalPartyId)
-  return write(reviewer, '/records/' + q.id + '/reviews', { decision: 'APPROVED', reason: 'App浏览器买方流程的独立合成报价核对。' }, q.object_version)
+  const q=await control('/self-quote')
+  assert.ok(q.id)
+  return q
 }
 let approvedQuote
 try {

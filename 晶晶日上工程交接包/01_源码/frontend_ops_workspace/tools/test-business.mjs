@@ -355,9 +355,11 @@ try{
   const uncertain=actionAvailability('stock',operation('stock','unlist'),{id:id(5),object_version:2,current_status:'LISTED',seller_party_id:id(2)},ctx);assert(!uncertain.blocked);assert.equal(uncertain.explicit,false);assert(uncertain.reason.includes('未提供完整可办清单'))
   assert(actionAvailability('stock',operation('stock','unlist'),{id:id(5),object_version:2,current_status:'RIGHTS_HOLD',data:{rights_hold:true}},ctx).blocked)
   for(const record of [null,{items:[]},{id:id(5),current_status:'UNLISTED'}])assert(actionAvailability('stock',operation('stock','checkout'),record,ctx).blocked)
-  assert(!actionAvailability('stock',operation('stock','checkout'),{id:id(5),object_version:3,offer_sha256:sha},ctx).blocked)
+  // V3 requires the reviewed offer AND the server's self-sale projection.
+  assert(actionAvailability('stock',operation('stock','checkout'),{id:id(5),object_version:3,offer_sha256:sha},ctx).blocked)
+  assert(!actionAvailability('stock',operation('stock','checkout'),{id:id(5),object_version:3,offer_sha256:sha,commerce:{mode:'SELF_OPERATED',channels:['ALIPAY']}},ctx).blocked)
   assert(actionAvailability('stock',operation('stock','rights'),{id:id(5),object_version:2,current_status:'IN_REVIEW',created_by:id(1)},ctx).blocked)
-  assert(!actionAvailability('auditions',operation('auditions','checkout'),{id:id(5),object_version:2,current_status:'READY_TO_PAY',kind:'BOOKING',owner_party_id:id(2)},ctx).blocked)
+  assert(actionAvailability('auditions',operation('auditions','checkout'),{id:id(5),object_version:2,current_status:'READY_TO_PAY',kind:'BOOKING',owner_party_id:id(2)},ctx).blocked)
   assert(actionAvailability('auditions',operation('auditions','decision'),{id:id(5),object_version:2,current_status:'AWAITING_ACCEPTANCE',kind:'BOOKING',owner_party_id:id(2)},ctx).blocked)
   assert(actionAvailability('notices',operation('notices','decision'),{id:id(5),object_version:2,current_status:'SENT',counterparty_id:id(9)},ctx).blocked)
  })

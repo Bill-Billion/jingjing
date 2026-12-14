@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../account/account_session.dart';
+import '../account/account_api.dart' show AccountApi;
 import '../account/account_theme.dart';
 import '../account/app_visual.dart';
 import '../pages/login/login_page.dart';
@@ -240,8 +241,7 @@ Future<bool> tradeConfirm(
                 ])).then((v) => v == true);
 // The native joint package uses the explicit loopback gateway. Ordinary builds
 // keep the unconnected custody channel unavailable.
-const isolatedCustodyCheckout = bool.fromEnvironment('CLIENT_TEST_ONLY') &&
-    String.fromEnvironment('JX_ACCOUNT_API_URL') == 'http://127.0.0.1:54418';
+const isolatedCustodyCheckout = AccountApi.jointCheckout;
 
 String tradeDate(dynamic v) =>
     DateTime.tryParse('$v')?.toLocal().toString().split('.').first ?? '$v';

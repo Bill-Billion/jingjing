@@ -140,7 +140,9 @@ async function main() {
     user: env.MYSQL_USER, password: env.MYSQL_PASSWORD, database: env.MYSQL_DATABASE });
   await connection.query('CREATE DATABASE ' + mysql.escapeId(schema) + ' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');
   schemaCreated = true;
-  db = await openDatabase({ ...env, MYSQL_DATABASE: schema }); await migrate(db);
+  const prior = fromBackend('./test/helpers/v3-history.cjs').historicalBackend(env,schema);
+  db = await openDatabase({ ...env, MYSQL_DATABASE: schema });
+  await prior('./src/infrastructure/database/migrator').migrate(db);
 
   const sms = { async call(operation, input) {
     if (operation !== 'send' || !Object.values(phones).includes(input.phone)) {
@@ -157,15 +159,16 @@ async function main() {
     const bytes = files.get(key); return bytes && Buffer.from(bytes);
   }});
   const allowedOrigins = [5199, 5200, 5201, 5202, 5203, 5204, 8769, 8770, 8771, 8772, 8773].flatMap(p => [`http://127.0.0.1:${p}`, `http://localhost:${p}`]);
-  const app = createAccountApi({ db, secret: crypto.randomBytes(32).toString('base64'), sms,
+  const settings = { db, secret: crypto.randomBytes(32).toString('base64'), sms,
     supplyStorageFactory: storageFactory, governanceEnvironment: 'SANDBOX',
     artistIdentityProviderFactory: () => require('./support/synthetic-identity-provider.cjs')({
       namespace: 'synthetic.pr15.identity', allowedAccounts: () => [people.buyer?.accountId, people.seller?.accountId],
       statusForAccount: accountId => accountId === people.buyer?.accountId ? syntheticBuyerProviderStatus : 'VERIFIED',
     }),
     tradeProvidersFactory: () => ({ get(code) { assert(providers, 'Fixture providers not initialized'); return providers.get(code); } }),
-    authSettings: { resendMs: 1000, phoneSendsPerHour: 1000, ipSendsPerHour: 1000, totalSendsPerHour: 1000, ipLoginsPerMinute: 1000 }, allowedOrigins,
-  });
+    authSettings: { resendMs: 1000, phoneSendsPerHour: 1000, ipSendsPerHour: 1000, totalSendsPerHour: 1000, ipLoginsPerMinute: 1000 }, allowedOrigins:[],
+  };
+  const app=prior('./src/http/account-api').createAccountApi(settings);
   apiServer = http.createServer((req, res) => {
     res.setHeader('X-Test-Environment', 'isolated-pr15-synthetic-sms-private-storage-payment-transport'); app(req, res);
   });
@@ -304,7 +307,11 @@ async function main() {
 
   const { createRuleContent } = fromBackend('./src/modules/governance/content');
   ruleId = crypto.randomUUID(); const rule = createRuleContent({ id: ruleId, rule_key: 'trade.pr15.ui.synthetic', version: '1',
-    terms: { explicit: '仅本地界面联调的合成规则，不是正式商业默认条件。' } });
+    terms: { explicit: '仅本地界面联调的合成规则，不是正式商业默认条件。', customization_finance:{
+       model:'V5_SELF_OPERATED',platform_party_id:organization.party_id,rounding:'HALF_UP_PLATFORM_REMAINDER',
+       rules:{version:'pr15-v3',settlement_at:'2020-01-01T00:00:00.000Z',release_condition:'DELIVERY_ACCEPTED',
+         terms:'synthetic only',lines:[{line_id:'production',shares:[{party_id:organization.party_id,role:'PLATFORM',bps:10000}],deductions:[]}]}
+     } } });
   await db.execute('INSERT INTO governance_rules(id,rule_key,version_label,content_json,effective_at,created_by,current_status) VALUES (?,?,?,?,?,?,?)',
     [ruleId, 'trade.pr15.ui.synthetic', '1', JSON.stringify(rule), '2020-01-01 00:00:00', seller.accountId, 'EFFECTIVE']);
   const tradeReview = (row, person = reviewer) => call('POST', `/trade/records/${row.id}/reviews`, {
@@ -316,17 +323,18 @@ async function main() {
       previous_spec_id: previous?.id || null, title, provider_party_id: seller.personalPartyId, line_kind: kind,
       unit_minor: unit, currency: 'CNY', specification: { ...specBody, version: previous ? 'synthetic.v2' : 'synthetic.v1' } } });
   }
-  async function makeQuote({ channel = 'ALIPAY', spec = records.publishedSpec, installments, reservationId = null, review = true } = {}) {
-    let row = await call('POST', '/trade/quotes', { person: seller, party: seller.personalPartyId, body: {
+  const legacyPayload = (spec,channel,installments,reservationId=null) => ({
       buyer_party_id: buyer.personalPartyId, lines: [{ line_id: spec.data.line_kind === 'LICENSE' ? 'license' : 'production', spec_id: spec.id, quantity: 1 }],
       installments: installments || [{ key: 'first', trigger: 'ORDER_ACCEPTED', allocations: [{ line_id: 'production', amount_minor: spec.data.unit_minor }], apple_product_id: channel === 'APPLE' ? 'synthetic.pr15.product' : null }],
       channel, transaction_model: 'DIRECT_SUPPLIER', rule_id: ruleId, expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
-      payment_window_minutes: 10080, license_reservation_id: reservationId } });
-    if (review) row = await tradeReview(row); return row;
+      payment_window_minutes: 10080, license_reservation_id: reservationId });
+  async function priorQuote({channel='ALIPAY',spec=records.legacySpec,installments,reservationId}){
+    return tradeReview(await call('POST','/trade/quotes',{person:seller,party:seller.personalPartyId,
+      body:legacyPayload(spec,channel,installments,reservationId)}));
   }
   async function accept(quote) { return call('POST', `/trade/quotes/${quote.id}/acceptance`, { person: buyer, party: buyer.personalPartyId,
     version: quote.object_version, body: { quote_sha256: quote.content_sha256 } }); }
-  async function newOrder(options) { return accept(await makeQuote(options)); }
+  async function priorOrder(options) { return accept(await priorQuote(options)); }
   async function pay(order, key, status = 200, installment = 'first') { return request('POST', '/trade/payments', { person: buyer, party: buyer.personalPartyId,
     body: { order_id: order.id, installment_key: installment }, key, status }); }
   async function reconcile(payment, status = 200) { return request('POST', `/trade/payments/${payment.id}/reconciliation`, {
@@ -335,43 +343,12 @@ async function main() {
   const refund = (payment, amount, line = 'production') => call('POST', '/trade/refunds', { person: buyer, party: buyer.personalPartyId,
     body: { payment_id: payment.id, allocations: [{ line_id: line, amount_minor: amount }], reason: '合成退款理由，仅隔离测试' } });
 
-  phase = 'real specifications, quotes, orders and payment states';
-  records.publishedSpec = await tradeReview(await makeSpec('私人制作 · 已发布规格（隔离测试）'));
-  records.pendingSpec = await makeSpec('私人制作 · 新版本待审核（隔离测试）', 510000, records.publishedSpec);
-  records.quoteInReview = await makeQuote({ review: false });
-  records.quoteApproved = await makeQuote();
-  records.openOrder = await newOrder();
-  records.pendingOrder = await newOrder(); records.pendingPayment = (await pay(records.pendingOrder)).body.data;
-  assert.match(records.pendingPayment.data.checkout.order_string, /sign=/);
-  records.unknownOrder = await newOrder(); const unknownKey = crypto.randomUUID(); nextCreate = 'TIMEOUT';
-  assert.equal((await pay(records.unknownOrder, unknownKey, 503)).body.error.code, 'SERVICE_UNAVAILABLE');
-  records.unknownPayment = (await pay(records.unknownOrder, unknownKey)).body.data;
-  assert.equal(records.unknownPayment.current_status, 'UNKNOWN');
-  await request('POST', `/trade/orders/${records.unknownOrder.id}/cancellation`, { person: buyer, party: buyer.personalPartyId,
-    version: records.unknownOrder.object_version, body: { reason: '有未知付款不可取消' }, status: 409 });
-  records.paidOrder = await newOrder(); records.succeededPayment = await successful(records.paidOrder);
-  records.requestedRefund = await refund(records.succeededPayment, 9900);
-  records.approvedRefund = await tradeReview(await refund(records.succeededPayment, 10000));
-  records.partialRefundOrder = await newOrder(); records.partialRefundPayment = await successful(records.partialRefundOrder);
-  let finishedRefund = await tradeReview(await refund(records.partialRefundPayment, 9900));
-  finishedRefund = await call('POST', `/trade/refunds/${finishedRefund.id}/execution`, { person: reviewer, body: {} });
-  refundQueries.set(finishedRefund.id, 'SUCCEEDED');
-  records.succeededRefund = await call('POST', `/trade/refunds/${finishedRefund.id}/reconciliation`, { person: buyer, party: buyer.personalPartyId, body: {} });
-  assert.equal(records.succeededRefund.current_status, 'SUCCEEDED');
-  records.appleOrder = await newOrder({ channel: 'APPLE' }); records.applePayment = await successful(records.appleOrder);
+  phase = 'historical 235 Apple refund and licence obligations';
+  records.legacySpec=await tradeReview(await makeSpec('历史合同规格（迁移前）'));
+  records.appleOrder = await priorOrder({ channel: 'APPLE' }); records.applePayment = await successful(records.appleOrder);
   records.appleRefund = await tradeReview(await refund(records.applePayment, records.applePayment.data.amount_minor));
   records.appleRefund = await call('POST', `/trade/refunds/${records.appleRefund.id}/execution`, { person: reviewer, body: {} });
   assert.equal(records.appleRefund.current_status, 'AWAITING_APPLE_REQUEST');
-  // Preparation failures create no payment. The API deliberately has no public readiness GET.
-  records.unconfiguredOrder = await newOrder(); await providerReady('ALIPAY', false);
-  const unavailableKey = crypto.randomUUID(); assert.equal((await pay(records.unconfiguredOrder, unavailableKey, 503)).body.error.code, 'SERVICE_UNAVAILABLE');
-  const [[unavailableCount]] = await db.execute("SELECT COUNT(*) n FROM trade_records WHERE kind='PAYMENT' AND order_id=?", [records.unconfiguredOrder.id]);
-  assert.equal(Number(unavailableCount.n), 0); await providerReady('ALIPAY', true);
-  records.blockedMilestoneOrder = await newOrder({ installments: [{ key: 'first', trigger: 'FINAL_ACCEPTED', allocations: [{ line_id: 'production', amount_minor: 500000 }], apple_product_id: null }] });
-  assert.equal((await pay(records.blockedMilestoneOrder, undefined, 409)).body.error.code, 'PAYMENT_MILESTONE_NOT_MET');
-  checks.push('Published/awaiting-review versioned specs and approved/pending quotes; OPEN/PAID/partial-refund orders; PENDING/UNKNOWN/SUCCEEDED payments; REQUESTED/APPROVED/completed refunds; Apple awaiting-user-request remains unrefunded');
-  checks.push('Unknown dispatch replay returns original payment; cancellation refused; not-ready preparation creates no record; final-acceptance milestone cannot be asserted by UI');
-
   phase = 'actual private historical bytes and independent legacy review';
   async function upload(person, purpose, text) { return call('POST', `/supply/assets?purpose=${purpose}&media_type=text%2Fplain`, {
     person, party: person.personalPartyId, body: Buffer.from(text) }); }
@@ -424,7 +401,7 @@ async function main() {
       terms, price: { currency: 'CNY', amount_minor: 25000 }, payment_due_minor: 10000, reservation_minutes: 10080, rule_id: ruleId } }));
   records.reservation = await call('POST', '/licensing/reservations', { person: buyer, party: buyer.personalPartyId, body: { product_id: records.licenseProduct.id } });
   records.licenseSpec = await tradeReview(await makeSpec('窗边短笺 · 许可费规格（隔离测试）', 25000, null, 'LICENSE'));
-  records.licenseOrder = await newOrder({ spec: records.licenseSpec, reservationId: records.reservation.id, installments: [
+  records.licenseOrder = await priorOrder({ spec: records.licenseSpec, reservationId: records.reservation.id, installments: [
     { key: 'license_threshold', trigger: 'ORDER_ACCEPTED', allocations: [{ line_id: 'license', amount_minor: 10000 }], apple_product_id: null },
     { key: 'license_balance', trigger: 'ORDER_ACCEPTED', allocations: [{ line_id: 'license', amount_minor: 15000 }], apple_product_id: null } ] });
   records.licenseEvidence = await call('POST', '/licensing/evidence', { person: buyer, party: buyer.personalPartyId, body: {
@@ -447,6 +424,134 @@ async function main() {
     version: records.licenseGrant.object_version, body: { project_id: records.licenseProject.id } });
   assert.equal((await call('GET', `/trade/records/${records.licenseOrder.id}`, { person: buyer, party: buyer.personalPartyId })).current_status, 'PARTIALLY_PAID');
   checks.push('True private work and dual review → listed license → held reservation → linked trade quote/order; activation blocked before payment, opens at original 10000/25000 threshold with separate approved synthetic evidence; project binding succeeds while order remains partially paid');
+
+  // Only two pre-cutover flows may use the historical issuer. It never
+  // accepts browser connections, and is closed before the current API starts.
+  await new Promise((resolve, reject) => {
+    apiServer.close(e => e ? reject(e) : resolve()); apiServer.closeAllConnections();
+  });
+  phase = 'migrate historical Apple and licence orders to V3';
+  await migrate(db);
+  const commerce = fromBackend('./src/modules/trade/commerce');
+  for (const old of [records.appleOrder, records.licenseOrder]) assert.equal(await commerce.legacy(db, old.id), true);
+  const merchant = organization.party_id;
+  tradeEnv.TRADE_ALIPAY_APP_ID = tradeEnv.TRADE_ALIPAY_MERCHANT_ID = 'SIMULATED_ONLY';
+  tradeEnv.TRADE_ALIPAY_MERCHANT_PARTY_ID = merchant;
+  tradeEnv.CUSTOMIZATION_MERCHANT_PARTY_ID = merchant;
+  // Separate application context, merchant, signed transport and readiness version.
+  const localSigner = new AlipaySdk({ appId: tradeEnv.TRADE_ALIPAY_APP_ID, privateKey: rsa.privateKey,
+    alipayPublicKey: rsa.publicKey, keyType:'PKCS8', signType:'RSA2', gateway:'https://example.invalid/never-called' });
+  const localExecute = localSigner.sdkExecute.bind(localSigner);
+  localSigner.sdkExecute = (method,input) => {
+    assert.equal(method,'alipay.trade.app.pay');
+    if (nextCreate === 'TIMEOUT') { nextCreate='ACCEPT'; throw new Error('SYNTHETIC_CREATE_OUTCOME_UNKNOWN'); }
+    return localExecute(method,input);
+  };
+  localSigner.exec = alipay.exec.bind(alipay);
+  providers = createTradeProviders(db,tradeEnv,{alipay:localSigner,appleClient,
+    appleVerifier:{async verifyAndDecodeTransaction(signed){return verifyJws(signed);}, async verifyAndDecodeNotification(signed){return verifyJws(signed);}}});
+  await providerReady('ALIPAY',false); await providerReady('ALIPAY',true);
+  const live = createAccountApi({...settings,tradeEnv,allowedOrigins});
+  apiServer = http.createServer((req,res) => {
+    res.setHeader('X-Test-Environment','isolated-pr15-synthetic-sms-private-storage-payment-transport'); live(req,res);
+  });
+  await listen(apiServer,apiPort);
+  for (const old of [records.appleRefund,records.licenseOrder]) {
+    const current = await call('GET','/trade/records/'+old.id,{person:buyer,party:buyer.personalPartyId});
+    assert.equal(current.current_status,old===records.licenseOrder?'PARTIALLY_PAID':'AWAITING_APPLE_REQUEST');
+    if(old===records.licenseOrder)assert.equal(current.data.financial.received_minor,10000);
+  }
+  const denied = await request('POST','/trade/quotes',{person:seller,party:seller.personalPartyId,status:409,
+    body:legacyPayload(records.legacySpec,'ALIPAY')});
+  assert.equal(denied.body.error.code,'SELF_SALE_NOT_APPROVED');
+  assert.equal((await request('POST','/trade/quotes',{person:seller,party:seller.personalPartyId,status:409,
+    body:legacyPayload(records.legacySpec,'APPLE')})).body.error.code,'SELF_SALE_NOT_APPROVED');
+  checks.push('235 Apple and licence records survived upgrade. Unapproved direct collection and new Apple checkout refused.');
+
+  phase = 'reviewed V3 merchant, private customization and fresh signed quotes';
+  for (const action of ['CUSTOMIZATION_TEMPLATE_PUBLISH','CUSTOMIZATION_INTAKE']) {
+    await grantMaintainer(db,{account_id:seller.accountId,action,enabled:true,expected_version:0,expires_at:null,
+      authority_ref:'synthetic:pr15',reason:'isolated production merchant'});
+  }
+  const [[principal]]=await db.execute('SELECT subject_ref FROM identity_accounts WHERE id=?',[seller.accountId]);
+  const stories=fromBackend('./src/modules/customization/repository').createCustomizationRepository(db,{
+    resolvePrincipal:async actor=>actor===seller?principal:null});
+  const template=await stories.publishTemplate(seller,{category_code:'pr15_story',template_version:1,
+    template_snapshot:{title:'合成故事',description:'隔离测试',fields:[{key:'story',label:'故事',type:'TEXT',required:true,max_length:1000}]},
+    source_ref:'synthetic:pr15',operation_key:crypto.randomUUID()});
+  const selfSpec=previous=>call('POST','/trade/specifications',{person:seller,party:merchant,body:{
+    previous_spec_id:previous?.id||null,title:'自营定制（隔离样本）',line_kind:'PRODUCTION',provider_party_id:merchant,
+    currency:'CNY',unit_minor:previous?61000:60000,product_profile:{version:'V5',type:'PRIVATE_CUSTOMIZATION'},
+    specification:{...specBody,version:previous?'synthetic.v2':'synthetic.v1',
+      customization_delivery:{version:'V5-Q05-Q06',source_ref:'synthetic:pr15',preview_payment_order:'SCRIPT_BEFORE_INTERIM',
+        acceptance_hours:168,cancellation_terms:'synthetic approved cancellation terms'}}}});
+  records.publishedSpec=await tradeReview(await selfSpec());
+  records.pendingSpec=await selfSpec(records.publishedSpec);
+  const spec=records.publishedSpec;
+  assert.equal(spec.current_status,'PUBLISHED');
+  assert.equal(spec.merchant_party_id,merchant); assert.equal(spec.data.provider_party_id,merchant);
+  assert.equal(spec.data.product_profile.type,'PRIVATE_CUSTOMIZATION');
+  commerce.registerSandbox(db,{...env,MYSQL_DATABASE:schema,JX_PAYMENT_SIMULATOR_ENABLED:'true'},merchant,
+    [{spec_id:spec.id,version:spec.object_version,type:'PRIVATE_CUSTOMIZATION',channels:['ALIPAY'],rights_approved:true,
+      seller_party_id:merchant,provider_party_id:merchant,responsible_party_id:merchant,payee_party_id:merchant}]);
+  const makeQuote=async({review=true}={})=>{
+    const opts={person:buyer,party:buyer.personalPartyId};
+    let story=await call('POST','/customization-requests',{...opts,body:{template_version_id:template.template_version_id,
+      answers:{story:'测试故事 '+crypto.randomUUID()}}});
+    story=await call('POST','/customization-requests/'+story.id+'/submissions',{...opts,body:{},version:story.object_version});
+    story=await call('POST','/operations/customization-requests/'+story.id+'/intake',{person:seller,body:{},version:story.object_version});
+    const input={buyer_party_id:buyer.personalPartyId,lines:[{line_id:'production',spec_id:spec.id,quantity:1}],
+      installments:[['first','ORDER_ACCEPTED',18000],['middle','CUSTOMIZATION_SCRIPT_CONFIRMED',24000],['last','FINAL_ACCEPTED',18000]]
+        .map(([key,trigger,amount_minor])=>({key,trigger,allocations:[{line_id:'production',amount_minor}],apple_product_id:null})),
+      channel:'ALIPAY',transaction_model:'PLATFORM_PRINCIPAL',license_reservation_id:null,rule_id:ruleId,
+      expires_at:new Date(Date.now()+86400000).toISOString(),payment_window_minutes:10080,
+      customization_source:{request_id:story.id,submission_id:story.submission.id,content_sha256:story.submission.content_sha256}};
+    const result=await call('POST','/trade/quotes',{person:seller,party:merchant,body:input});
+    assert.equal(result.data.commerce.mode,'SELF_OPERATED');
+    assert.equal(result.data.commerce.responsible_party_id,merchant);assert.equal(result.data.commerce.payee_party_id,merchant);
+    assert.equal(result.data.lines[0].spec_version,spec.object_version);assert.equal(result.data.channel,'ALIPAY');
+    assert.equal(result.data.lines[0].provider_party_id,merchant);
+    return review?tradeReview(result):result;
+  };
+  const newOrder=async()=>accept(await makeQuote());
+  records.quoteInReview = await makeQuote({ review: false });
+  records.quoteApproved = await makeQuote();
+  records.openOrder = await newOrder();
+  records.pendingOrder = await newOrder(); records.pendingPayment = (await pay(records.pendingOrder)).body.data;
+  assert.match(records.pendingPayment.data.checkout.order_string, /sign=/);
+  records.unknownOrder = await newOrder(); const unknownKey = crypto.randomUUID(); nextCreate = 'TIMEOUT';
+  assert.equal((await pay(records.unknownOrder, unknownKey, 503)).body.error.code, 'SERVICE_UNAVAILABLE');
+  records.unknownPayment = (await pay(records.unknownOrder, unknownKey)).body.data;
+  assert.equal(records.unknownPayment.current_status, 'UNKNOWN');
+  await request('POST', `/trade/orders/${records.unknownOrder.id}/cancellation`, { person: buyer, party: buyer.personalPartyId,
+    version: records.unknownOrder.object_version, body: { reason: '有未知付款不可取消' }, status: 409 });
+  records.paidOrder = await newOrder(); records.succeededPayment = await successful(records.paidOrder);
+  records.requestedRefund = await refund(records.succeededPayment, 9900);
+  const excess=await request('POST','/trade/refunds',{person:buyer,party:buyer.personalPartyId,status:409,
+    body:{payment_id:records.succeededPayment.id,allocations:[{line_id:'production',amount_minor:10000}],reason:'synthetic excess'}});
+  assert.equal(excess.body.error.code,'REFUND_EXCEEDS_REMAINING');
+  records.approvedRefund = await tradeReview(await refund(records.succeededPayment, 8000));
+  records.partialRefundOrder = await newOrder(); records.partialRefundPayment = await successful(records.partialRefundOrder);
+  let finishedRefund = await tradeReview(await refund(records.partialRefundPayment, 9900));
+  finishedRefund = await call('POST', `/trade/refunds/${finishedRefund.id}/execution`, { person: reviewer, body: {} });
+  refundQueries.set(finishedRefund.id, 'SUCCEEDED');
+  records.succeededRefund = await call('POST', `/trade/refunds/${finishedRefund.id}/reconciliation`, { person: buyer, party: buyer.personalPartyId, body: {} });
+  assert.equal(records.succeededRefund.current_status, 'SUCCEEDED');
+  // Preparation failures create no payment. The API deliberately has no public readiness GET.
+  records.unconfiguredOrder = await newOrder(); await providerReady('ALIPAY', false);
+  const unavailableKey = crypto.randomUUID(); assert.equal((await pay(records.unconfiguredOrder, unavailableKey, 503)).body.error.code, 'SERVICE_UNAVAILABLE');
+  const [[unavailableCount]] = await db.execute("SELECT COUNT(*) n FROM trade_records WHERE kind='PAYMENT' AND order_id=?", [records.unconfiguredOrder.id]);
+  assert.equal(Number(unavailableCount.n), 0); await providerReady('ALIPAY', true);
+  records.blockedMilestoneOrder=await newOrder();
+  assert.equal((await pay(records.blockedMilestoneOrder,undefined,409,'last')).body.error.code,'PAYMENT_MILESTONE_NOT_MET');
+  assert.equal(records.succeededPayment.data.amount_minor,18000);
+  assert.equal(records.succeededPayment.merchant_party_id,merchant);
+  assert.equal(records.succeededPayment.data.merchant_id,'SIMULATED_ONLY');
+  assert.equal(records.succeededPayment.data.app_id,'SIMULATED_ONLY');
+  assert.equal(records.succeededPayment.data.provider,'ALIPAY');
+  assert.equal(await commerce.legacy(db,records.paidOrder.id),false);
+  checks.push('Published/awaiting-review versioned specs and approved/pending quotes; OPEN/PARTIALLY_PAID/partial-refund orders; PENDING/UNKNOWN/SUCCEEDED payments; REQUESTED/APPROVED/completed refunds; Apple awaiting-user-request remains unrefunded');
+  checks.push('Unknown dispatch replay returns original payment; cancellation refused; not-ready preparation creates no record; final-acceptance milestone cannot be asserted by UI');
 
   phase = 'permission, CORS, conflicts, wrong proofs and notifications';
   await request('GET', '/trade/records?kind=ORDER', { person: member, party: organization.party_id, status: 403 });
@@ -492,7 +597,9 @@ async function main() {
         assert(Object.values(phones).includes(get('phone'))); const code = sent.get(get('phone'));
         res.writeHead(code ? 200 : 404); res.end(JSON.stringify({ code: code || null })); return;
       } else if (req.method === 'GET' && url.pathname === '/state') out = await snapshot();
-      else if (req.method === 'POST' && url.pathname === '/storage') {
+      else if (req.method === 'POST' && url.pathname === '/self-quote') {
+        out={id:(await makeQuote()).id};
+      } else if (req.method === 'POST' && url.pathname === '/storage') {
         assert(['true', 'false'].includes(get('enabled'))); storageAvailable = get('enabled') === 'true'; out = { enabled: storageAvailable };
       } else if (req.method === 'POST' && url.pathname === '/reviewer-permission') {
         const action = get('action'), enabled = get('enabled'); assert(reviewerGrants.has(action)); assert(['true', 'false'].includes(enabled));

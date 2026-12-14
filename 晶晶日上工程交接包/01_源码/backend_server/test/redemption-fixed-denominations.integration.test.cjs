@@ -23,7 +23,7 @@ test('remaining fixed production-credit denominations through actual HTTP',{skip
   let walletRule=await W.createRule(outsider.ctx,{rule:{...require('./helpers/wallet-rule.cjs'),free_awards:{REGISTER:100000,DAILY_CHECKIN:null,REVIEW:null,SHARE:null}},operation_key:key()});walletRule=await W.reviewRule(reviewer.ctx,{record_id:walletRule.id,expected_version:walletRule.object_version,decision:'APPROVE',reason:'isolated synthetic rule',operation_key:key()});
   for(const u of [seller,buyer,buyer2])await W.open(u.ctx,{party_id:u.personal_party_id,rule_id:walletRule.id,rule_sha256:walletRule.content_sha256,operation_key:key()});
   async function balance(u){const response=await fetch(base+'/wallet/summary',{headers:{Authorization:'Bearer '+u.token,'X-Acting-Party':u.personal_party_id}}),json=await response.json();fixtures.push({method:'GET',path:'/api/v1/wallet/summary',schema:response.status===200?'WalletResponse':'ErrorResponse',value:json});assert.equal(response.status,200);return json.data;}
-  const records=[];
+  const records=[],approved=[];
   const count=async()=>Number((await db.execute('SELECT COUNT(*) n FROM redemption_records'))[0][0].n);
   for(const [face,minimum,points] of [[10000,80000,12000],[20000,100000,24000],[50000,200000,60000]]){
    await t.test('credit '+face+' cents exchanges for exactly '+points+' points, once',async()=>{
@@ -33,9 +33,22 @@ test('remaining fixed production-credit denominations through actual HTTP',{skip
     const beforeRows=await count(),before=(await balance(buyer)).available_points;
     for(const wrong of [points-1,points+1])await assert.rejects(call('createStock',seller,{party_id:seller.personal_party_id,template:{...template,exchange_points:wrong},evidence_asset_ids:[proof.id]}),{code:'PRODUCTION_EXCHANGE_PRICE_INVALID',status:400});
     assert.equal(await count(),beforeRows);assert.equal((await balance(buyer)).available_points,before);
+    const merchant=seller.personal_party_id;
+    approved.push({spec_id:spec.id,version:spec.object_version,seller_party_id:merchant,
+     provider_party_id:merchant,payee_party_id:merchant,responsible_party_id:merchant,
+     type:'PRIVATE_CUSTOMIZATION',rights_approved:true,channels:['ALIPAY']});
+    const authorize=skus=>require('../src/modules/trade/commerce').registerSandbox(db,
+      {...env,MYSQL_DATABASE:name,JX_PAYMENT_SIMULATOR_ENABLED:'true'},merchant,skus);
+    authorize(approved);
     let stock=await call('createStock',seller,{party_id:seller.personal_party_id,template,evidence_asset_ids:[proof.id]});
     await assert.rejects(call('exchange',buyer,{party_id:buyer.personal_party_id,stock_id:stock.id,template_sha256:digest(template)}),{code:'REWARD_STOCK_UNAVAILABLE',status:409});
-    stock=await review(stock);const catalog=await call('catalog',buyer),entry=catalog.items.find(x=>x.id===stock.id);assert(entry);assert.equal(entry.template.exchange_points,points);assert.equal(entry.template.production.face_minor,face);
+    stock=await review(stock);
+    authorize([]);
+    assert.equal((await balance(buyer)).point_uses.redemption_enabled,false);
+    await assert.rejects(call('exchange',buyer,{party_id:buyer.personal_party_id,stock_id:stock.id,template_sha256:digest(template)}),{code:'REWARD_SPEC_NOT_AVAILABLE'});
+    authorize(approved);
+    assert.equal((await balance(buyer)).point_uses.redemption_enabled,true);
+    const catalog=await call('catalog',buyer),entry=catalog.items.find(x=>x.id===stock.id);assert(entry);assert.equal(entry.template.exchange_points,points);assert.equal(entry.template.production.face_minor,face);
     const input={party_id:buyer.personal_party_id,stock_id:stock.id,template_sha256:digest(template),operation_key:key()},grants=await Promise.all([call('exchange',buyer,input),call('exchange',buyer,input),call('exchange',buyer,input)]),grant=grants[0];
     assert(grants.every(x=>x.id===grant.id));assert.equal(grant.current_status,'AVAILABLE');assert.equal(grant.data.template.production.face_minor,face);assert.equal(grant.data.template.exchange_points,points);
     assert.equal((await balance(buyer)).available_points,before-points);

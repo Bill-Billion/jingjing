@@ -24,9 +24,11 @@ function methods({db,actor,owner,operator,access,insert,save,command}){return {
   if(i.party_id){await owner(tx,a,i.party_id);if(![order.buyer_party_id,order.merchant_party_id,c.relation?.mcn_party_id].includes(i.party_id))throw error('GIG_NOT_FOUND',404);}else await operator(tx,a);
   if(!['OPEN','PARTIALLY_PAID','PAID','PARTIALLY_REFUNDED','REFUNDED'].includes(order.current_status))throw error('COMMISSION_MANUAL_REVIEW_REQUIRED',409);
   const link=await one(tx,'SELECT * FROM gig_orders WHERE order_id=? FOR UPDATE',[order.id]);if(!link)throw error('COMMERCIAL_ORDER_REQUIRED',409);
-  return command(tx,a,'COMMISSION',i,async()=>{const f=await financialFacts(tx,order),split=commissionAmounts(order,f.net_minor),data={order_id:order.id,contract_sha256:digest(order.data.contract),agreement:c,relation:c.relation,facts:f,amounts:split,currency:'CNY',paid_out_minor:0,meaning:'ACCRUAL_ONLY_NOT_TRANSFERRED'};
+  return command(tx,a,'COMMISSION',i,async()=>{
+   if(!link.commission_id||!await require('../trade/commerce').legacy(tx,order.id))throw error('NEW_SETTLEMENT_DISABLED',409);
+   const f=await financialFacts(tx,order),split=commissionAmounts(order,f.net_minor),data={order_id:order.id,contract_sha256:digest(order.data.contract),agreement:c,relation:c.relation,facts:f,amounts:split,currency:'CNY',paid_out_minor:0,meaning:'ACCRUAL_ONLY_NOT_TRANSFERRED'};
    async function entry(r,previous){await tx.execute('INSERT INTO gig_commission_entries(id,commission_id,object_version,data_json) VALUES (?,?,?,?)',[randomUUID(),r.id,r.object_version,JSON.stringify({facts:f,amounts:split,delta:{supplier_minor:split.supplier_minor-(previous?.supplier_minor||0),platform_minor:split.platform_minor-(previous?.platform_minor||0),mcn_minor:split.mcn_minor-(previous?.mcn_minor||0)}})]);return r;}
-   if(link.commission_id){const prior=await load(tx,link.commission_id,'COMMISSION');if(digest(prior.data)===digest(data))return prior;return entry(await save(tx,a,prior,'CALCULATED',data,'COMMISSION_RECONCILED'),prior.data.amounts);}
+   if(link.commission_id){const prior=await load(tx,link.commission_id,'COMMISSION');if(split.platform_minor>prior.data.amounts.platform_minor||split.supplier_minor>prior.data.amounts.supplier_minor||split.mcn_minor>prior.data.amounts.mcn_minor)throw error('NEW_SETTLEMENT_DISABLED',409);if(digest(prior.data)===digest(data))return prior;return entry(await save(tx,a,prior,'CALCULATED',data,'COMMISSION_RECONCILED'),prior.data.amounts);}
    const r=await insert(tx,a,'COMMISSION',order.merchant_party_id,order.buyer_party_id,c.offer_id,'CALCULATED',data);await tx.execute('UPDATE gig_orders SET commission_id=? WHERE order_id=?',[r.id,order.id]);return entry(r,null);
   });
  });},

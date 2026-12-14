@@ -7,7 +7,7 @@ test('20261029 contract rights tools use real isolated transactions and authenti
  const old=process.env.ACCEPTANCE_CONTRACT_POLICY,oldClock=process.env.PRIVACY_CLOSURE_POLICY;
  try{
  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
- const S=await require('./helpers/stock-seed.cjs').seedStock(db),{seller,buyer,reviewer,outsider,buyer2}=S;
+ const S=await require('./helpers/stock-seed.cjs').seedStock(db,{approvedSelfSaleEnv:env}),{seller,buyer,reviewer,outsider,buyer2}=S;
  const grants=require('../src/modules/governance/operator-access').maintainOperatorGrant;
  for(const u of [reviewer,outsider])for(const action of ['SUPPORT_HANDLE','PRIVACY_HANDLE','PRIVACY_REVIEW'])await grants(db,{account_id:u.account_id,action,enabled:true,expected_version:0,expires_at:null,authority_ref:'synthetic:contract-six',reason:'isolated test only'});
  const evidence=async u=>S.supply.upload(u.ctx,{party_id:u.personal_party_id,purpose:'REVIEW_EVIDENCE',media_type:'text/plain',body:Buffer.from('SYNTHETIC private evidence '+u.account_id),operation_key:key()});
@@ -28,6 +28,7 @@ test('20261029 contract rights tools use real isolated transactions and authenti
   let spec=await S.trade.createSpec(seller.ctx,{party_id:seller.personal_party_id,previous_spec_id:null,title:'Synthetic 48h order',provider_party_id:seller.personal_party_id,line_kind:'OTHER',unit_minor:100,currency:'CNY',specification,product_profile:{version:'V5',type:'STOCK_VIDEO'},operation_key:key()});
   spec=await S.trade.review(reviewer.ctx,{record_id:spec.id,expected_version:spec.object_version,decision:'APPROVED',reason:'synthetic independent',operation_key:key()});await S.publishSales(seller.personal_party_id,spec.id);
   let fresh=await S.stock.create(seller.ctx,{...S.listingInput,spec_id:spec.id,operation_key:key()});fresh=await S.reviewListing(fresh,'RIGHTS');fresh=await S.reviewListing(fresh,'CONTENT');
+  S.approveSelfStock(S.spec,spec);
   const order=await S.checkout(fresh);let purchase=await S.stock.purchased(buyer.ctx,{party_id:buyer.personal_party_id,order_id:order.id});assert.equal(purchase.data.job_id,null);
   await S.payment(order);purchase=await S.stock.purchased(buyer.ctx,{party_id:buyer.personal_party_id,order_id:order.id});assert.equal(Date.parse(purchase.data.deadline_at)-Date.parse(purchase.data.acceptance_started_at),48*3600000);assert.equal(purchase.data.acceptance_started_at,order.data.contract.created_at);assert(purchase.data.job_id);assert.equal(purchase.data.accepted_at,null);
   delete process.env.ACCEPTANCE_CONTRACT_POLICY;
@@ -111,7 +112,7 @@ test('20261029 contract rights tools use real isolated transactions and authenti
    offer=await R.reviewOffer(Q.reviewer.ctx,{record_id:offer.id,expected_version:offer.object_version,decision:'APPROVE',reason:'synthetic independent',operation_key:key()});
    let r=await R.book(Q.buyer.ctx,{party_id:Q.buyer.personal_party_id,offer_id:offer.id,offer_sha256:offer.content_sha256,appointment:Q.appointment,operation_key:key()});
    r=await R.reviewBooking(Q.reviewer.ctx,{record_id:r.id,expected_version:r.object_version,decision:'APPROVE',checks:{purpose_verified:true,venue_verified:true,adult_parties_verified:true},reason:'synthetic',operation_key:key()});
-   const o=await Q.trade.auditionCheckout(Q.buyer.ctx,{party_id:Q.buyer.personal_party_id,booking_id:r.id,booking_sha256:r.content_sha256,operation_key:key()});await Q.payment(o);
+   await assert.rejects(Q.trade.auditionCheckout(Q.buyer.ctx,{party_id:Q.buyer.personal_party_id,booking_id:r.id,booking_sha256:r.content_sha256,operation_key:key()}),{code:'AUDITION_CHECKOUT_CHANGED'});assert.equal(r.data.order_id,null);
    r=await R.read(Q.buyer.ctx,{record_id:r.id,party_id:Q.buyer.personal_party_id});
    r=await R.decide(Q.seller.ctx,{record_id:r.id,party_id:Q.seller.personal_party_id,expected_version:r.object_version,decision:'ACCEPT',reason:'synthetic',operation_key:key()});
    const d={...r.data,appointment:{...r.data.appointment,starts_at:'2020-01-01T00:00:00.000Z',ends_at:'2020-01-01T01:00:00.000Z'}};

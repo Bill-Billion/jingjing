@@ -7,14 +7,14 @@ const {digest,createRuleContent}=require('../src/modules/governance/content'),A=
 test('same order keeps original referrer and agency through replacement, partial refund and final reversal',{skip:!process.env.JX_MYSQL_TEST_ENV_FILE},async t=>{
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));
  for(const [k,v] of Object.entries({NODE_ENV:'test',MYSQL_HOST:'127.0.0.1',MYSQL_PORT:'33316',MYSQL_USER:'jx_local',MYSQL_DATABASE:'jx_dev'}))assert.equal(env[k],v);
- const name='jx_test_referral_mcn_'+randomBytes(8).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db;
+ const name='jx_test_'+process.pid+'_'+randomBytes(6).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db;
  try{
-  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
-  const S=await require('./helpers/stock-seed.cjs').seedStock(db),{seller,buyer,buyer2:referrer,reviewer,outsider}=S;
+  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});const priorHistory=await require('./helpers/v3-history.cjs').beginHistory(db,env);t.after(()=>priorHistory.stopApis());
+  const S=await require('./helpers/stock-seed.cjs').seedStock(db,{priorHistory}),{seller,buyer,buyer2:referrer,reviewer,outsider}=S;
   const parties=require('../src/modules/party/repository').createPartyRepository(db,{resolvePrincipal:S.resolvePrincipal});
   const gigs=require('../src/modules/gigs/repository').createGigsRepository(db,{resolvePrincipal:S.resolvePrincipal});
-  const engagement=require('../src/modules/engagement/repository').createEngagementRepository(db,{resolvePrincipal:S.resolvePrincipal});
-  const finance=require('../src/modules/settlement/repository').createSettlementRepository(db,{resolvePrincipal:S.resolvePrincipal});
+  const engagement=priorHistory.writer('engagement/repository','createEngagementRepository',{resolvePrincipal:S.resolvePrincipal});
+  const finance=priorHistory.writer('settlement/repository','createSettlementRepository',{resolvePrincipal:S.resolvePrincipal});
   const records=[],verification={parties_verified:true,contract_verified:true,amount_verified:true,evidence_verified:true};
   for(const u of [outsider,reviewer])for(const action of ['ENGAGEMENT_REVIEW','FINANCE_REVIEW'])await require('../src/modules/governance/operator-access').maintainOperatorGrant(db,{account_id:u.account_id,action,enabled:true,expected_version:0,expires_at:null,authority_ref:'synthetic:referral-mcn-history',reason:'Disposable test only'});
   reviewer.person=await S.person(reviewer);
@@ -77,5 +77,18 @@ test('same order keeps original referrer and agency through replacement, partial
    records.push({case:'FULL_REFUND_DEDUPLICATED',order_id:order.id,refund_id:finalRefund.id,commission_id:c.id,agreement_id:agreement.id,total_refunded_minor:100,total_accrued_minor:0,contract_sha256:digest(order.data.contract),actual_payout_performed:false});
   });
   const out=path.resolve(__dirname,'../../../../.local/referral-mcn-history-records.json');await fs.mkdir(path.dirname(out),{recursive:true});await fs.writeFile(out,JSON.stringify({synthetic_only:true,real_services:false,frontend_run:false,http_run:false,records,limits:['Identity, media, MCN capability and provider receipts are synthetic','PRODUCTION labels are isolated receipt fixtures; no external service used','Accepted_at is a synthetic matured timestamp, not actual elapsed fulfillment','Repository-level persisted workflow; not full API/device acceptance or actual payout/recovery']},null,2));
+
+  await t.test('V3 preserves the original attribution and rejects a new cash referral',async()=>{
+   assert.ok(await priorHistory.upgrade()>0);
+   const options={resolvePrincipal:S.resolvePrincipal};
+   const current=require('../src/modules/trade/repository').createTradeRepository(db,options);
+   const original=order;
+   const latest=await current.read(buyer.ctx,{record_id:original.id,party_id:original.buyer_party_id});
+   assert.ok(original.data.quote.referral);
+   assert.deepEqual(latest.data.quote.referral,original.data.quote.referral);
+   const links=require('../src/modules/engagement/repository').createEngagementRepository(db,options);
+   await assert.rejects(links.referralLink(referrer.ctx,{party_id:referrer.personal_party_id,target_party_id:original.merchant_party_id,
+    category:'STOCK',rule_id:rule.id,operation_key:key()}),{code:'NEW_REFERRAL_DISABLED'});
+  });
  }finally{if(db)await db.close();await control.query('DROP DATABASE IF EXISTS '+mysql.escapeId(name));await control.end();}
 });

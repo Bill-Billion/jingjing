@@ -4,10 +4,10 @@ const {randomUUID:key,randomBytes,createHash}=require('node:crypto'),mysql=requi
 const {openDatabase}=require('../src/infrastructure/database'),{migrate}=require('../src/infrastructure/database/migrator'),{digest}=require('../src/modules/governance/content');
 test('MCN supplier and broker income: real orders, role separation and access',{skip:!process.env.JX_MYSQL_TEST_ENV_FILE},async t=>{
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));for(const [k,v] of Object.entries({NODE_ENV:'test',MYSQL_HOST:'127.0.0.1',MYSQL_PORT:'33316',MYSQL_USER:'jx_local',MYSQL_DATABASE:'jx_dev'}))assert.equal(env[k],v);
- const name='jx_test_mcn_supplier_'+randomBytes(8).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;
+ const name='jx_test_'+process.pid+'_'+randomBytes(6).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;
  try{
-  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
-  const S=await require('./helpers/stock-seed.cjs').seedStock(db,{marketplaceFinance:{}}),{seller,buyer,buyer2:coartist,reviewer,outsider}=S;
+  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});const priorHistory=await require('./helpers/v3-history.cjs').beginHistory(db,env);t.after(()=>priorHistory.stopApis());
+  const S=await require('./helpers/stock-seed.cjs').seedStock(db,{priorHistory,marketplaceFinance:{}}),{seller,buyer,buyer2:coartist,reviewer,outsider}=S;
   const parties=require('../src/modules/party/repository').createPartyRepository(db,{resolvePrincipal:S.resolvePrincipal}),G=require('../src/modules/gigs/repository').createGigsRepository(db,{resolvePrincipal:S.resolvePrincipal});
   await S.person(outsider); // Free synthetic identity of the actual organization actor.
   const org=await parties.createOrganization(outsider.ctx,{display_name:'Synthetic multi-artist agency',operation_key:key()});
@@ -33,9 +33,13 @@ test('MCN supplier and broker income: real orders, role separation and access',{
   const avatar=await S.artists.createAvatar(coartist.ctx,{party_id:coartist.personal_party_id,person_id:coartist.person.id,display_name:'Synthetic co-artist avatar',operation_key:key()});
   let consent=await S.artists.declareConsent(coartist.ctx,{party_id:coartist.personal_party_id,person_id:coartist.person.id,avatar_id:avatar.id,consent:{features:['FACE','VOICE'],purposes:['STOCK_LICENSE','PUBLIC_DISPLAY'],grantee_party_id:seller.personal_party_id,territories:['WORLDWIDE'],valid_from:'2020-01-01T00:00:00.000Z',valid_until:'2099-01-01T00:00:00.000Z',terms:'Explicit synthetic co-artist sale permission',evidence_asset_ids:[proof.id]},operation_key:key()});
   consent=await S.artists.review(reviewer.ctx,{person_id:coartist.person.id,record_id:consent.id,expected_version:consent.object_version,decision:'APPROVE',reason:'Independent synthetic rights review',operation_key:key()});
+  // Retired issuance is allowed only in this predecessor database.
+  const legacyServer=await priorHistory.openApi({secret:S.secret,supplyStorageFactory:S.storageFactory});
+  const oldOrigin='http://127.0.0.1:'+legacyServer.address().port;
+  const historicalRoute=path=>/^\/(?:stock\/checkout|trade)(?:\/|$)/.test(path);
   server=require('../src/http/account-api').createAccountApi({db,secret:S.secret,supplyStorageFactory:S.storageFactory}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port+'/api/v1',fixtures=[],records=[];
   async function call(method,url,user,body,party=user.personal_party_id,version,operation=key()){
-   const response=await fetch(base+url,{method,headers:{Authorization:'Bearer '+user.token,...party?{'X-Acting-Party':party}:{},...body!==undefined?{'Content-Type':'application/json','Idempotency-Key':operation}:{},...version?{'If-Match':'"'+version+'"'}:{}},...body!==undefined?{body:JSON.stringify(body)}:{}});
+   const response=await fetch((historicalRoute(url)?oldOrigin+'/api/v1':base)+url,{method,headers:{Authorization:'Bearer '+user.token,...party?{'X-Acting-Party':party}:{},...body!==undefined?{'Content-Type':'application/json','Idempotency-Key':operation}:{},...version?{'If-Match':'"'+version+'"'}:{}},...body!==undefined?{body:JSON.stringify(body)}:{}});
    if(!response.headers.get('content-type')?.includes('json'))return {status:response.status,bytes:Buffer.from(await response.arrayBuffer())};
    const json=await response.json(),schema=response.status!==200?'ErrorResponse':url==='/stock/checkout'||url.startsWith('/trade/')?'TradeRecordResponse':url.startsWith('/engagement/mcn/batches')?'OrganizationBatchResponse':url.startsWith('/engagement/')?'EngagementResponse':url.startsWith('/me/business/')?'PersonalCenterResponse':'StockResponse';
    fixtures.push({method,path:new URL(base+url).pathname,schema,value:json});return {status:response.status,...json};
@@ -106,5 +110,9 @@ test('MCN supplier and broker income: real orders, role separation and access',{
    const r=await refund(60,'REVOKE'),v=await dashboard();assert.equal(v.total_order_received_minor,200);assert.equal(v.total_order_refunded_minor,100);assert.equal(v.total_order_net_minor,100);assert.equal(v.total_supplier_accrual_minor,0);assert.equal(v.total_accrual_minor,16);assert.equal(v.total_organization_accrual_minor,16);const own=v.orders.find(x=>x.order_id===ownOrder.id);assert.equal(own.contract_sha256,digest(ownOrder.data.contract));assert.deepEqual(own.person_ids,people);bad(await call('GET','/stock/purchases/'+ownOrder.id+'/content',buyer),'STOCK_LICENSE_NOT_ACTIVE');records.push({case:'SUPPLIER_FULL_REVOKE_HISTORY',order_id:ownOrder.id,refund_id:r.id,supplier_minor:0,broker_minor:16,total_minor:16,contract_sha256:own.contract_sha256});
   });
   await fs.mkdir(path.resolve(__dirname,'../../../../.local'),{recursive:true});await fs.writeFile(path.resolve(__dirname,'../../../../.local/mcn-supplier-http-fixtures.json'),JSON.stringify({synthetic_only:true,cases:fixtures},null,2));await fs.writeFile(path.resolve(__dirname,'../../../../.local/mcn-supplier-records.json'),JSON.stringify({synthetic_only:true,real_services:false,frontend_run:false,records},null,2));
+
+ await t.test('238 cutover preserves the original contracts, statuses and blocks fresh collection',async()=>{
+  await priorHistory.verifyArchivedOrders();
+ });
  }finally{if(server){server.closeAllConnections();await new Promise(r=>server.close(r));}if(db)await db.close();await control.query('DROP DATABASE IF EXISTS '+mysql.escapeId(name));await control.end();}
 });

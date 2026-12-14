@@ -361,10 +361,13 @@ class _AuditionActionPageState extends State<AuditionActionPage> {
   }
 
   List<V5Field> fields(AuditionRecord r) => switch (widget.action) {
-        'decision' => const [
+        'decision' => [
             V5Field('decision', '本次接单选择',
-                choices: {'ACCEPT': '明确接受本次预约', 'DECLINE': '明确拒绝，按原单申请退款'}),
-            V5Field('reason', '本次接拒说明', type: 'multiline')
+                choices: {
+                  'ACCEPT': '明确接受本次预约',
+                  'DECLINE': r.directBooking ? '明确拒绝本次预约' : '明确拒绝，按原单申请退款'
+                }),
+            const V5Field('reason', '本次接拒说明', type: 'multiline')
           ],
         'travel' => [
             V5Field('action', '真实行程节点', choices: {
@@ -498,9 +501,9 @@ class _AuditionActionPageState extends State<AuditionActionPage> {
         tradeButton('重新读取本预约材料与授权', busy ? null : _refreshDelivery,
             outline: true),
       if (r != null) ...[
-        auditionGuide(auditionStates[r.status]!, auditionNextStep(r), label: '原单办理'),
+        auditionGuide(r.stageLabel, auditionNextStep(r), label: '原单办理'),
         tradeSection(r.title, [
-          tradeFact('当前真实状态', auditionStates[r.status]),
+          tradeFact('当前真实状态', r.stageLabel),
           tradeFact('原约定一口价', v5Money(r.data['offer']['unit_minor'])),
           tradeFact('本次时间',
               '${zonedTradeDate(r.data['appointment']['starts_at'])} 至 ${zonedTradeDate(r.data['appointment']['ends_at'])}')
@@ -526,7 +529,9 @@ class _AuditionActionPageState extends State<AuditionActionPage> {
           appNotice('机构成员需同时具有本艺人试镜及材料管理权限；选择不授予原文件下载权。'),
         if (a == 'cancel')
           appNotice(
-              '出发前按原单申请退款；出发、到场或已交取样后进入争议，暂停计时，由独立客服核定。申请不等于退款到账，安全离场不自动处罚。'),
+              r.directBooking
+                  ? '如需取消或提出争议，请说明原因。费用由双方按合同处理，平台不代收或退款。'
+                  : '出发前按原单申请退款；出发、到场或已交取样后进入争议，暂停计时，由独立客服核定。申请不等于退款到账，安全离场不自动处罚。'),
         if (a == 'dispute-evidence')
           appNotice('补交材料会关联当前争议并保留原记录；文件仅供获准独立客服核对。'),
         if (a == 'reschedule') appNotice('须由另一方明确确认，再由独立人员安全复核。完成两步前不改写原行程。'),

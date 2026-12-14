@@ -128,13 +128,21 @@ async function main() {
       spec=await trade.review(people.reviewer.ctx,{record_id:spec.id,expected_version:spec.object_version,decision:'APPROVED',reason:'合成商品',operation_key:randomUUID()});specs[kind]=spec.id;
       if(kind==='AVATAR_HOSTING'||modern&&kind==='HALO_REVIEW'){
         const price=kind==='HALO_REVIEW'?1000:2900;
+        if(modern&&kind==='HALO_REVIEW'){
+          require(path.join(backend,'src/modules/trade/commerce')).registerSandbox(db,
+            {...env,MYSQL_DATABASE:name,JX_PAYMENT_SIMULATOR_ENABLED:'true'},merchant.party_id,
+            [{spec_id:spec.id,version:spec.object_version,type:kind,provider_party_id:merchant.party_id,
+              seller_party_id:merchant.party_id,responsible_party_id:merchant.party_id,
+              payee_party_id:merchant.party_id,rights_approved:true,channels:['ALIPAY']}]);
+        }
         phase='REQUEST_SERVICE:'+kind;
         const service=await services.request(artist.ctx,{...base,avatar_id:kind==='HALO_REVIEW'?null:avatar.id,spec_id:spec.id,renewal_reminder:false,operation_key:randomUUID()});
         phase='CREATE_QUOTE:'+kind;
         let quote=await trade.quote(people.merchant.ctx,{party_id:merchant.party_id,buyer_party_id:artist.personal_party_id,lines:[{line_id:'service',spec_id:spec.id,quantity:1}],installments:[{key:'all',trigger:'ORDER_ACCEPTED',allocations:[{line_id:'service',amount_minor:price}],apple_product_id:null}],channel:'ALIPAY',transaction_model:'PLATFORM_PRINCIPAL',rule_id:ruleId,expires_at:until,payment_window_minutes:30,license_reservation_id:null,artist_service_source:{service_id:service.id},operation_key:randomUUID()});
         quote=await trade.review(people.reviewer.ctx,{record_id:quote.id,expected_version:quote.object_version,decision:'APPROVED',reason:'合成报价',operation_key:randomUUID()});const order=await trade.accept(artist.ctx,{record_id:quote.id,party_id:artist.personal_party_id,expected_version:quote.object_version,quote_sha256:quote.content_sha256,operation_key:randomUUID()});
         phase='PAYMENT:'+kind;
-        const config={provider:'ALIPAY',environment:'SANDBOX',app_id:'synthetic.app',merchant_id:'synthetic.merchant',merchant_party_id:merchant.party_id,config_revision:'synthetic'};const payment=await trade.preparePayment(artist.ctx,{party_id:artist.personal_party_id,order_id:order.id,installment_key:'all',operation_key:randomUUID()},config);
+        const config={provider:'ALIPAY',environment:'SANDBOX',app_id:'SIMULATED_ONLY',merchant_id:'SIMULATED_ONLY',merchant_party_id:merchant.party_id,config_revision:'synthetic'};const payment=await trade.preparePayment(artist.ctx,{party_id:artist.personal_party_id,order_id:order.id,installment_key:'all',operation_key:randomUUID()},config);
+        await trade.claim(artist.ctx,payment.id,artist.personal_party_id,'PAYMENT');
         await trade.applyPayment({...config,payment_id:payment.id,currency:'CNY',amount_minor:price,transaction_id:'synthetic.'+payment.id,status:'SUCCEEDED',product_id:null,app_account_token:null});const result=await services.sync(artist.ctx,{...base,record_id:service.id,operation_key:randomUUID()});if(kind==='HALO_REVIEW')reviewService=result;else hosting=result;
       }
     }

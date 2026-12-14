@@ -186,7 +186,7 @@ async function main() {
   connection = await mysql.createConnection({ host: env.MYSQL_HOST, port: Number(env.MYSQL_PORT), user: env.MYSQL_USER,
     password: env.MYSQL_PASSWORD, database: env.MYSQL_DATABASE });
   await connection.query('CREATE DATABASE ' + mysql.escapeId(schema) + ' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin'); schemaCreated = true;
-  db = await openDatabase({ ...env, MYSQL_DATABASE: schema }); await migrate(db);
+  db = await openDatabase({ ...env, MYSQL_DATABASE: schema }); const historical=await fromBackend('./test/helpers/v3-history.cjs').beginHistory(db,env);
   phase = 'synthetic playable files'; await makeMedia();
   const sms = { async call(operation, input) {
     if (operation !== 'send' || !Object.values(phones).includes(input.phone)) throw Object.assign(new Error('Synthetic phones only'), { code: 'SMS_NOT_READY', status: 503 });
@@ -196,7 +196,7 @@ async function main() {
     if (!storageAvailable) throw new Error('SYNTHETIC_STORAGE_UNAVAILABLE'); assert.equal(isPrivate, true); assert(Buffer.isBuffer(body));
     puts++; files.set(key, Buffer.from(body)); return { key, size: body.length, sha256: crypto.createHash('sha256').update(body).digest('hex') };
   }, async getBuffer(key) { if (!storageAvailable) throw new Error('SYNTHETIC_STORAGE_UNAVAILABLE'); const bytes = files.get(key); return bytes && Buffer.from(bytes); } });
-  const origins = [5199, 5200, 5201, 5202, 5203, 5204, 5205, 8769, 8770, 8771, 8772, 8773, 8774, 8775].flatMap(p => [`http://127.0.0.1:${p}`, `http://localhost:${p}`]);
+  const origins = [5199, 5200, 5201, 5202, 5203, 5204, 5205, 5206, 8769, 8770, 8771, 8772, 8773, 8774, 8775].flatMap(p => [`http://127.0.0.1:${p}`, `http://localhost:${p}`]);
   const defaultProductionProvider = fromBackend('./src/modules/production/provider').createProductionProvider(db, { NODE_ENV: 'test' });
   const upstreamRequests = new Map(); let recoveryProjectId;
   const recoveryProvider = {
@@ -221,7 +221,9 @@ async function main() {
     const current = recoveryApiEnabled ? recoveryProvider : defaultProductionProvider;
     return current[method](...args);
   };
-  const app = createAccountApi({ db, secret: crypto.randomBytes(32).toString('base64'), sms, supplyStorageFactory: storageFactory,
+  // Seed only authentic pre-236 obligations. Replace the in-process handler
+  // before starting the control channel or allowing any browser action.
+  const settings = { db, secret: crypto.randomBytes(32).toString('base64'), sms, supplyStorageFactory: storageFactory,
     artistIdentityProviderFactory: () => require('./support/synthetic-identity-provider.cjs')({
       namespace: 'synthetic.pr16.identity', allowedAccounts: () => [people.seller?.accountId, people.buyer?.accountId],
     }),
@@ -229,7 +231,9 @@ async function main() {
     tradeProvidersFactory: () => ({ get(code) { assert(providers); return providers.get(code); } }),
     productionProviderFactory: () => apiProductionProvider,
     authSettings: { resendMs: 1000, phoneSendsPerHour: 1000, ipSendsPerHour: 1000, totalSendsPerHour: 1000, ipLoginsPerMinute: 1000 }, allowedOrigins: origins,
-  });
+  };
+  const predecessor = fromBackend('./test/helpers/v3-history.cjs').historicalBackend(env,schema);
+  let app = predecessor('./src/http/account-api').createAccountApi(settings);
   const operations = { assignment: /^\/api\/v1\/production\/projects\/[0-9a-f-]{36}\/assignment$/,
     version: /^\/api\/v1\/production\/projects\/[0-9a-f-]{36}\/versions$/,
     feedback: /^\/api\/v1\/production\/versions\/[0-9a-f-]{36}\/feedback$/,
@@ -612,6 +616,8 @@ async function main() {
     return call('POST', `/production/projects/${projectId}/assignment`, { person: seller, party: organization.party_id, version: project.object_version,
       body: { assignee_account_id: people[assignee].accountId, reason: '仅合成fixture通过真实OWNER路由改派负责人' } });
   }
+  await historical.verifyArchivedOrders();
+  app = fromBackend('./src/http/account-api').createAccountApi(settings);
   controlServer = http.createServer(async (req, res) => {
     res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store');
     if (req.headers.origin || req.headers.authorization !== `Bearer ${controlToken}`) { res.writeHead(403); res.end('{"error":"TEST_CONTROL_FORBIDDEN"}'); return; }

@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),{randomUUID:key,createHash}=require('node:crypto');
-module.exports=async({t,db,S,W,wr,request,config,review,draw,ageNotice,evidence})=>{
+module.exports=async({t,db,S,W,wr,request,issue,config,review,draw,ageNotice,evidence})=>{
  const {producer,reviewer,outsider}=S.people,{digest}=require('../../src/modules/governance/content'),C=require('../../src/modules/redemption/context');
  await S.actorCast(outsider); // Independent reviewer is also a verified adult for the cross-owner request check.
  const readSchedule=id=>db.withTransaction(tx=>C.load(tx,id,'SCHEDULE'));
@@ -17,7 +17,7 @@ module.exports=async({t,db,S,W,wr,request,config,review,draw,ageNotice,evidence}
   const template={version:'synthetic-nonselected',source_ref:'synthetic-only',title:'synthetic interview remedy',kind:'INTERVIEW',valid_days:90,exchange_points:null,capacity:10,available_until:'2099-01-01T00:00:00.000Z',terms:'synthetic one extension or original 600 point fallback; not a public promise',production:null,interview:{channel:'OPEN',project_ref:'synthetic-project',batch_ref:'synthetic-batch',min_halo:1,purpose:'PRIVATE',territory:'CN',extension_days:30,fallback_points:600},exposure:null};
   let stock=await request('/redemption/stock',producer,{body:{template,evidence_asset_ids:[evidence.id]}});
   stock=await request('/redemption/stock/'+stock.id+'/review',reviewer,{party:false,version:stock.object_version,body:{decision:'APPROVE',reason:'synthetic independent stock'}});
-  let pool=await request('/redemption/pools',producer,{body:{config:config([{key:'interview',kind:'INTERVIEW_OPEN',weight:10000,estimated_cost_minor:100}]),bindings:[{key:'interview',stock_id:stock.id,point_back:0}],starts_at:'2020-01-01T00:00:00.000Z',ends_at:'2099-01-01T00:00:00.000Z',terms:'synthetic deterministic interview fixture',cost_limit_single_minor:100,cost_limit_ten_minor:1000,evidence_asset_ids:[evidence.id]}});
+  let pool=await issue('/redemption/pools',producer,{body:{config:config([{key:'interview',kind:'INTERVIEW_OPEN',weight:10000,estimated_cost_minor:100}]),bindings:[{key:'interview',stock_id:stock.id,point_back:0}],starts_at:'2020-01-01T00:00:00.000Z',ends_at:'2099-01-01T00:00:00.000Z',terms:'synthetic deterministic interview fixture',cost_limit_single_minor:100,cost_limit_ten_minor:1000,evidence_asset_ids:[evidence.id]}});
   pool=await review(pool,reviewer,'RULES');pool=await review(pool,outsider,'FINANCE');pool=await ageNotice(pool);
   const operation=key(),risk=require('../../src/modules/wallet/risk').createConsumerRisk(db,{resolvePrincipal:S.resolvePrincipal}),target={kind:'LOTTERY',pool_id:pool.id,count:1,request_key:operation};
   const preview=await risk.preview(who.ctx,{party_id:who.personal_party_id,target});await risk.confirm(who.ctx,{party_id:who.personal_party_id,target,preview_sha256:preview.preview_sha256,read_confirmed:true,operation_key:key()});

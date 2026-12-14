@@ -12,7 +12,7 @@ test('V5 two-layer previews, accepted MCN terms and real finance HTTP with synth
  for(const [k,v] of Object.entries({NODE_ENV:'test',DB_CLIENT:'mysql',MYSQL_HOST:'127.0.0.1',MYSQL_PORT:'33316',MYSQL_USER:'jx_local',MYSQL_DATABASE:'jx_dev'}))assert.equal(env[k],v);
  const name=`jx_test_${process.pid}_${randomBytes(6).toString('hex')}`,control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD});let db,server;
  try{
-  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
+  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});const priorHistory=await require('./helpers/v3-history.cjs').beginHistory(db,env);t.after(()=>priorHistory.stopApis());
   const principals=new Map(),resolvePrincipal=async ctx=>principals.get(ctx),parties=createPartyRepository(db,{resolvePrincipal}),secret=randomBytes(32).toString('base64'),auth=createAuthRepository(db,{secret});
   const people=[];for(const label of ['supplier','buyer','mcn','platform','reviewer','outsider']){const ctx={};principals.set(ctx,{subject_ref:'synthetic:'+key()});const p={ctx,...await parties.registerAccount(ctx,{display_name:'synthetic '+label}),token:randomBytes(32).toString('base64url')};people.push(p);await db.execute('INSERT INTO auth_sessions(token_hash,account_id,expires_ms) VALUES (?,?,ROUND(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000)+3600000)',[auth.secure.digest('token',p.token),p.account_id]);}
   const [seller,buyer,mcn,platform,reviewer,outsider]=people;
@@ -25,8 +25,12 @@ test('V5 two-layer previews, accepted MCN terms and real finance HTTP with synth
   const cfg={model:'V5_TWO_LAYER',product_type:'STOCK_VIDEO',fee_base:'NET_PAID',platform_party_id:platform.personal_party_id,platform_bps:1800,referral_bps:720,rounding:'HALF_UP_PLATFORM_REMAINDER'};
   const content=createRuleContent({id:ruleId,rule_key:'synthetic.marketplace',version:'1',terms:{marketplace_finance:cfg}});
   await db.execute('INSERT INTO governance_rules(id,rule_key,version_label,content_json,effective_at,created_by,current_status) VALUES (?,?,?,?,?,?,?)',[ruleId,'synthetic.marketplace','1',JSON.stringify(content),'2020-01-01 00:00:00',reviewer.account_id,'EFFECTIVE']);
+  // Retired issuance is allowed only in this predecessor database.
+  const legacyServer=await priorHistory.openApi({secret,supplyStorageFactory:storageFactory});
+  const oldOrigin='http://127.0.0.1:'+legacyServer.address().port;
+  const historicalRoute=path=>/^\/(?:finance)(?:\/|$)/.test(path);
   server=createAccountApi({db,secret,supplyStorageFactory:storageFactory}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const host='http://127.0.0.1:'+server.address().port,fixtures=[];
-  async function call(method,url,p=reviewer,body,party=null,headers={}){const r=await fetch(host+'/api/v1'+url,{method,headers:{...(p?{Authorization:'Bearer '+p.token}:{}),...(party?{'X-Acting-Party':party}:{}),...(method==='POST'?{'Content-Type':'application/json','Idempotency-Key':key()}:{}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,body:await r.json()};}
+  async function call(method,url,p=reviewer,body,party=null,headers={}){const r=await fetch((historicalRoute(url)?oldOrigin:host)+'/api/v1'+url,{method,headers:{...(p?{Authorization:'Bearer '+p.token}:{}),...(party?{'X-Acting-Party':party}:{}),...(method==='POST'?{'Content-Type':'application/json','Idempotency-Key':key()}:{}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,body:await r.json()};}
   const take=(r,schema='FinanceRecordResponse')=>{assert.equal(r.status,200,JSON.stringify(r.body));fixtures.push({name:'marketplace-http-'+fixtures.length,schema,value:r.body});return r.body.data;};
   const preview=(p=reviewer,query={})=>call('GET','/finance/marketplace-preview?'+new URLSearchParams({rule_id:ruleId,supplier_party_id:seller.personal_party_id,net_minor:'10000',...query}),p);
   const relationInput={artist_party_id:seller.personal_party_id,scope:'COMMERCIAL',valid_from:'2020-01-01T00:00:00.000Z',valid_until:'2099-01-01T00:00:00.000Z',exclusive:true,terms:'synthetic direct contract',commission:{platform_bps:1800,mcn_bps:0},v5_terms:{version:'V5'},evidence_asset_ids:[mcnProof.id]};
@@ -95,5 +99,9 @@ test('V5 two-layer previews, accepted MCN terms and real finance HTTP with synth
    assert.equal(take(await preview(),'MarketplacePreviewResponse').allocation.mcn_party_id,null);
   });
   const out=path.resolve(__dirname,'../../../..','.local/marketplace-http-fixtures.json');await fs.mkdir(path.dirname(out),{recursive:true});await fs.writeFile(out,JSON.stringify({synthetic_only:true,cases:fixtures},null,2));
+
+ await t.test('238 cutover preserves the original contracts, statuses and blocks fresh collection',async()=>{
+  await priorHistory.verifyArchivedOrders();
+ });
  }finally{if(server)await new Promise(r=>server.close(r));if(db)await db.close();await control.query('DROP DATABASE '+mysql.escapeId(name));await control.end();}
 });

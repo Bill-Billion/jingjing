@@ -267,7 +267,9 @@ class _ProjectListState extends State<_ProjectList> {
                         : '当前最终版本尚未验收'),
                 tradeFact(
                     '付款',
-                    orders[r.orderId]?.status == 'PAID'
+                    orders[r.orderId]?.externalMilestonesComplete == true
+                        ? '外部合同各付款节点已核验'
+                        : orders[r.orderId]?.status == 'PAID'
                         ? '约定款项已付清'
                         : orders.containsKey(r.orderId)
                             ? '尚未付清或财务状态不满足交付'
@@ -1593,7 +1595,7 @@ class _PrivateWorkState extends State<_PrivateWork> {
       version!.current(project!) &&
       version!.accepted(project!) &&
       version!.status == 'APPROVED' &&
-      (order?.status == 'PAID' ||
+      (order?.externalMilestonesComplete == true || order?.status == 'PAID' ||
           order?.status == 'REWARD_FUNDED' && order?.amount == 0) &&
       order!.data['financial']['refunded_minor'] == 0 &&
       (fulfillment == null ||
@@ -1787,7 +1789,9 @@ class _PrivateWorkState extends State<_PrivateWork> {
               tradeFact('验收', v.accepted(p) ? '已验收当前最终版本' : '当前最终版本尚未验收'),
               tradeFact(
                   '付款',
-                  order?.status == 'PAID'
+                  order?.externalMilestonesComplete == true
+                      ? '外部合同各付款节点已核验'
+                      : order?.status == 'PAID'
                       ? '约定款项已付清'
                       : order?.status == 'REWARD_FUNDED' && order?.amount == 0
                           ? '本单为零金额奖励订单，交付条件另行核对'

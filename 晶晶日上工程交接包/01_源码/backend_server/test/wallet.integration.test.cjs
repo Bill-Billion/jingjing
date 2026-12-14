@@ -9,14 +9,14 @@ test('wallet ledger, custody boundary and order points in isolated MySQL',{skip:
  try{
   await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
   // The stock fixture is necessary to verify the actual order/payment/fulfillment/refund seam.
-  const S=await require('./helpers/stock-seed.cjs').seedStock(db),{buyer,buyer2,reviewer,outsider,trade,stock}=S;
+  const S=await require('./helpers/stock-seed.cjs').seedStock(db,{approvedSelfSaleEnv:env}),{buyer,buyer2,reviewer,outsider,trade,stock}=S;
   const W=require('../src/modules/wallet/repository').createWalletRepository(db,{resolvePrincipal:S.resolvePrincipal}),custody=require('../src/modules/wallet/custody').createCustodyLedger(db);
   for(const u of [outsider,reviewer])for(const action of ['WALLET_RULE_REVIEW','WALLET_QUALIFICATION_REVIEW'])await require('../src/modules/governance/operator-access').maintainOperatorGrant(db,{account_id:u.account_id,action,enabled:true,expected_version:0,expires_at:null,authority_ref:'synthetic:wallet',reason:'isolated fixture only'});
   server=require('../src/http/account-api').createAccountApi({db,secret:S.secret,supplyStorageFactory:S.storageFactory}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port+'/api/v1',fixtures=[];
   async function call(method,url,user=buyer,body,party=user.personal_party_id,headers={}){const h={Authorization:'Bearer '+user.token,...(party?{'X-Acting-Party':party}:{}),...headers};if(body!==undefined)h['Content-Type']='application/json';const res=await fetch(base+url,{method,headers:h,...(body===undefined?{}:{body:JSON.stringify(body)})});const json=await res.json();fixtures.push({method,path:new URL(base+url).pathname,schema:res.status===200?'WalletResponse':'ErrorResponse',value:json});return {status:res.status,data:json.data,error:json.error};}
   const ok=r=>{assert.equal(r.status,200,JSON.stringify(r));return r.data;},bad=(r,c)=>assert.equal(r.error?.code,c,JSON.stringify(r)),headers=(r,k=key())=>({'Idempotency-Key':k,...(r?{'If-Match':'"'+r.object_version+'"'}:{})});
   const summary=()=>W.summary(buyer.ctx,{party_id:buyer.personal_party_id});let rule,account,order,pay,earning,recharge;
-  const custodyBinding={provider:'synthetic-custodian',environment:'SANDBOX',merchant_id:'synthetic-merchant',revision:'v1'};
+  let custodyBinding;
   const assess=(user=buyer,rechargeId=recharge.id,binding=custodyBinding)=>db.withTransaction(tx=>custody.assessRefund(tx,{id:user.account_id},{party_id:user.personal_party_id,recharge_id:rechargeId},binding));
   async function refundable(expected){const result=await assess();for(const [field,value] of Object.entries(expected))assert.equal(result[field],value,field);assert.equal(result.execution_enabled,false);assert.equal(result.meaning,'ASSESSMENT_ONLY_NOT_REFUND_APPROVAL');return result;}
   await t.test('independent rule review, stale rule hash and client balance forgery rejected',async()=>{
@@ -36,7 +36,7 @@ test('wallet ledger, custody boundary and order points in isolated MySQL',{skip:
    assert.ok(p.id);
   });
   await t.test('only matching verified custody receipt credits balance once; topup yields zero growth',async()=>{
-   const binding={provider:'synthetic-custodian',environment:'SANDBOX',merchant_id:'synthetic-merchant',revision:'v1'},a={id:buyer.account_id,request_id:key()};
+   const binding=custodyBinding=S.approvePrepaid(),a={id:buyer.account_id,request_id:key()};
    const intent=await db.withTransaction(tx=>custody.prepare(tx,a,{party_id:buyer.personal_party_id,amount_minor:30000,operation_key:key()},binding));
    const proof={record_id:intent.id,...binding,currency:'CNY',amount_minor:30000,transaction_id:'synthetic:'+key(),occurred_at:await require('../src/modules/artists/context').now(db),status:'SUCCEEDED'};
    await assert.rejects(custody.applyVerifiedReceipt({...proof,amount_minor:29999}),{code:'CUSTODY_RECEIPT_MISMATCH'});
@@ -119,18 +119,18 @@ test('wallet ledger, custody boundary and order points in isolated MySQL',{skip:
   });
 
   await t.test('custody order reservation is atomic, unknown payments retain funds, refund restores original lots',async()=>{
-   const binding={provider:'synthetic-custodian',environment:'SANDBOX',merchant_id:'synthetic-merchant',revision:'v1'};
+   const binding=S.approvePrepaid();
    const cfg={...S.config,provider:'CUSTODY',merchant_id:binding.merchant_id,config_revision:binding.revision,custody_binding:binding};
    let spec=await trade.createSpec(S.seller.ctx,{party_id:S.seller.personal_party_id,previous_spec_id:null,title:'synthetic cash video',provider_party_id:S.seller.personal_party_id,line_kind:'OTHER',unit_minor:20000,currency:'CNY',specification:S.spec.data.specification,product_profile:{version:'V5',type:'STOCK_VIDEO'},operation_key:key()});
    spec=await trade.review(reviewer.ctx,{record_id:spec.id,expected_version:spec.object_version,decision:'APPROVED',reason:'synthetic cash test',operation_key:key()});
-   await S.publishSales(S.seller.personal_party_id,spec.id);
+   await S.publishSales(S.seller.personal_party_id,spec.id);assert.deepEqual(S.approvePrepaid(spec),binding);
    async function make(){let l=await stock.create(S.seller.ctx,{...S.listingInput,spec_id:spec.id,operation_key:key()});l=await S.reviewListing(l,'RIGHTS');l=await S.reviewListing(l,'CONTENT');return trade.stockCheckout(buyer.ctx,{party_id:buyer.personal_party_id,listing_id:l.id,offer_sha256:l.content_sha256,channel:'CUSTODY',operation_key:key()});}
    const orders=await Promise.all([make(),make()]);const result=await Promise.allSettled(orders.map(o=>trade.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:o.id,installment_key:'stock',operation_key:key()},cfg)));
    assert.equal(result.filter(r=>r.status==='fulfilled').length,1);assert.equal(result.find(r=>r.status==='rejected').reason.code,'WALLET_BALANCE_INSUFFICIENT');
    const p=result.find(r=>r.status==='fulfilled').value;const heldSummary=ok(await call('GET','/wallet/summary'));assert.equal(heldSummary.available_balance_minor,10000);assert.equal(heldSummary.recorded_balance_minor,30000);assert.equal(heldSummary.reserved_balance_minor,20000);
    const heldAssessment=await refundable({spent_minor:0,held_minor:20000,unknown_minor:0,available_for_refund_minor:10000});
    const proof={...cfg,payment_id:p.id,currency:'CNY',amount_minor:20000,transaction_id:'synthetic:'+p.id,status:'PENDING',product_id:null,app_account_token:null};
-   await trade.applyPayment(proof);assert.equal((await summary()).available_balance_minor,10000);
+   await trade.claim(buyer.ctx,p.id,buyer.personal_party_id,'PAYMENT');await trade.applyPayment(proof);assert.equal((await summary()).available_balance_minor,10000);
    await assert.rejects(trade.applyPayment({...proof,status:'SUCCEEDED',amount_minor:1}),{code:'PAYMENT_PROOF_MISMATCH'});
    await Promise.all([trade.applyPayment({...proof,status:'SUCCEEDED'}),trade.applyPayment({...proof,status:'SUCCEEDED'})]);assert.equal((await summary()).available_balance_minor,10000);
    const paidAssessment=await refundable({spent_minor:20000,held_minor:0,unknown_minor:0,available_for_refund_minor:10000});assert.notEqual(paidAssessment.source_sha256,heldAssessment.source_sha256);
@@ -140,7 +140,7 @@ test('wallet ledger, custody boundary and order points in isolated MySQL',{skip:
    await refundable({spent_minor:0,held_minor:0,unknown_minor:0,available_for_refund_minor:30000});
    const spends=await W.records(buyer.ctx,{party_id:buyer.personal_party_id,kind:'CASH_SPEND'});assert.equal(spends.items.length,1);assert.equal(spends.items[0].data.allocations[0].returned_minor,20000);
    const next=orders.find(o=>o.id!==p.order_id),pending=await trade.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:next.id,installment_key:'stock',operation_key:key()},cfg);
-   await trade.applyPayment({...proof,payment_id:pending.id,transaction_id:'synthetic:'+pending.id,status:'CLOSED'});assert.equal((await summary()).recorded_balance_minor,30000);
+   await trade.claim(buyer.ctx,pending.id,buyer.personal_party_id,'PAYMENT');await trade.applyPayment({...proof,payment_id:pending.id,transaction_id:'synthetic:'+pending.id,status:'CLOSED'});assert.equal((await summary()).recorded_balance_minor,30000);
    await refundable({spent_minor:0,held_minor:0,unknown_minor:0,available_for_refund_minor:30000});
    await assert.rejects(trade.applyPayment({...proof,payment_id:pending.id,transaction_id:'synthetic:'+pending.id,status:'SUCCEEDED'}),{code:'CUSTODY_LATE_PAYMENT_REVIEW_REQUIRED'});
    const reconcile=require('../src/modules/wallet/cash').createCashReconciler(db),statement={party_id:buyer.personal_party_id,binding,statement_id:'synthetic:'+key(),available_minor:29999,occurred_at:await require('../src/modules/artists/context').now(db)};
@@ -148,12 +148,12 @@ test('wallet ledger, custody boundary and order points in isolated MySQL',{skip:
    await assert.rejects(reconcile.observe({...statement,available_minor:30000}),{code:'CUSTODY_RECEIPT_MISMATCH'});
 
    const reviewedOrder=await make(),reviewed=await trade.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:reviewedOrder.id,installment_key:'stock',operation_key:key()},cfg);
-   await trade.applyPayment({...proof,payment_id:reviewed.id,transaction_id:'synthetic:'+reviewed.id,status:'REVIEW_REQUIRED'});
+   await trade.claim(buyer.ctx,reviewed.id,buyer.personal_party_id,'PAYMENT');await trade.applyPayment({...proof,payment_id:reviewed.id,transaction_id:'synthetic:'+reviewed.id,status:'REVIEW_REQUIRED'});
    await trade.applyPayment({...proof,payment_id:reviewed.id,transaction_id:'synthetic:'+reviewed.id,status:'SUCCEEDED'});
    const held=(await W.records(buyer.ctx,{party_id:buyer.personal_party_id,kind:'CASH_SPEND'})).items.find(r=>r.parent_id===reviewed.id);assert.equal(held.current_status,'UNKNOWN');assert.equal((await trade.read(buyer.ctx,{record_id:reviewed.id,party_id:buyer.personal_party_id})).current_status,'REVIEW_REQUIRED');
    await refundable({spent_minor:0,held_minor:0,unknown_minor:20000,available_for_refund_minor:10000});
    assert.equal((await db.execute('SELECT id FROM trade_journal WHERE order_id=?',[reviewedOrder.id]))[0].length,0);
-   await assert.rejects(db.withTransaction(tx=>custody.prepare(tx,{id:buyer.account_id},{party_id:buyer.personal_party_id,amount_minor:100,operation_key:key()},{...binding,environment:'PRODUCTION'})),{code:'CUSTODY_ACCOUNT_MIGRATION_REQUIRED'});
+   await assert.rejects(db.withTransaction(tx=>custody.prepare(tx,{id:buyer.account_id},{party_id:buyer.personal_party_id,amount_minor:100,operation_key:key()},{...binding,environment:'PRODUCTION'})),{code:'PREPAID_NOT_APPROVED'});
    bad(await call('POST','/trade/payments',buyer,{order_id:reviewedOrder.id,installment_key:'stock'},buyer.personal_party_id,headers()),'CUSTODY_PROVIDER_NOT_CONNECTED');
    ok(await call('GET','/wallet/records?kind=CASH_SPEND'));ok(await call('GET','/wallet/records?kind=CASH_REFUND'));ok(await call('GET','/wallet/records?kind=CASH_RECONCILIATION'));
   });

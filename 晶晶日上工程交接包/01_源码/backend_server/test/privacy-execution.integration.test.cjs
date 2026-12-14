@@ -141,7 +141,7 @@ test('reviewed privacy execution changes actual records and preserves unresolved
   }finally{if(previous===undefined)delete process.env.PRIVACY_CLOSURE_POLICY;else process.env.PRIVACY_CLOSURE_POLICY=previous;}
  });
  await t.test('stock buyer must accept delivery and resolve aftercare; merchant obligations are never inferred complete',async()=>{
-  const K=await require('./helpers/stock-seed.cjs').seedStock(db),listing=await K.listing(),order=await K.checkout(listing);
+  const K=await require('./helpers/stock-seed.cjs').seedStock(db,{approvedSelfSaleEnv:env}),listing=await K.listing(),order=await K.checkout(listing);
   const unresolved=party=>db.withTransaction(tx=>require('../src/modules/privacy/closure').hasTradeObligations(tx,party));
   assert.equal(await unresolved(K.buyer.personal_party_id),true);await K.payment(order);assert.equal(await unresolved(K.buyer.personal_party_id),true);
   const i={order_id:order.id,party_id:K.buyer.personal_party_id};const f=await K.stock.content(K.buyer.ctx,i);assert.ok((await K.storageFactory().getBuffer(f.object_key)).length);await K.stock.observed(K.buyer.ctx,i);

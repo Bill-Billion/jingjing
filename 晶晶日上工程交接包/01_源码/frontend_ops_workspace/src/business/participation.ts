@@ -17,7 +17,7 @@ export const participation:Domain={key:'participation',title:'出演、会签与
 {key:'reviews',label:'参演与收入独立核验',path:'/projects/projects/:project_id/records',detail:'/projects/records/:record_id',party:'none',query:[select('kind','待核验记录',['PARTICIPATION','INCOME_AGREEMENT'])],files:[{label:'核对真实权利与合同依据',path:'/projects/records/:record_id/evidence/:asset_id',party:'none'}]}],operations:[
 op('participation','为已确认候选人填写参演约定','/projects/candidates/:record_id/participations',[cast(),terms(),id('rule_id','已审商业财务规则（纯收入分成留空）',true),id('evidence_asset_id','实际参演权利与约定依据')],'required',true,['candidates']),
 op('confirm','本方明确确认原参演约定','/projects/participations/:record_id/confirmation',confirm(),'required',true,['agreements']),
-op('checkout','出品方按原参演约定建立付款订单','/trade/participation-checkout',[id('agreement_id','本版已审且各方确认的参演约定'),hash('agreement_sha256','已读取本版参演约定校验值'),select('channel','原付款渠道',[['ALIPAY','支付宝']])],'required',false,['agreements']),
+op('checkout','出品方按原参演约定登记合同费用','/trade/participation-checkout',[id('agreement_id','本版已审且各方确认的参演约定'),hash('agreement_sha256','已读取本版参演约定校验值'),fixed('channel','按双方合同直接支付','EXTERNAL')],'required',false,['agreements']),
 op('milestone','出品方登记原约定里程碑','/projects/participations/:record_id/milestones',[text('installment_key','原约定分期名称',128),id('evidence_asset_id','实际里程碑依据'),reason()],'required',true,['agreements']),
 op('withdraw','撤回未绑定订单的参演约定','/projects/participations/:record_id/withdrawal',[reason()],'required',true,['agreements']),
 op('revision','出品方开启新版本会签','/projects/projects/:record_id/revision',[reason(),id('evidence_asset_id','真实改版依据')],'required',true,['projects']),

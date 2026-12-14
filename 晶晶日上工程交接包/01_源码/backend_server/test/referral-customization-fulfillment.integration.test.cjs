@@ -5,13 +5,17 @@ test('customization referral: actual delivery, aftercare, independent settlement
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));for(const [k,v]of Object.entries({NODE_ENV:'test',MYSQL_HOST:'127.0.0.1',MYSQL_PORT:'33316',MYSQL_DATABASE:'jx_dev'}))assert.equal(env[k],v);
  const name=`jx_test_${process.pid}_${randomBytes(6).toString('hex')}`,control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;
  try{
-  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
-  const f=await require('./support/customization-delivery.cjs').seed(db),{producer,buyer,reviewer,outsider:referrer}=f.people;
+  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});const priorHistory=await require('./helpers/v3-history.cjs').beginHistory(db,env);t.after(()=>priorHistory.stopApis());
+  const f=await require('./support/customization-delivery.cjs').seed(db,{priorHistory}),{producer,buyer,reviewer,outsider:referrer}=f.people;
   async function verified(who){const artists=require('../src/modules/artists/repository').createArtistRepository(db,{resolvePrincipal:f.resolvePrincipal}),p=await artists.createPerson(who.ctx,{party_id:who.personal_party_id,display_name:'Synthetic adult referrer',operation_key:key()}),r=await artists.prepareIdentity(who.ctx,{party_id:who.personal_party_id,person_id:p.id,session_ref:'synthetic:'+key(),operation_key:key()});await artists.applyIdentity(r.id,{request_key:r.data.request_key,person_id:p.id,status:'VERIFIED',issuer:'synthetic-only',subject_fingerprint:digest(who.account_id),age_band:'ADULT',valid_until:'2099-01-01T00:00:00.000Z',evidence_ref:'synthetic:identity',liveness_verified:true,phone_verified:true});return who;}
   await verified(referrer);
   await f.grant(producer,'ENGAGEMENT_REVIEW');for(const action of ['ENGAGEMENT_REVIEW','FINANCE_REVIEW'])await f.grant(reviewer,action);
+  // Retired issuance is allowed only in this predecessor database.
+  const legacyServer=await priorHistory.openApi({secret:f.secret,supplyStorageFactory:f.storageFactory,tradeEnv:{CUSTOMIZATION_MERCHANT_PARTY_ID:f.org.party_id,CUSTOMIZATION_CONTRACT_POLICY:'CONTRACT_20261029'}});
+  const oldOrigin='http://127.0.0.1:'+legacyServer.address().port;
+  const historicalRoute=path=>/^\/(?:engagement\/referrals|finance|auditions|stock\/checkout)(?:\/|$)/.test(path);
   server=createAccountApi({db,secret:f.secret,supplyStorageFactory:f.storageFactory,tradeEnv:{CUSTOMIZATION_MERCHANT_PARTY_ID:f.org.party_id,CUSTOMIZATION_CONTRACT_POLICY:'CONTRACT_20261029'}}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port+'/api/v1',fixtures=[],records=[];
-  async function call(method,url,who=producer,body,version=null,party=who.acting_party_id,op=key(),schema=null){const res=await fetch(base+url,{method,headers:{Authorization:'Bearer '+who.token,...(party?{'X-Acting-Party':party}:{}),...(body===undefined?{}:{'Content-Type':Buffer.isBuffer(body)?'application/octet-stream':'application/json','Idempotency-Key':op}),...(version?{'If-Match':'"'+version+'"'}:{})},...(body===undefined?{}:{body:Buffer.isBuffer(body)?body:JSON.stringify(body)})});const binary=!(res.headers.get('content-type')||'').includes('application/json'),value=binary?Buffer.from(await res.arrayBuffer()):await res.json();if(!binary)fixtures.push({method,path:new URL(base+url).pathname,schema:res.status!==200?'ErrorResponse':schema||(url.startsWith('/engagement')?'EngagementResponse':url.startsWith('/finance')?'FinanceRecordResponse':url.endsWith('/start')?'CustomizationFulfillmentResponse':'ProductionRecordResponse'),value});return {status:res.status,data:value.data,body:value};}
+  async function call(method,url,who=producer,body,version=null,party=who.acting_party_id,op=key(),schema=null){const res=await fetch((historicalRoute(url)?oldOrigin+'/api/v1':base)+url,{method,headers:{Authorization:'Bearer '+who.token,...(party?{'X-Acting-Party':party}:{}),...(body===undefined?{}:{'Content-Type':Buffer.isBuffer(body)?'application/octet-stream':'application/json','Idempotency-Key':op}),...(version?{'If-Match':'"'+version+'"'}:{})},...(body===undefined?{}:{body:Buffer.isBuffer(body)?body:JSON.stringify(body)})});const binary=!(res.headers.get('content-type')||'').includes('application/json'),value=binary?Buffer.from(await res.arrayBuffer()):await res.json();if(!binary)fixtures.push({method,path:new URL(base+url).pathname,schema:res.status!==200?'ErrorResponse':schema||(url.startsWith('/engagement')?'EngagementResponse':url.startsWith('/finance')?'FinanceRecordResponse':url.endsWith('/start')?'CustomizationFulfillmentResponse':'ProductionRecordResponse'),value});return {status:res.status,data:value.data,body:value};}
   const ok=r=>{assert.equal(r.status,200,JSON.stringify(r.body));return r.data;},checks=s=>s==='SCRIPT'?{script_reviewed:true}:{script_reviewed:true,specification_reviewed:true,audio_reviewed:true,branding_reviewed:true};
   const get=p=>call('GET','/production/records/'+p.id).then(ok);
   async function review(p){return ok(await call('POST','/production/records/'+p.id+'/reviews',reviewer,{decision:'APPROVED',reason:'Synthetic independent review',verification:p.kind==='PROJECT'?{contract_sha256:p.data.contract_sha256,identity_verified:true,signatures_verified:true,rights_verified:true}:{...checks(p.data.stage),...(p.data.stage==='SCRIPT'?{}:{commercial_watermark_verified:true,ai_label_verified:true})}},p.object_version,null));}
@@ -102,5 +106,18 @@ test('customization referral: actual delivery, aftercare, independent settlement
   });
 
   await fs.writeFile(path.resolve(__dirname,'../../../..','.local/referral-customization-http.json'),JSON.stringify({synthetic_only:true,cases:fixtures},null,2));await fs.writeFile(path.resolve(__dirname,'../../../..','.local/referral-customization-records.json'),JSON.stringify({synthetic_only:true,frontend_run:false,real_services:false,records,limits:['PRODUCTION-labelled synthetic trusted payment and bank receipts; no provider called','Only genuine delivered completion timestamp aged eight days; not real elapsed time','Order/story/quote preconditions through repositories; delivery, referral and finance actions through HTTP','No independent maintainer or real media quality acceptance; legacy referral paid_out_minor is not a bank ledger']},null,2));
+
+  await t.test('V3 preserves the original attribution and rejects a new cash referral',async()=>{
+   assert.ok(await priorHistory.upgrade()>0);
+   const options={resolvePrincipal:f.resolvePrincipal};
+   const current=require('../src/modules/trade/repository').createTradeRepository(db,options);
+   const original=order;
+   const latest=await current.read(buyer.ctx,{record_id:original.id,party_id:original.buyer_party_id});
+   assert.ok(original.data.quote.referral);
+   assert.deepEqual(latest.data.quote.referral,original.data.quote.referral);
+   const links=require('../src/modules/engagement/repository').createEngagementRepository(db,options);
+   await assert.rejects(links.referralLink(referrer.ctx,{party_id:referrer.personal_party_id,target_party_id:original.merchant_party_id,
+    category:'CUSTOMIZATION',rule_id:rule.id,operation_key:key()}),{code:'NEW_REFERRAL_DISABLED'});
+  });
  }finally{if(server)await new Promise(r=>{server.close(r);server.closeAllConnections();});if(db)await db.close();await control.query('DROP DATABASE '+mysql.escapeId(name));await control.end();}
 });

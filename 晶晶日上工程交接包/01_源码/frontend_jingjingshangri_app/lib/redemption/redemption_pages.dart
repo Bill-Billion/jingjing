@@ -1366,65 +1366,7 @@ class _RedemptionState extends CommunityPageState<_Redemption> {
         tradeSection(
             '奖品原承诺 · ${communityText(communityMap(p['template'])['title'])}',
             templateFacts(communityMap(p['template']))),
-      communityCheck('我已核对本次条款、实际概率、扣用晶钻及库存不足处理', agreed,
-          enabled ? (v) => setState(() => agreed = v == true) : null),
-      for (final count in [1, 10])
-        tradeButton(
-            count == 1 ? '按本次规则单抽' : '按本次规则十连',
-            enabled && agreed && lotteryAvailability(r) == null
-                ? () => submit(() async {
-                      final epoch = session.epoch,
-                          party = session.partyId,
-                          generation = ticket;
-                      final poolId = r['id'],
-                          rulesHash = r['rules_sha256'],
-                          points =
-                              count == 1 ? c['single_points'] : c['ten_points'];
-                      final snapshot = jsonEncode(r);
-                      bool current() =>
-                          mounted &&
-                          epoch == session.epoch &&
-                          party == session.partyId &&
-                          generation == ticket &&
-                          enabled &&
-                          !checking &&
-                          agreed &&
-                          detail != null &&
-                          detail!['id'] == poolId &&
-                          detail!['rules_sha256'] == rulesHash &&
-                          jsonEncode(detail) == snapshot &&
-                          lotteryAvailability(detail!) == null;
-                      if (!current()) return;
-                      if (await confirm('确认本次${count == 1 ? '单抽' : '十连'}',
-                              '将扣用$points晶钻。提交后先核对同一次结果，不更换编号重复抽取。') &&
-                          current()) {
-                        final out = await commandAct(
-                            'draws',
-                            {
-                              'pool_id': poolId,
-                              'rules_sha256': rulesHash,
-                              'count': count
-                            },
-                            reload: false,
-                            validate: (value) => validateDrawCommand(value, {
-                                  'pool_id': poolId,
-                                  'rules_sha256': rulesHash,
-                                  'count': count,
-                                }));
-                        if (out != null && mounted) {
-                          setState(() => agreed = false);
-                          open('draw', out['id']);
-                        } else if (mounted &&
-                            recovery == null &&
-                            error?.contains('奖池规则正在公示') == true) {
-                          final message = error;
-                          await load();
-                          if (mounted) setState(() => error = message);
-                        }
-                      }
-                    })
-                : null,
-            outline: count == 10),
+      appNotice('已暂停新增抽奖。原开奖记录、奖品领取及售后仍可查看。'),
       communityFact(
           '概率展示', '百分比保留四位小数；奖池原规则校验为 ${communityShort(r['rules_sha256'])}')
     ];

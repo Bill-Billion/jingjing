@@ -5,10 +5,11 @@ test('commercial stock independent product, scoped personal rights, business buy
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));assert.equal(env.NODE_ENV,'test');assert.equal(env.MYSQL_HOST,'127.0.0.1');assert.equal(env.MYSQL_DATABASE,'jx_dev');assert.equal(env.MYSQL_PORT,'33316');
  const name=`jx_test_${process.pid}_${randomBytes(6).toString('hex')}`,control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;const old=process.env.STOCK_COMMERCIAL_LICENSE_ENABLED;
  try{await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
- const S=await require('./helpers/stock-seed.cjs').seedStock(db),{seller,buyer,reviewer,outsider,stock,trade}=S;
+ const S=await require('./helpers/stock-seed.cjs').seedStock(db,{approvedSelfSaleEnv:env}),{seller,buyer,reviewer,outsider,stock,trade}=S;
  const lic={scope:'COMMERCIAL_LIMITED',exclusive:false,territory:'CN',duration:'FIXED_TERM',valid_from:'2020-01-01T00:00:00.000Z',valid_until:'2035-01-01T00:00:00.000Z',commercial_uses:['BRAND_PROMOTION'],personal_social_sharing:false,acceptance_hours:48,aftercare_terms:'Synthetic rights and failed delivery full-refund review.'};
  let spec=await trade.createSpec(seller.ctx,{party_id:seller.personal_party_id,previous_spec_id:null,title:'Synthetic separately priced business-use video',provider_party_id:seller.personal_party_id,line_kind:'OTHER',unit_minor:50000,currency:'CNY',specification:{version:'commercial-v1',stock_license:lic,terms:'Synthetic business use only; no resale, no copyright transfer.'},product_profile:{version:'V5',type:'STOCK_VIDEO'},operation_key:key()});
  spec=await trade.review(reviewer.ctx,{record_id:spec.id,expected_version:spec.object_version,decision:'APPROVED',reason:'Independent synthetic review',operation_key:key()});await S.publishSales(seller.personal_party_id,spec.id);
+ require('../src/modules/trade/commerce').registerSandbox(db,{...env,MYSQL_DATABASE:db.database,JX_PAYMENT_SIMULATOR_ENABLED:'true'},seller.personal_party_id,[{spec_id:spec.id,version:spec.object_version,type:'STOCK_VIDEO',channels:['ALIPAY'],seller_party_id:seller.personal_party_id,payee_party_id:seller.personal_party_id,responsible_party_id:seller.personal_party_id,provider_party_id:seller.personal_party_id,rights_approved:true}]);
  const parties=require('../src/modules/party/repository').createPartyRepository(db,{resolvePrincipal:S.resolvePrincipal}),org=await parties.createOrganization(buyer.ctx,{display_name:'Synthetic brand buyer',operation_key:key()});
  let consent,listing,order;const input={...S.listingInput,spec_id:spec.id};
  await t.test('old personal authorization rejected for commercial listing',async()=>{await assert.rejects(stock.create(seller.ctx,{...input,operation_key:key()}),{code:'STOCK_COMMERCIAL_CONSENT_REQUIRED'});});
@@ -40,6 +41,7 @@ test('commercial stock independent product, scoped personal rights, business buy
  let pay;
  await t.test('payment activates the original business license; actual controlled bytes match and strangers cannot read',async()=>{
   pay=await trade.preparePayment(buyer.ctx,{party_id:org.party_id,order_id:order.id,installment_key:'stock',operation_key:key()},S.config);
+  await trade.claim(buyer.ctx,pay.id,org.party_id,'PAYMENT');
   await trade.applyPayment({...S.config,payment_id:pay.id,currency:'CNY',amount_minor:50000,transaction_id:'synthetic.'+pay.id,status:'SUCCEEDED',product_id:null,app_account_token:null});
   let r=await get('/stock/purchases/'+order.id);assert.equal(r.data.data.license.scope,'COMMERCIAL_LIMITED');assert.equal(r.data.data.status,'ACTIVE');
   r=await get('/stock/purchases/'+order.id+'/content');assert.equal(r.status,200);assert.equal(require('node:crypto').createHash('sha256').update(r.bytes).digest('hex'),S.file.content_sha256);

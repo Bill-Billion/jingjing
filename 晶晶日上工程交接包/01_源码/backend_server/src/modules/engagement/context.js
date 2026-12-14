@@ -38,6 +38,7 @@ async function command(tx,a,op,i,fn){
  const key=digest([a.id,op,ref(i.operation_key)]),hash=digest(i);
  try{await tx.execute('INSERT INTO engagement_commands(id,fingerprint) VALUES (?,?)',[key,hash]);}
  catch(e){if(e.code!=='ER_DUP_ENTRY')throw e;const old=await A.one(tx,'SELECT * FROM engagement_commands WHERE id=?',[key]);if(old.fingerprint!==hash)throw error('IDEMPOTENCY_CONFLICT',409);if(!old.result_json)throw error('IDEMPOTENCY_IN_PROGRESS',409);if(A.sha(old.result_json)!==old.result_sha256)throw error('STORED_CONTENT_MISMATCH',503);return JSON.parse(old.result_json);}
+ if(['REFERRAL_LINK','REFERRAL_CLICK','REFERRAL_SYNC'].includes(op))throw error('NEW_REFERRAL_DISABLED',409);
  const result=await fn(),text=JSON.stringify(result);await tx.execute('UPDATE engagement_commands SET result_json=?,result_sha256=? WHERE id=?',[text,A.sha(text),key]);return result;
 }
 async function liveRule(tx,key){const r=await load(tx,key,'RULE','FOR SHARE');if(r.current_status!=='EFFECTIVE')throw error('ENGAGEMENT_RULE_NOT_EFFECTIVE',409);return r;}

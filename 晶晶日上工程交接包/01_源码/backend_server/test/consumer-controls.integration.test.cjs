@@ -8,7 +8,7 @@ test('self-service monthly limits constrain actual orders and custody attempts w
  const fixtures=[];
  try{
  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
- const S=await require('./helpers/stock-seed.cjs').seedStock(db),{buyer,buyer2,reviewer,outsider,trade}=S;
+ const S=await require('./helpers/stock-seed.cjs').seedStock(db,{approvedSelfSaleEnv:env}),{buyer,buyer2,reviewer,outsider,trade}=S;
  const R=require('../src/modules/wallet/consumer-controls').createConsumerControls(db,{resolvePrincipal:S.resolvePrincipal});
  server=require('../src/http/account-api').createAccountApi({db,secret:S.secret,supplyStorageFactory:S.storageFactory}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port+'/api/v1/wallet/consumer-controls';
  async function call(method,suffix='',u=buyer,body,version,operation=key(),party=u.personal_party_id){const response=await fetch(base+suffix,{method,headers:{Authorization:'Bearer '+u.token,'X-Acting-Party':party,...(body?{'Content-Type':'application/json','Idempotency-Key':operation}:{}),...(version?{'If-Match':'"'+version+'"'}:{})},...(body?{body:JSON.stringify(body)}:{})});const value=await response.json();fixtures.push({method,path:new URL(base+suffix).pathname,schema:response.status===200?(suffix.startsWith('/history')?'ConsumerControlHistoryResponse':'ConsumerControlResponse'):'ErrorResponse',value});return {status:response.status,...value};}
@@ -71,17 +71,19 @@ test('self-service monthly limits constrain actual orders and custody attempts w
   const W=require('../src/modules/wallet/repository').createWalletRepository(db,{resolvePrincipal:S.resolvePrincipal}),custody=require('../src/modules/wallet/custody').createCustodyLedger(db),C=require('../src/modules/wallet/context');
   const rule={...require('./helpers/wallet-rule.cjs'),topup_limits:{single_minor:100,daily_minor:150,monthly_minor:300,cooling_minutes:0}};
   await db.withTransaction(tx=>C.insert(tx,{id:buyer.account_id},'ACCOUNT',buyer.personal_party_id,null,'ACTIVE',{rule,rule_id:key(),rule_sha256:'0'.repeat(64)},buyer.personal_party_id));
-  await change(150,'RECHARGE');const binding={provider:'synthetic-custodian',environment:'SANDBOX',merchant_id:'synthetic-merchant',revision:'test'},a={id:buyer.account_id,request_id:key()};
+  await assert.rejects(W.recharge(buyer.ctx,{party_id:buyer.personal_party_id,amount_minor:10,operation_key:key()}),{code:'CUSTODY_PROVIDER_NOT_CONNECTED'});
+  await change(150,'RECHARGE');const binding=S.approvePrepaid(),a={id:buyer.account_id,request_id:key()};
   const prep=(amount=100,op=key())=>db.withTransaction(tx=>custody.prepare(tx,a,{party_id:buyer.personal_party_id,amount_minor:amount,operation_key:op},binding));
   const op=key(),first=await prep(100,op);assert.equal((await prep(100,op)).id,first.id);
   await assert.rejects(prep(101),{code:'WALLET_SINGLE_LIMIT'});await assert.rejects(prep(100),{code:'WALLET_DAILY_LIMIT'});
   await change(120,'RECHARGE');await assert.rejects(prep(30),{code:'CONSUMER_MONTHLY_LIMIT_EXCEEDED'});assert.equal((await get()).usage.RECHARGE.used_minor,100);
   await custody.applyVerifiedReceipt({record_id:first.id,...binding,currency:'CNY',amount_minor:100,transaction_id:'synthetic:'+key(),occurred_at:await require('../src/modules/artists/context').now(db),status:'SUCCEEDED'});
-  assert.equal((await get()).usage.RECHARGE.pending_minor,0);await assert.rejects(W.recharge(buyer.ctx,{party_id:buyer.personal_party_id,amount_minor:10,operation_key:key()}),{code:'CUSTODY_PROVIDER_NOT_CONNECTED'});
+  assert.equal((await get()).usage.RECHARGE.pending_minor,0);
  });
  await t.test('cancelling an unsent custody payment releases reserved cash atomically; cap denial leaves no cash hold',async()=>{
   const W=require('../src/modules/wallet/repository').createWalletRepository(db,{resolvePrincipal:S.resolvePrincipal});
-  const config={provider:'CUSTODY',environment:'SANDBOX',app_id:'synthetic-custodian',merchant_id:'synthetic-merchant',merchant_party_id:S.seller.personal_party_id,config_revision:'test',custody_binding:{provider:'synthetic-custodian',environment:'SANDBOX',merchant_id:'synthetic-merchant',revision:'test'}};
+  const binding=require('../src/modules/trade/commerce').prepaid(db);
+  const config={...S.config,provider:'CUSTODY',custody_binding:binding,config_revision:binding.revision};
   const l=await S.listing(),order=await trade.stockCheckout(buyer.ctx,{party_id:buyer.personal_party_id,listing_id:l.id,offer_sha256:l.content_sha256,channel:'CUSTODY',operation_key:key()});
   const request={party_id:buyer.personal_party_id,order_id:order.id,installment_key:'stock',operation_key:key()};
   await assert.rejects(trade.preparePayment(buyer.ctx,request,config),{code:'CONSUMER_MONTHLY_LIMIT_EXCEEDED'});
@@ -97,6 +99,8 @@ test('self-service monthly limits constrain actual orders and custody attempts w
   const prior=new Date(Date.parse((await get(buyer2)).period.starts_at)-86400000).toISOString().slice(0,23).replace('T',' ');
   await db.execute('UPDATE trade_records SET created_at=? WHERE id=?',[prior,p.payment.id]);
   assert.equal((await get(buyer2)).usage.PAYMENT.used_minor,200);
+  await trade.claim(buyer2.ctx,p.payment.id,buyer2.personal_party_id,'PAYMENT');
+  await trade.dispatchResult(p.payment.id,null,true);
   await trade.applyPayment(p.proof);assert.equal((await get(buyer2)).usage.PAYMENT.used_minor,200);
   await db.execute("UPDATE trade_journal SET created_at=? WHERE source_id=? AND direction='RECEIPT'",[prior,p.payment.id]);
   assert.equal((await get(buyer2)).usage.PAYMENT.used_minor,100);

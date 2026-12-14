@@ -49,7 +49,9 @@ test('unknown recharge refund survives encrypted restore without enabling dispat
    r=await approvedCase(1000);q=await schedule(r);behavior='lost';await advance(q.job_id);behavior='success';
    r=await read(r);assert.equal(r.current_status,'UNKNOWN');assert.equal(count('refund',r.id),1);
    assert.ok(observations.get(r.id).occurred_at>=r.data.submitted_at,'synthetic provider receipt uses the same database clock as dispatch');
-   before=await summary();assert.equal(before.reserved_balance_minor,1000);jobBefore=await jobs.get(q.job_id);
+   before=await summary();
+   assert.equal(before.reserved_balance_minor,0);
+   assert.equal(before.historical_custody.reserved_balance_minor,1000);jobBefore=await jobs.get(q.job_id);
    backup=await B.backup(db,{source_ref:'synthetic.refund.unknown.restore'});sealed=B.seal(backup.payload,encryptionKey);
    assert.equal(backup.manifest.external_object_bytes_included,false);assert.ok(!JSON.stringify(sealed).includes(r.id));
    assert.throws(()=>B.unseal(sealed,randomBytes(32)),{code:'BACKUP_AUTHENTICATION_FAILED'});
@@ -110,7 +112,9 @@ test('unknown recharge refund survives encrypted restore without enabling dispat
   await t.test('the original process cannot settle the restored refund using its copied lease',async()=>{
    await assert.rejects(restoredRefunds.applyVerifiedReceipt(observations.get(r.id),{task:oldLease}),{code:'LEASE_LOST'});
    assert.equal((await restoredRefunds.read(buyer.ctx,{record_id:r.id,party_id:buyer.personal_party_id})).current_status,'UNKNOWN');
-   assert.equal((await require('../src/modules/wallet/repository').createWalletRepository(restoredLive,{resolvePrincipal:S.resolvePrincipal}).summary(buyer.ctx,{party_id:buyer.personal_party_id})).reserved_balance_minor,1000);
+   const heldWallet=await require('../src/modules/wallet/repository').createWalletRepository(restoredLive,{resolvePrincipal:S.resolvePrincipal}).summary(buyer.ctx,{party_id:buyer.personal_party_id});
+   assert.equal(heldWallet.reserved_balance_minor,0);
+   assert.equal(heldWallet.historical_custody.reserved_balance_minor,1000);
    evidence.push({check:'old_lease_money_refused',case_id:r.id,reserved_minor:1000});
   });
   await t.test('read-only release inspection includes waiting and restored retry jobs without approving or executing them',async()=>{
@@ -155,6 +159,8 @@ test('unknown recharge refund survives encrypted restore without enabling dispat
    assert.equal(count('refund',r.id),1);assert.equal(count('query',r.id),1);
    const wallet=require('../src/modules/wallet/repository').createWalletRepository(restoredLive,{resolvePrincipal:S.resolvePrincipal});
    const settled=await wallet.summary(buyer.ctx,{party_id:buyer.personal_party_id});assert.equal(settled.reserved_balance_minor,0);
+   assert.equal(settled.historical_custody.reserved_balance_minor,0);
+   assert.equal(settled.available_balance_minor,before.available_balance_minor);
    // Simulate a crash after money committed but before job completion was written.
    await restoredLive.execute('UPDATE platform_jobs SET lease_until=TIMESTAMPADD(SECOND,-1,CURRENT_TIMESTAMP(6)) WHERE id=?',[fresh.id]);
    await assert.rejects(restoredJobs.finish(fresh,outcome),{code:'LEASE_LOST'});

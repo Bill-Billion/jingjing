@@ -6,7 +6,7 @@ test('daily reconciliation scopes real ledger facts, detects differences and pre
  const name='jx_test_daily_'+randomBytes(8).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;
  try{
  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
- const S=await require('./helpers/stock-seed.cjs').seedStock(db),{seller,buyer,reviewer,outsider,buyer2}=S;
+ const S=await require('./helpers/stock-seed.cjs').seedStock(db,{approvedSelfSaleEnv:env}),{seller,buyer,reviewer,outsider,buyer2}=S;
  for(const u of [seller,reviewer,outsider])await require('../src/modules/governance/operator-access').maintainOperatorGrant(db,{account_id:u.account_id,action:'FINANCE_REVIEW',enabled:true,expected_version:0,expires_at:null,authority_ref:'synthetic:daily',reason:'isolated daily reconciliation test'});
  const R=require('../src/modules/reconciliation/repository').createReconciliationRepository(db,{resolvePrincipal:S.resolvePrincipal}),bad=(p,code)=>assert.rejects(p,{code});
  const proof=async(u,text)=>S.supply.upload(u.ctx,{party_id:u.personal_party_id,purpose:'REVIEW_EVIDENCE',media_type:'text/plain',body:Buffer.from(text),operation_key:key()});

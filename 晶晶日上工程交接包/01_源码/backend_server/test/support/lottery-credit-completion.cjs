@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),{randomUUID:key}=require('node:crypto');
 const fs=require('node:fs/promises'),path=require('node:path');
 const {digest}=require('../../src/modules/governance/content');
-module.exports=async({t,db,S,W,request,offer,hold,accept,get,base})=>{
+module.exports=async({t,db,S,W,request,issue,offer,hold,accept,get,base})=>{
  await t.test('same actual drawn production credit completes all four stages and original refunds without restoring prize or draw stake',async()=>{
   const {producer,buyer,reviewer,outsider}=S.people;
   const a=await offer({preview:'SCRIPT_BEFORE_INTERIM'});
@@ -10,14 +10,14 @@ module.exports=async({t,db,S,W,request,offer,hold,accept,get,base})=>{
   let stock=await request('/redemption/stock',producer,{body:{template,evidence_asset_ids:[S.proof.id]}});
   stock=await request('/redemption/stock/'+stock.id+'/review',reviewer,{party:false,version:stock.object_version,body:{decision:'APPROVE',reason:'Synthetic independent inventory'}});
   const proof=await S.upload(producer,'REVIEW_EVIDENCE');
-  let pool=await request('/redemption/pools',producer,{body:{config:{version:'synthetic guaranteed credit',algorithm:'NINE_THEN_CONDITIONAL_TENTH_V1',single_points:300,ten_points:2700,prizes:[{key:'credit',kind:'PRODUCTION_CREDIT',weight:10000,estimated_cost_minor:5000}]},bindings:[{key:'credit',stock_id:stock.id,point_back:0}],starts_at:'2020-01-01T00:00:00.000Z',ends_at:'2099-01-01T00:00:00.000Z',terms:'Synthetic only; no commercial odds or payment service',cost_limit_single_minor:5000,cost_limit_ten_minor:50000,evidence_asset_ids:[proof.id]}});
-  for(const [who,channel] of [[reviewer,'RULES'],[outsider,'FINANCE']])pool=await request('/redemption/pools/'+pool.id+'/review',who,{party:false,version:pool.object_version,body:{channel,decision:'APPROVE',reason:'Synthetic independent',evidence_asset_id:proof.id}});
+  let pool=await issue('/redemption/pools',producer,{body:{config:{version:'synthetic guaranteed credit',algorithm:'NINE_THEN_CONDITIONAL_TENTH_V1',single_points:300,ten_points:2700,prizes:[{key:'credit',kind:'PRODUCTION_CREDIT',weight:10000,estimated_cost_minor:5000}]},bindings:[{key:'credit',stock_id:stock.id,point_back:0}],starts_at:'2020-01-01T00:00:00.000Z',ends_at:'2099-01-01T00:00:00.000Z',terms:'Synthetic only; no commercial odds or payment service',cost_limit_single_minor:5000,cost_limit_ten_minor:50000,evidence_asset_ids:[proof.id]}});
+  for(const [who,channel] of [[reviewer,'RULES'],[outsider,'FINANCE']])pool=await issue('/redemption/pools/'+pool.id+'/review',who,{party:false,version:pool.object_version,body:{channel,decision:'APPROVE',reason:'Synthetic independent',evidence_asset_id:proof.id}});
   // Only the isolated fixture publication time is advanced. No production bypass.
   const data=structuredClone(pool.data),policy=require('../../src/modules/redemption/lottery-policy');
   data.publication_notice=policy.publicationNotice(new Date(Date.now()-8*86400000).toISOString(),data.ends_at);data.rules_sha256=policy.rulesHash(data);
   await db.execute('UPDATE redemption_records SET data_json=?,data_sha256=? WHERE id=?',[JSON.stringify(data),digest(data),pool.id]);
   const before=await W.summary(buyer.ctx,{party_id:buyer.personal_party_id}),drawKey=key(),drawBody={pool_id:pool.id,rules_sha256:data.rules_sha256,count:1};
-  const draw=await request('/redemption/draws',buyer,{body:drawBody,operation:drawKey});
+  const draw=await issue('/redemption/draws',buyer,{body:drawBody,operation:drawKey});
   const replay=()=>request('/redemption/draws',buyer,{body:drawBody,operation:drawKey});
   assert.deepEqual(await replay(),draw);
   const grant=await request('/redemption/grants/'+draw.data.results[0].grant_id,buyer);

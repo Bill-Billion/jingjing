@@ -1,10 +1,10 @@
 "use strict";
 const {randomUUID:key,randomBytes,createHash}=require('node:crypto');
 const {digest,createRuleContent}=require('../../src/modules/governance/content');
-async function seedStock(db,{ruleKey='stock.synthetic',marketplaceFinance=null}={}){
+async function seedStock(db,{ruleKey='stock.synthetic',marketplaceFinance=null,approvedSelfSaleEnv=null,priorHistory=null}={}){
  const principals=new Map(),resolvePrincipal=async ctx=>principals.get(ctx),secret=randomBytes(32).toString('base64');
  const parties=require('../../src/modules/party/repository').createPartyRepository(db,{resolvePrincipal}),auth=require('../../src/modules/auth/repository').createAuthRepository(db,{secret});
- const artists=require('../../src/modules/artists/repository').createArtistRepository(db,{resolvePrincipal}),stock=require('../../src/modules/stock/repository').createStockRepository(db,{resolvePrincipal}),trade=require('../../src/modules/trade/repository').createTradeRepository(db,{resolvePrincipal});
+ const artists=require('../../src/modules/artists/repository').createArtistRepository(db,{resolvePrincipal}),stock=require('../../src/modules/stock/repository').createStockRepository(db,{resolvePrincipal}),trade=priorHistory?priorHistory.writer('trade/repository','createTradeRepository',{resolvePrincipal}):require('../../src/modules/trade/repository').createTradeRepository(db,{resolvePrincipal});
  const users=[];for(const display_name of ['synthetic seller','synthetic buyer','synthetic reviewer','synthetic outsider','synthetic buyer2']){const ctx={};principals.set(ctx,{subject_ref:'synthetic:'+key()});const u={ctx,...await parties.registerAccount(ctx,{display_name}),token:randomBytes(32).toString('base64url')};users.push(u);await db.execute('INSERT INTO auth_sessions(token_hash,account_id,expires_ms) VALUES (?,?,ROUND(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000)+3600000)',[auth.secure.digest('token',u.token),u.account_id]);}
  const [seller,buyer,reviewer,outsider,buyer2]=users;
  for(const action of ['ARTIST_REVIEW_RIGHTS','ARTIST_REVIEW_HALO','SUPPLY_REVIEW_RIGHTS','SUPPLY_REVIEW_CONTENT','TRADE_REVIEW','TRADE_REFUND'])await require('../../src/modules/governance/operator-access').maintainOperatorGrant(db,{account_id:reviewer.account_id,action,enabled:true,expected_version:0,expires_at:null,authority_ref:'synthetic:stock',reason:'isolated test only'});
@@ -33,7 +33,25 @@ async function seedStock(db,{ruleKey='stock.synthetic',marketplaceFinance=null}=
  async function listing(){let r=await stock.create(seller.ctx,{...listingInput,operation_key:key()});r=await reviewListing(r,'RIGHTS');return reviewListing(r,'CONTENT');}
  async function checkout(r,u=buyer){return trade.stockCheckout(u.ctx,{party_id:u.personal_party_id,listing_id:r.id,offer_sha256:r.content_sha256,channel:'ALIPAY',operation_key:key()});}
  const config={provider:'ALIPAY',environment:'SANDBOX',app_id:'synthetic.app',merchant_id:'synthetic.merchant',merchant_party_id:seller.personal_party_id,config_revision:'test'};
- async function payment(order,u=buyer,apply=true){const p=await trade.preparePayment(u.ctx,{party_id:u.personal_party_id,order_id:order.id,installment_key:'stock',operation_key:key()},config);const proof={...config,payment_id:p.id,currency:'CNY',amount_minor:100,transaction_id:'synthetic.'+p.id,status:'SUCCEEDED',product_id:null,app_account_token:null};if(apply)await trade.applyPayment(proof);return {payment:p,proof};}
- return {talentId,talentData,publishSales,publication,principals,resolvePrincipal,secret,users,seller,buyer,reviewer,outsider,buyer2,artists,stock,trade,bytes,storageFactory,supply,halo,avatar,consent,spec,file,preview,evidence,ruleId,listingInput,reviewListing,listing,checkout,payment,config,person};
+ // Explicit opt-in solely for tests of an independently reviewed, self-operated stock item.
+ // Keep the ordinary fixture unapproved so it still exercises the default denial.
+ function approveStock(prepaid,...specs){
+  require('node:assert/strict').ok(approvedSelfSaleEnv);
+  const merchant=seller.personal_party_id;
+  const binding=require('../../src/modules/trade/commerce').registerSandbox(db,
+    {...approvedSelfSaleEnv,MYSQL_DATABASE:db.database,JX_PAYMENT_SIMULATOR_ENABLED:'true'},merchant,
+    specs.map(spec=>({spec_id:spec.id,version:spec.object_version,type:'STOCK_VIDEO',channels:prepaid?['ALIPAY','CUSTODY']:['ALIPAY'],
+      seller_party_id:merchant,payee_party_id:merchant,responsible_party_id:merchant,
+      provider_party_id:merchant,rights_approved:true})),prepaid);
+  config.app_id=config.merchant_id='SIMULATED_ONLY';
+  return binding;
+ }
+ const approveSelfStock=(...items)=>approveStock(false,...items),approvePrepaid=(...extra)=>approveStock(true,spec,...extra);
+ if(approvedSelfSaleEnv)approveSelfStock(spec);
+ async function payment(order,u=buyer,apply=true){const p=await trade.preparePayment(u.ctx,{party_id:u.personal_party_id,order_id:order.id,installment_key:'stock',operation_key:key()},config);const proof={...config,payment_id:p.id,currency:'CNY',amount_minor:100,transaction_id:'synthetic.'+p.id,status:'SUCCEEDED',product_id:null,app_account_token:null};if(apply){
+   if(approvedSelfSaleEnv)await trade.claim(u.ctx,p.id,u.personal_party_id,'PAYMENT');
+   await trade.applyPayment(proof);
+  }return {payment:p,proof};}
+ return {approvePrepaid,approveSelfStock,talentId,talentData,publishSales,publication,principals,resolvePrincipal,secret,users,seller,buyer,reviewer,outsider,buyer2,artists,stock,trade,bytes,storageFactory,supply,halo,avatar,consent,spec,file,preview,evidence,ruleId,listingInput,reviewListing,listing,checkout,payment,config,person};
 }
 module.exports={seedStock};

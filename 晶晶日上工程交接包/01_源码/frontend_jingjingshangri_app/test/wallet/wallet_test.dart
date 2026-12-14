@@ -13,6 +13,9 @@ import '../trade/trade_api_test.dart' show buyerSession;
 import '../trade/trade_fixtures.dart' show orderId;
 import 'wallet_fixtures.dart';
 
+Map<String,dynamic> activePrepaid()=>walletSummary()
+ ..['prepaid']={'enabled':true,'simulation':true,'merchant_party_id':personId,'reason':null}
+ ..['spending']={'enabled':true,'reason':null};
 void main() {
   test('累计获得与当前余额分开，旧服务器不伪造累计，错误净额拒绝展示', () {
     final d = walletSummary()
@@ -31,6 +34,11 @@ void main() {
   test('账本保留原资金边界和旧用途标志，余额与预留必须整数对平', () {
     final summary = WalletSummary(walletSummary());
     expect(summary.raw['point_uses']['redemption_enabled'], isFalse);
+    final eligible = walletSummary();
+    eligible['point_uses']['redemption_enabled'] = true;
+    expect(WalletSummary(eligible).raw['point_uses']['redemption_enabled'], isTrue);
+    eligible['point_uses'] = <String, dynamic>{...eligible['point_uses'], 'redemption_enabled': 'true'};
+    expect(() => WalletSummary(eligible), throwsA(isA<AccountError>()));
     expect(summary.raw['point_uses']['lottery_enabled'], isFalse);
     expect(summary.raw['available_balance_minor'], 2801);
     expect(summary.membership['level'], 0);
@@ -42,6 +50,25 @@ void main() {
     final rule = walletRule();
     rule['rule']['aftercare_days']['CUSTOMIZATION'] = null;
     expect(WalletRule(rule).rule['aftercare_days']['CUSTOMIZATION'], isNull);
+  });
+
+  test('存量权益补偿晶钻按免费来源读取，保留摘要和资金边界', () {
+    final row = walletEarning();
+    final data = Map<String, dynamic>.from(row['data'] as Map);
+    row['data'] = data;
+    data.remove('order_id');
+    data.addAll({
+      'source_kind': 'FREE', 'event_kind': 'REWARD', 'source_ref': 'a' * 64,
+      'paid_minor': 0, 'refunded_minor': 0,
+    });
+    expect(WalletRecord(row, personId).data['event_kind'], 'REWARD');
+    for (final change in [
+      {'event_kind': 'UNKNOWN'}, {'source_ref': 'bad'},
+      {'paid_minor': 1}, {'refunded_minor': 1},
+    ]) {
+      final changed = {...row, 'data': {...data, ...change}};
+      expect(() => WalletRecord(changed, personId), throwsA(isA<AccountError>()));
+    }
   });
 
   test('晶钻批次验证本人归属与来源，不让花费、过期或冲回超过原批次', () {
@@ -177,7 +204,7 @@ void main() {
 
   testWidgets('充值按整数分发送并呈现实际503，未显示到账或成功', (t) async {
     final a = FakeAccountAdapter(handler: (r) {
-      if (r.path.endsWith('/summary')) return envelope(walletSummary());
+      if (r.path.endsWith('/summary')) return envelope(activePrepaid());
       if (r.path.endsWith('/recharges')) {
         return envelope({'code': 'CUSTODY_PROVIDER_NOT_CONNECTED'},
             status: 503, error: true);
@@ -209,7 +236,7 @@ void main() {
     final summaryGate = Completer<ResponseBody>();
     final a = FakeAccountAdapter(handler: (r) {
       if (r.path.endsWith('/summary')) {
-        return delaySummary ? summaryGate.future : envelope(walletSummary());
+        return delaySummary ? summaryGate.future : envelope(activePrepaid());
       }
       if (r.method == 'POST' && r.path.endsWith('/recharges')) {
         return envelope({'code': 'SERVICE_UNAVAILABLE'},
@@ -236,7 +263,7 @@ void main() {
     expect(
         a.requests.where((r) => r.path.endsWith('/recharges')), hasLength(1));
     expect(t.widget<FilledButton>(recovery).onPressed, isNull);
-    summaryGate.complete(envelope(walletSummary()));
+    summaryGate.complete(envelope(activePrepaid()));
     await frames(t);
     final writes =
         a.requests.where((r) => r.path.endsWith('/recharges')).toList();
@@ -253,7 +280,7 @@ void main() {
     final summaryGate = Completer<ResponseBody>();
     final a = FakeAccountAdapter(handler: (r) {
       if (r.path.endsWith('/summary')) {
-        return delaySummary ? summaryGate.future : envelope(walletSummary());
+        return delaySummary ? summaryGate.future : envelope(activePrepaid());
       }
       if (r.method == 'POST' && r.path.endsWith('/recharges')) {
         return envelope({'code': 'SERVICE_UNAVAILABLE'},
@@ -277,7 +304,7 @@ void main() {
     await frames(t);
     s.select(identity(orgId));
     await frames(t);
-    summaryGate.complete(envelope(walletSummary()));
+    summaryGate.complete(envelope(activePrepaid()));
     await frames(t);
     expect(
         a.requests.where((r) => r.path.endsWith('/recharges')), hasLength(1));

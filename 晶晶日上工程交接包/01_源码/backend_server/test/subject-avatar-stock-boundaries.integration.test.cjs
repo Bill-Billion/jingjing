@@ -6,16 +6,17 @@ const {openDatabase}=require('../src/infrastructure/database'),{migrate}=require
 test('same account buys and supplies with distinct parties; new avatar preserves person wallet and paid cast; MCN consent selection is exact',{skip:!process.env.JX_MYSQL_TEST_ENV_FILE},async t=>{
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));
  for(const [k,v]of Object.entries({NODE_ENV:'test',DB_CLIENT:'mysql',MYSQL_HOST:'127.0.0.1',MYSQL_PORT:'33316',MYSQL_USER:'jx_local',MYSQL_DATABASE:'jx_dev'}))assert.equal(env[k],v);
- const name='jx_test_subject_avatar_'+randomBytes(6).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});
+ const name='jx_test_'+process.pid+'_'+randomBytes(6).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});
  let db,server;const cases=[],records={};
  try{
-  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
+  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});const history=await require('./helpers/v3-history.cjs').beginHistory(db,env);
   // Existing synthetic identity/manual-review fixture; no actual identity, provider or human certification claim.
   const S=await require('./helpers/stock-seed.cjs').seedStock(db),{seller,buyer,buyer2,reviewer,outsider}=S;
   const parties=require('../src/modules/party/repository').createPartyRepository(db,{resolvePrincipal:S.resolvePrincipal});
   const G=require('../src/modules/gigs/repository').createGigsRepository(db,{resolvePrincipal:S.resolvePrincipal});
-  server=require('../src/http/account-api').createAccountApi({db,secret:S.secret,supplyStorageFactory:S.storageFactory}).listen(0,'127.0.0.1');
-  await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port+'/api/v1';
+  const issuer=history.writer('trade/repository','createTradeRepository',{resolvePrincipal:S.resolvePrincipal});
+  server=await history.openApi({secret:S.secret,supplyStorageFactory:S.storageFactory});
+  let base='http://127.0.0.1:'+server.address().port+'/api/v1';
   async function call(method,url,{user=buyer,party=user.personal_party_id,body,op=key(),version}={}){
    const response=await fetch(base+url,{method,headers:{Authorization:'Bearer '+user.token,...(party?{'X-Acting-Party':party}:{}),...(body===undefined?{}:{'Content-Type':'application/json','Idempotency-Key':op}),...(version?{'If-Match':'"'+version+'"'}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
    const value=await response.json(),schema=!response.ok?'ErrorResponse':url==='/stock/checkout'||url.startsWith('/trade/')?'TradeRecordResponse':url.startsWith('/artists/')?'ArtistResponse':url.startsWith('/wallet/')?'WalletResponse':'StockResponse';
@@ -25,7 +26,8 @@ test('same account buys and supplies with distinct parties; new avatar preserves
   const reject=(r,code,status=409)=>{assert.equal(r.status,status,JSON.stringify(r));assert.equal(r.error.code,code);};
   const count=async table=>Number((await db.execute('SELECT COUNT(*) n FROM '+mysql.escapeId(table)))[0][0].n);
   const originalListing=await S.listing(),buyKey=key(),buyInput={listing_id:originalListing.id,offer_sha256:originalListing.content_sha256,channel:'ALIPAY'};
-  const bought=ok(await call('POST','/stock/checkout',{body:buyInput,op:buyKey}));await S.payment(bought);
+  const bought=ok(await call('POST','/stock/checkout',{body:buyInput,op:buyKey}));const original=await issuer.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:bought.id,installment_key:'stock',operation_key:key()},S.config);
+  await issuer.applyPayment({...S.config,payment_id:original.id,currency:'CNY',amount_minor:100,transaction_id:'synthetic.'+original.id,status:'SUCCEEDED',product_id:null,app_account_token:null});
   const purchased=ok(await call('GET','/stock/purchases/'+bought.id));assert.equal(purchased.data.status,'ACTIVE');
   const beforeOrder=(await db.execute('SELECT buyer_party_id,merchant_party_id,data_json FROM trade_records WHERE id=?',[bought.id]))[0][0];
   // Buyer DTO deliberately omits private cast/consent details; inspect the stored snapshot without expanding that API.
@@ -78,8 +80,13 @@ test('same account buys and supplies with distinct parties; new avatar preserves
    const saleKey=key(),body={listing_id:supplied.id,offer_sha256:supplied.content_sha256,channel:'ALIPAY'};
    const sale=ok(await call('POST','/stock/checkout',{user:buyer2,body,op:saleKey}));assert.equal(ok(await call('POST','/stock/checkout',{user:buyer2,body,op:saleKey})).id,sale.id);
    const config={...S.config,merchant_party_id:org.party_id};
-   const payment=await S.trade.preparePayment(buyer2.ctx,{party_id:buyer2.personal_party_id,order_id:sale.id,installment_key:'stock',operation_key:key()},config);
-   await S.trade.applyPayment({...config,payment_id:payment.id,currency:'CNY',amount_minor:100,transaction_id:'synthetic.'+payment.id,status:'SUCCEEDED',product_id:null,app_account_token:null});
+   const payment=await issuer.preparePayment(buyer2.ctx,{party_id:buyer2.personal_party_id,order_id:sale.id,installment_key:'stock',operation_key:key()},config);
+   await issuer.applyPayment({...config,payment_id:payment.id,currency:'CNY',amount_minor:100,transaction_id:'synthetic.'+payment.id,status:'SUCCEEDED',product_id:null,app_account_token:null});
+   assert.equal(await history.upgrade(),2);
+   server=require('../src/http/account-api').createAccountApi({db,secret:S.secret,supplyStorageFactory:S.storageFactory}).listen(0,'127.0.0.1');
+   await new Promise(r=>server.once('listening',r));base='http://127.0.0.1:'+server.address().port+'/api/v1';
+   reject(await call('POST','/stock/checkout',{user:buyer2,body,op:key()}),'STOCK_ORDER_ALREADY_EXISTS',409);
+   reject(await call('POST','/stock/checkout',{user:buyer,body,op:key()}),'SELF_SALE_NOT_APPROVED',409);
    const sold=ok(await call('GET','/stock/purchases/'+sale.id,{user:buyer2}));assert.equal(sold.data.status,'ACTIVE');assert.equal((await storedCast(sale.id))[0].avatar_id,avatar.id);assert.equal(sold.data.listing_snapshot.participants,undefined);
    const selling=ok(await call('GET','/trade/records/'+sale.id,{party:org.party_id}));assert.equal(selling.merchant_party_id,org.party_id);assert.equal(selling.buyer_party_id,buyer2.personal_party_id);
    assert.equal(ok(await call('GET','/trade/records/'+bought.id)).buyer_party_id,buyer.personal_party_id);
@@ -89,7 +96,10 @@ test('same account buys and supplies with distinct parties; new avatar preserves
    assert.deepEqual((await db.execute('SELECT buyer_party_id,merchant_party_id,data_json FROM trade_records WHERE id=?',[bought.id]))[0][0],beforeOrder);
    assert.deepEqual(await storedCast(bought.id),beforeCast);
    assert.deepEqual(ok(await call('GET','/stock/purchases/'+bought.id)).data.listing_snapshot,purchased.data.listing_snapshot);
-   assert.deepEqual(ok(await call('GET','/wallet/summary',{user:seller})),walletBefore);
+   const emptyCash={available_balance_minor:0,recorded_balance_minor:0,reserved_balance_minor:0};
+   assert.deepEqual(ok(await call('GET','/wallet/summary',{user:seller})),{...walletBefore,
+    historical_custody:emptyCash,other_prepaid:emptyCash,spending:{enabled:false,reason:'PREPAID_NOT_APPROVED'},
+    prepaid:{enabled:false,merchant_party_id:null,reason:'PREPAID_NOT_APPROVED',simulation:false}});
    assert.equal((await db.execute("SELECT id FROM wallet_records WHERE kind='ACCOUNT' AND owner_party_id=?",[seller.personal_party_id]))[0].length,1);
    assert.equal((await db.execute("SELECT id FROM trade_records WHERE kind='ORDER'",[]))[0].length,2);
    assert.equal((await db.execute("SELECT id FROM trade_journal WHERE direction='RECEIPT'",[]))[0].length,2);

@@ -168,7 +168,7 @@ class TradeApi {
     owner();
     if (!isContractId(agreementId) ||
         !RegExp(r'^[a-f0-9]{64}$').hasMatch(hash) ||
-        !['ALIPAY', 'CUSTODY'].contains(channel)) {
+        channel!='EXTERNAL') {
       throw const AccountError(400, 'INVALID_PARTICIPATION_CHECKOUT');
     }
     return write(

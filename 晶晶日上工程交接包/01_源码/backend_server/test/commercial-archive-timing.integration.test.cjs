@@ -4,10 +4,10 @@ const {randomUUID:key,randomBytes}=require('node:crypto'),mysql=require('mysql2/
 const {openDatabase}=require('../src/infrastructure/database'),{migrate}=require('../src/infrastructure/database/migrator');
 test('same commercial production accepts after finance confirmation and closes through independent manual archive',{skip:!process.env.JX_MYSQL_TEST_ENV_FILE},async t=>{
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));for(const [k,v]of Object.entries({NODE_ENV:'test',MYSQL_HOST:'127.0.0.1',MYSQL_PORT:'33316',MYSQL_USER:'jx_local',MYSQL_DATABASE:'jx_dev'}))assert.equal(env[k],v);
- const name='jx_test_archive_timing_'+randomBytes(6).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;const cases=[],checks=[];
+ const name='jx_test_'+process.pid+'_'+randomBytes(6).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;const cases=[],checks=[];
  try{
-  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
-  const S=await require('./helpers/notices-seed.cjs').seedNotices(db),{buyer,seller,reviewer}=S,{trade,quote,work,productionProof}=await S.commercialQuote({production:true});
+  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});const priorHistory=await require('./helpers/v3-history.cjs').beginHistory(db,env);
+  const S=await require('./helpers/notices-seed.cjs').seedNotices(db),{buyer,seller,reviewer}=S,{trade,quote,work,productionProof}=await S.commercialQuote({production:true,priorHistory});
   const order=await trade.accept(buyer.ctx,{record_id:quote.id,party_id:buyer.personal_party_id,expected_version:quote.object_version,quote_sha256:quote.content_sha256,operation_key:key()}),contract=structuredClone(order.data.contract);
   const config={provider:'ALIPAY',environment:'SANDBOX',app_id:'synthetic.app',merchant_id:'synthetic.merchant',merchant_party_id:seller.personal_party_id,config_revision:'synthetic-archive'},payment=await trade.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:order.id,installment_key:'full',operation_key:key()},config);
   await trade.applyPayment({...config,payment_id:payment.id,currency:'CNY',amount_minor:10001,transaction_id:'synthetic.'+payment.id,status:'SUCCEEDED',product_id:null,app_account_token:null});
@@ -19,14 +19,15 @@ test('same commercial production accepts after finance confirmation and closes t
   }
   const ok=r=>{assert.equal(r.status,200,JSON.stringify(r));return r.data;};
   const message=ok(await call('POST',root+'/messages',{body:{kind:'TEXT',body:'Please complete the agreed final production'}}));
-  const F=require('../src/modules/settlement/repository').createSettlementRepository(db,{resolvePrincipal:S.resolvePrincipal});
+  const F=priorHistory.writer('settlement/repository','createSettlementRepository',{resolvePrincipal:S.resolvePrincipal});
   const review=r=>F.review(reviewer.ctx,{record_id:r.id,expected_version:r.object_version,decision:'APPROVED',reason:'synthetic independent finance',verification:{parties_verified:true,contract_verified:true,amount_verified:true,evidence_verified:true},operation_key:key()});
   let agreement,settlement,finalVersion,finalBytes;
   await t.test('confirmed full current finance does not prematurely archive before accepted production',async()=>{
    agreement=await review(await F.agreement(seller.ctx,{party_id:seller.personal_party_id,source_type:'ORDER',source_id:order.id,previous_agreement_id:null,environment:'SANDBOX',rule_id:order.data.quote.rule_id,rules:{version:'synthetic-early-finance',settlement_at:'2020-01-01T00:00:00.000Z',release_condition:'DELIVERY_ACCEPTED',terms:'Synthetic final delivery remains required',lines:[{line_id:'commercial',allocation:order.data.quote.marketplace_finance.allocation,deductions:[]}]},evidence_asset_id:productionProof.id,operation_key:key()}));
    const confirm=async r=>{for(const id of agreement.data.parties){const u=S.users.find(x=>x.personal_party_id===id);assert.ok(u);await F.confirm(u.ctx,{record_id:r.id,party_id:id,expected_version:r.object_version,content_sha256:r.content_sha256,decision:'APPROVED',reason:'synthetic exact facts',operation_key:key()});}};
    await confirm(agreement);settlement=await review(await F.settle(seller.ctx,{record_id:agreement.id,party_id:seller.personal_party_id,expected_version:agreement.object_version,period_reference:'before-acceptance',note:'Full payment, delivery still pending',operation_key:key()}));await confirm(settlement);
-   assert.equal(settlement.data.received_minor,10001);assert.equal(settlement.data.receivable_minor,0);assert.equal(ok(await call('GET',root+'/messages')).status,'OPEN');assert.equal((await db.execute('SELECT order_id FROM gig_settlement_archives WHERE order_id=?',[order.id]))[0].length,0);
+   assert.equal(await priorHistory.upgrade(),1);
+      assert.equal(settlement.data.received_minor,10001);assert.equal(settlement.data.receivable_minor,0);assert.equal(ok(await call('GET',root+'/messages')).status,'OPEN');assert.equal((await db.execute('SELECT order_id FROM gig_settlement_archives WHERE order_id=?',[order.id]))[0].length,0);
    checks.push({name:'full finance confirmed before final delivery keeps cooperation open',result:'PASS',order_id:order.id,settlement_id:settlement.id});
   });
   await t.test('same order completes all independently reviewed and buyer accepted production stages',async()=>{
@@ -52,7 +53,7 @@ test('same commercial production accepts after finance confirmation and closes t
    assert.equal((await call('POST',root+'/messages',{body:{kind:'TEXT',body:'Do not reopen'}})).error.code,'COMMERCIAL_CONVERSATION_ARCHIVED');
    await assert.rejects(G.commercialControl(reviewer.ctx,{...input,party_id:null,expected_version:history.object_version,action:'RESUME',operation_key:key()}),e=>e.code==='COMMERCIAL_CONTROL_NOT_ALLOWED');
    assert.deepEqual((await call('GET','/production/versions/'+finalVersion.id+'/content?variant=final')).bytes,finalBytes);
-   const latest=await trade.read(buyer.ctx,{record_id:order.id,party_id:buyer.personal_party_id});assert.deepEqual(latest.data.contract,contract);assert.deepEqual(latest.data.financial,{received_minor:10001,refunded_minor:0,net_minor:10001});assert.equal((await db.execute("SELECT id FROM finance_entries WHERE agreement_id=? AND category='PAYOUT'",[agreement.id]))[0].length,0);
+   const latest=await require('../src/modules/trade/repository').createTradeRepository(db,{resolvePrincipal:S.resolvePrincipal}).read(buyer.ctx,{record_id:order.id,party_id:buyer.personal_party_id});assert.deepEqual(latest.data.contract,contract);assert.deepEqual(latest.data.financial,{received_minor:10001,refunded_minor:0,net_minor:10001});assert.equal((await db.execute("SELECT id FROM finance_entries WHERE agreement_id=? AND category='PAYOUT'",[agreement.id]))[0].length,0);
    checks.push({name:'independent manual archive preserves history and delivered bytes without payout or new rights',result:'PASS',order_id:order.id,settlement_id:settlement.id});
   });
   await fs.writeFile(path.resolve(__dirname,'../../../../.local/commercial-archive-timing.json'),JSON.stringify({synthetic_only:true,cases},null,2));await fs.writeFile(path.resolve(__dirname,'../../../../.local/commercial-archive-timing-records.json'),JSON.stringify({result:'PASS',checks,limits:['Actual independent manual archive; no automatic historical scan','Synthetic payment and protocol bytes, no creative-quality or real-payment evidence','No frontend or real services']},null,2)+'\n');

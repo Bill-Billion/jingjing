@@ -189,8 +189,8 @@ class JingjingShangriApp extends StatelessWidget {
                   recordId: uri.queryParameters['recordId'] ?? ''),
               '/finance/entries' => FinanceEntriesPage(
                   agreementId: uri.queryParameters['agreementId'] ?? ''),
-              '/finance/payout/new' => FinanceFormPage(
-                  mode: 'PAYOUT', id: uri.queryParameters['agreementId'] ?? ''),
+              '/finance/payout/new' => FinanceRecordsPage(
+                  kind:'PAYOUT', agreementId: uri.queryParameters['agreementId'] ?? ''),
               '/finance/dispute/new' => FinanceFormPage(
                   mode: 'DISPUTE', id: uri.queryParameters['recordId'] ?? ''),
               '/finance/notifications' => const FinanceNotificationsPage(),

@@ -6,7 +6,7 @@ test('stock video commerce in isolated MySQL',{skip:!process.env.JX_MYSQL_TEST_E
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));for(const [k,v] of Object.entries({NODE_ENV:'test',DB_CLIENT:'mysql',MYSQL_HOST:'127.0.0.1',MYSQL_PORT:'33316',MYSQL_USER:'jx_local',MYSQL_DATABASE:'jx_dev'}))assert.equal(env[k],v);
  const name=`jx_test_${process.pid}_${randomBytes(6).toString('hex')}`,control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server,web;
  try{await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
- const S=await require('./helpers/stock-seed.cjs').seedStock(db),{seller,buyer,buyer2,reviewer,outsider,stock,trade}=S;
+ const S=await require('./helpers/stock-seed.cjs').seedStock(db,{approvedSelfSaleEnv:env}),{seller,buyer,buyer2,reviewer,outsider,stock,trade}=S;
  server=require('../src/http/account-api').createAccountApi({db,secret:S.secret,supplyStorageFactory:S.storageFactory,supplyEnv:{TRADE_REQUIRE_V5_PRODUCTS:'true'}}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port+'/api/v1',fixtures=[];
  async function call(method,url,user=buyer,body,party=user.personal_party_id,headers={}){const h={Authorization:'Bearer '+user.token,...(party?{'X-Acting-Party':party}:{}),...headers};if(body!==undefined&&!Buffer.isBuffer(body))h['Content-Type']='application/json';const res=await fetch(base+url,{method,headers:h,...(body===undefined?{}:{body:Buffer.isBuffer(body)?body:JSON.stringify(body)})});if(!res.headers.get('content-type')?.includes('json'))return {status:res.status,bytes:Buffer.from(await res.arrayBuffer())};const json=await res.json();fixtures.push({method,path:new URL(base+url).pathname,schema:res.status===200?((url==='/stock/checkout'||url.startsWith('/trade/'))?'TradeRecordResponse':'StockResponse'):'ErrorResponse',value:json});return {status:res.status,data:json.data,error:json.error};}
  const ok=r=>{assert.equal(r.status,200,JSON.stringify(r));return r.data;},bad=(r,c)=>assert.equal(r.error?.code,c,JSON.stringify(r)),headers=(r,k=key())=>({'Idempotency-Key':k,...(r?{'If-Match':'"'+r.object_version+'"'}:{})});
@@ -74,6 +74,7 @@ test('stock video commerce in isolated MySQL',{skip:!process.env.JX_MYSQL_TEST_E
   let currentSpec=await trade.createSpec(seller.ctx,{party_id:seller.personal_party_id,previous_spec_id:null,title:'Synthetic current-contract stock',provider_party_id:seller.personal_party_id,line_kind:'OTHER',unit_minor:100,currency:'CNY',specification,product_profile:{version:'V5',type:'STOCK_VIDEO'},operation_key:key()});
   currentSpec=await trade.review(reviewer.ctx,{record_id:currentSpec.id,expected_version:currentSpec.object_version,decision:'APPROVED',reason:'synthetic independent specification',operation_key:key()});
   await S.publishSales(seller.personal_party_id,currentSpec.id);
+  S.approveSelfStock(S.spec,currentSpec);
   const {party_id,...input}={...S.listingInput,spec_id:currentSpec.id};
   let listing=ok(await call('POST','/stock/listings',seller,input,party_id,headers()));
   listing=await S.reviewListing(listing,'RIGHTS');listing=await S.reviewListing(listing,'CONTENT');
@@ -84,6 +85,7 @@ test('stock video commerce in isolated MySQL',{skip:!process.env.JX_MYSQL_TEST_E
   assert.deepEqual(placed.data.financial,{received_minor:0,refunded_minor:0,net_minor:0});
   bad(await call('GET','/stock/purchases/'+placed.id+'/content'),'STOCK_LICENSE_NOT_ACTIVE');
   const payment=await S.payment(placed,buyer,false);
+  await trade.claim(buyer.ctx,payment.payment.id,buyer.personal_party_id,'PAYMENT');
   await trade.applyPayment(payment.proof);await trade.applyPayment(payment.proof);
   let purchase=ok(await call('GET','/stock/purchases/'+placed.id));
   assert.equal(purchase.data.status,'ACTIVE');assert.equal(purchase.data.accepted_at,null);assert.equal(purchase.data.acceptance_started_at,placed.data.contract.created_at);assert.equal(Date.parse(purchase.data.deadline_at)-Date.parse(purchase.data.acceptance_started_at),48*3600000);
@@ -331,7 +333,7 @@ test('stock video commerce in isolated MySQL',{skip:!process.env.JX_MYSQL_TEST_E
  });
  await t.test('new consent withdrawal hides catalog and stops another download without rewriting sold history',async()=>{const listing=await S.listing(),paid=await S.checkout(listing);await S.payment(paid);assert.equal((await call('GET','/stock/purchases/'+paid.id+'/content')).status,200);const before=await purchased(paid);await S.artists.withdraw(seller.ctx,{person_id:seller.person.id,party_id:seller.personal_party_id,record_id:S.consent.id,expected_version:S.consent.object_version,reason:'stop new use',operation_key:key()});assert.equal(ok(await call('GET','/stock/catalog',buyer,undefined,null)).items.length,0);assert.equal((await purchased(order)).data.license.duration,'PERPETUAL');bad(await call('GET','/stock/purchases/'+paid.id+'/content'),'STOCK_SALE_CONSENT_REQUIRED');const after=await purchased(paid);assert.equal(after.contract_sha256,before.contract_sha256);assert.equal(after.data.status,'ACTIVE');});
  await t.test('historical unpaid order retains original admission policy without admitting new purchases',async()=>{
-  const S=await require('./helpers/stock-seed.cjs').seedStock(db,{ruleKey:'stock.legacy.synthetic'}),{buyer,buyer2,trade}=S;
+  const S=await require('./helpers/stock-seed.cjs').seedStock(db,{ruleKey:'stock.legacy.synthetic',approvedSelfSaleEnv:env}),{buyer,buyer2,trade}=S;
   const listing=await S.listing(),old=await S.checkout(listing,buyer2);
   // Simulate a persisted pre-cutover purchase. Never mutate production or claim migration ran.
   const row=(await db.execute('SELECT data_json FROM stock_purchases WHERE order_id=?',[old.id]))[0][0];const data=typeof row.data_json==='string'?JSON.parse(row.data_json):row.data_json;delete data.seller_admission_policy;

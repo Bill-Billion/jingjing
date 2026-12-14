@@ -434,8 +434,21 @@ void _quote(Map<String, dynamic> d) {
     final stock = tradeMap(d['stock_video']);
     tradeRequire(stock.length == 3 &&
         isContractId('${stock['listing_id']}') &&
-        RegExp(r'^[a-f0-9]{64}$').hasMatch('${stock['offer_sha256']}') &&
-        d['transaction_model'] == 'DIRECT_SUPPLIER');
+        RegExp(r'^[a-f0-9]{64}$').hasMatch('${stock['offer_sha256']}'));
+    if (!d.containsKey('commerce')) {
+      // Historical stock snapshots predate self-operated checkout.
+      tradeRequire(d['transaction_model'] == 'DIRECT_SUPPLIER');
+    } else {
+      final sale = tradeMap(d['commerce']);
+      final prepaid = d['channel'] == 'CUSTODY';
+      tradeRequire(d['transaction_model'] == 'PLATFORM_PRINCIPAL' &&
+          sale['mode'] == 'SELF_OPERATED' &&
+          d['channel'] != 'EXTERNAL' &&
+          sale['funding'] == (prepaid ? 'SELF_PREPAID' : 'DIRECT') &&
+          isContractId('${sale['responsible_party_id']}') &&
+          sale['responsible_party_id'] == sale['payee_party_id'] &&
+          RegExp(r'^[a-f0-9]{64}$').hasMatch('${sale['approval_sha256']}'));
+    }
     validateTradeStockLicense(stock['license'], snapshot: true);
   }
   if (d['audition'] != null) {
@@ -549,7 +562,7 @@ void _quote(Map<String, dynamic> d) {
   }
   tradeRequire(d['currency'] == 'CNY' &&
       tradeMinor(d['total_minor'], zero: fullCoverage) &&
-      ['ALIPAY', 'APPLE', 'CUSTODY'].contains(d['channel']) &&
+      ['ALIPAY', 'APPLE', 'CUSTODY','EXTERNAL'].contains(d['channel']) &&
       ['DIRECT_SUPPLIER', 'PLATFORM_PRINCIPAL']
           .contains(d['transaction_model']) &&
       isContractId('${d['rule_id']}') &&
@@ -715,7 +728,7 @@ bool tradeSame(dynamic a, dynamic b) {
 }
 
 String tradeChannel(dynamic channel) =>
-    const {'ALIPAY': '支付宝', 'APPLE': 'Apple', 'CUSTODY': '资金托管账户'}[channel] ??
+    const {'ALIPAY': '支付宝', 'APPLE': 'Apple', 'CUSTODY': '余额（按原资金来源）','EXTERNAL':'外部合同直接付款'}[channel] ??
     '未知渠道';
 
 String tradeSpecificationTitle(Map<String, dynamic> spec) =>
@@ -771,6 +784,29 @@ class TradeRecord {
               .fold(0, (a, l) => a + (l['amount_minor'] as int))
           : data['amount_minor'] ?? data['unit_minor'];
   bool isBuyer(String party) => buyer == party;
+  String get displayStatus {
+    if(kind=='ORDER' && status=='OPEN' && quote['commerce']?['mode']=='EXTERNAL_CONTRACT'){
+      return externalMilestonesComplete ? '外部合同各付款节点已核验' : '外部合同待核验';
+    }
+    return tradeStatuses[status] ?? status;
+  }
+
+  bool get externalMilestonesComplete {
+    if(kind!='ORDER' || status!='OPEN' || quote['channel']!='EXTERNAL' ||
+        quote['commerce']?['mode']!='EXTERNAL_CONTRACT' ||
+        data['financial']['refunded_minor']!=0) return false;
+    final facts=data['contract_facts'];
+    if(facts is! List || buyer==null) return false;
+    bool verified(String? key,int amount)=>facts.whereType<Map>().any((f)=>
+        f['key']==key && f['status']=='VERIFIED' && f['currency']=='CNY' &&
+        f['contract_sha256']==data['contract']['content_sha256'] &&
+        f['amount_minor']==amount && f['payer_party_id']==buyer && f['payee_party_id']==merchant);
+    final steps=tradeRows(quote['installments']);
+    return verified(null,0) && steps.isNotEmpty && steps.every((step)=>
+        verified(step['key'],tradeRows(step['allocations']).fold<int>(
+            0,(sum,a)=>sum+(a['amount_minor'] as int))));
+  }
+
   bool get refundable =>
       kind == 'PAYMENT' &&
       status == 'SUCCEEDED' &&
@@ -780,7 +816,8 @@ class TradeRecord {
   static TradeRecord parse(dynamic value, String party,
       {String? id, String? kind}) {
     final r = tradeMap(value);
-    tradeRequire(r.length == 11 &&
+    final hasAccounting = r['kind']=='ORDER' && r.containsKey('accounting');
+    tradeRequire(r.length == (hasAccounting ? 12 : 11) &&
         [
           'id',
           'kind',
@@ -814,7 +851,13 @@ class TradeRecord {
       case 'QUOTE':
         _quote(d);
       case 'ORDER':
-        _quote(tradeMap(d['quote']));
+        final orderQuote = tradeMap(d['quote']);
+        _quote(orderQuote);
+        if (orderQuote['stock_video'] != null &&
+            orderQuote.containsKey('commerce')) {
+          tradeRequire(orderQuote['commerce']['payee_party_id'] ==
+              r['merchant_party_id']);
+        }
         _contract(d['contract'], party);
         final f = tradeMap(d['financial']);
         for (final k in ['received_minor', 'refunded_minor', 'net_minor']) {
@@ -822,6 +865,21 @@ class TradeRecord {
         }
         tradeRequire(
             f['net_minor'] == f['received_minor'] - f['refunded_minor']);
+        if (hasAccounting) {
+          final amounts=tradeMap(r['accounting']);
+          final mode=d['quote']['commerce']?['mode']??'HISTORICAL';
+          final funding=d['quote']['commerce']?['funding'];
+          const keys=['contract_minor','channel_net_minor','prepaid_consumed_minor',
+            'external_verified_minor','legacy_net_minor'];
+          tradeRequire(amounts.length==6 && amounts['mode']==mode &&
+              keys.every((k)=>tradeMinor(amounts[k],zero:true)) &&
+              amounts['contract_minor']==d['quote']['total_minor'] &&
+              amounts['channel_net_minor']==(funding=='DIRECT'?f['net_minor']:0) &&
+              amounts['prepaid_consumed_minor']==(funding=='SELF_PREPAID'?f['net_minor']:0) &&
+              amounts['legacy_net_minor']==(mode=='HISTORICAL'?f['net_minor']:0) &&
+              amounts['external_verified_minor']<=amounts['contract_minor'] &&
+              (mode=='EXTERNAL_CONTRACT'?f['received_minor']==0:amounts['external_verified_minor']==0));
+        }
         if (r['current_status'] == 'REWARD_FUNDED') {
           tradeRequire(d['quote']['discount']?['coverage'] == 'FULL' &&
               d['quote']['total_minor'] == 0 &&

@@ -4,13 +4,13 @@ const {randomUUID:key,randomBytes}=require('node:crypto'),mysql=require('mysql2/
 const {openDatabase}=require('../src/infrastructure/database'),{migrate}=require('../src/infrastructure/database/migrator');
 for(const domain of ['COMMERCIAL','AUDITION'])test(domain+' message rejection is audited without content or recipient notification',{skip:!process.env.JX_MYSQL_TEST_ENV_FILE},async t=>{
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));for(const [k,v]of Object.entries({NODE_ENV:'test',MYSQL_HOST:'127.0.0.1',MYSQL_PORT:'33316',MYSQL_USER:'jx_local',MYSQL_DATABASE:'jx_dev'}))assert.equal(env[k],v);
- const name='jx_test_message_risk_'+randomBytes(6).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;const cases=[],journey=[];
+ const name='jx_test_'+process.pid+'_'+randomBytes(6).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;const cases=[],journey=[];
  try{
-  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
-  const S=domain==='COMMERCIAL'?await require('./helpers/notices-seed.cjs').seedNotices(db):await require('./helpers/auditions-seed.cjs').seedAuditions(db),{buyer,seller,reviewer,outsider}=S;
+  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});const priorHistory=await require('./helpers/v3-history.cjs').beginHistory(db,env);t.after(()=>priorHistory.stopApis());
+  const S=domain==='COMMERCIAL'?await require('./helpers/notices-seed.cjs').seedNotices(db):await require('./helpers/auditions-seed.cjs').seedAuditions(db,{priorHistory}),{buyer,seller,reviewer,outsider}=S;
   let source,order,trade,open;
   if(domain==='COMMERCIAL'){
-   const original=await S.commercialQuote();trade=original.trade;order=await trade.accept(buyer.ctx,{record_id:original.quote.id,party_id:buyer.personal_party_id,expected_version:original.quote.object_version,quote_sha256:original.quote.content_sha256,operation_key:key()});source=order.id;
+   const original=await S.commercialQuote({priorHistory});trade=original.trade;order=await trade.accept(buyer.ctx,{record_id:original.quote.id,party_id:buyer.personal_party_id,expected_version:original.quote.object_version,quote_sha256:original.quote.content_sha256,operation_key:key()});source=order.id;
    open=async()=>{const config={provider:'ALIPAY',environment:'SANDBOX',app_id:'synthetic.app',merchant_id:'synthetic.merchant',merchant_party_id:seller.personal_party_id,config_revision:'synthetic-risk'},p=await trade.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:order.id,installment_key:'full',operation_key:key()},config);await trade.applyPayment({...config,payment_id:p.id,currency:'CNY',amount_minor:10001,transaction_id:'synthetic.'+p.id,status:'SUCCEEDED',product_id:null,app_account_token:null});};
   }else{
    trade=S.trade;let offer=await S.auditions.createOffer(seller.ctx,{party_id:seller.personal_party_id,offer:S.offer,operation_key:key()});offer=await S.auditions.reviewOffer(reviewer.ctx,{record_id:offer.id,expected_version:offer.object_version,decision:'APPROVE',reason:'synthetic',operation_key:key()});
@@ -25,7 +25,7 @@ for(const domain of ['COMMERCIAL','AUDITION'])test(domain+' message rejection is
   const count=async(table,where='',args=[])=>Number((await db.execute('SELECT COUNT(*) n FROM '+table+' '+where,args))[0][0].n);
   const blocked='https://offsite.example/private-'+key();let blockedKey=key(),eventId,normal;
   await t.test('unpaid and unauthorized attempts cannot create fabricated risk evidence',async()=>{
-   assert.equal((await send(blocked)).status,409);assert.equal(await count('conversation_message_attempts'),0);await open();
+   assert.equal((await send(blocked)).status,409);assert.equal(await count('conversation_message_attempts'),0);await open();assert.equal(await priorHistory.upgrade(),1);
    assert.notEqual((await send(blocked,key(),outsider)).status,200);assert.equal(await count('conversation_message_attempts'),0);
    assert.equal((await call('POST',root+'/messages',{user:null,body:{kind:'TEXT',body:blocked}})).status,401);assert.equal(await count('conversation_message_attempts'),0);
   });

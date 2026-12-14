@@ -79,7 +79,8 @@ class _StockScreenState extends State<_StockScreen> {
   Timer? purchaseLicenseTimer;
   String? cursor, error, notice;
   String channel = 'ALIPAY';
-  bool get channelUnavailable => channel == 'CUSTODY' && !isolatedCustodyCheckout;
+  List<String> get available => widget.session.api.isolatedStockCheckout ? (offer?.approvedChannels ?? const []) : const [];
+  bool get channelUnavailable => !available.contains(channel);
   bool busy = false,
       opened = false,
       notified = false,
@@ -195,7 +196,8 @@ class _StockScreenState extends State<_StockScreen> {
           final r = await api.offer(widget.id ?? '');
           if (!mounted || t != ticket) return;
           api.check(epoch, null);
-          offer = r;
+              offer = r;
+              if(available.isNotEmpty && !available.contains(channel)) channel=available.first;
         case 'listings':
           final r = await api.listings(cursor: more ? cursor : null);
           if (!mounted || t != ticket) return;
@@ -471,11 +473,11 @@ class _StockScreenState extends State<_StockScreen> {
                       onPressed: busy || (!licenseRead || channelUnavailable) && api.pending('/checkout') == null
                           ? null : checkout,
                       child: Text(api.pending('/checkout') == null
-                          ? '立即购买' : '恢复原购买请求'))),
+                          ? (available.isEmpty ? '仅供展示' : '立即购买') : '恢复原购买请求'))),
               const SizedBox(height: 6),
-              const Text('建立订单不等于付款成功',
+              Text(available.isEmpty ? '本作品未开放自营购买，可收藏或联系平台客服' : '建立订单不等于付款成功',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11, color: AccountTheme.muted)),
+                  style: const TextStyle(fontSize: 11, color: AccountTheme.muted)),
             ]),
         children: [
           if (o != null) ...[
@@ -646,6 +648,7 @@ class _StockScreenState extends State<_StockScreen> {
                   subtitle: const Text('包含与不包含的用途、地域、期间及售后'),
                   children: stockLicenseFacts(o.license))),
             ]),
+            if(available.isNotEmpty)...[
             CheckboxListTile(
                 controlAffinity: ListTileControlAffinity.leading,
                 contentPadding: EdgeInsets.zero,
@@ -657,14 +660,7 @@ class _StockScreenState extends State<_StockScreen> {
             DropdownButtonFormField<String>(
                 initialValue: channel,
                 decoration: const InputDecoration(labelText: '订单约定支付渠道'),
-                items: const [
-                  DropdownMenuItem(value: 'ALIPAY', child: Text('支付宝')),
-                  DropdownMenuItem(
-                      value: 'APPLE', child: Text('Apple（须真实商店产品已审）')),
-                  DropdownMenuItem(
-                      value: 'CUSTODY', enabled: isolatedCustodyCheckout,
-                      child: Text(isolatedCustodyCheckout ? '模拟消费者余额' : '消费者余额（资金服务未接通）'))
-                ],
+                items: [for(final c in available) DropdownMenuItem(value:c,child:Text(c=='CUSTODY'?'同主体自营余额（模拟）':'支付宝（模拟）'))],
                 onChanged: busy || api.pending('/checkout') != null
                     ? null
                     : (v) {
@@ -675,6 +671,7 @@ class _StockScreenState extends State<_StockScreen> {
             const SizedBox(height: 16),
             appNotice('确认只建立原订单。是否付款及许可是否生效，以原订单实际核实结果为准；不开私人联系卡。'),
             tradeButton('我的收藏与浏览记录', () => go('/saved'), outline: true),
+            ],
             tradeButton('反馈或举报这份作品',
                 () => go('/support/new?domain=STOCK_PUBLIC&recordId=${o.id}'),
                 outline: true),

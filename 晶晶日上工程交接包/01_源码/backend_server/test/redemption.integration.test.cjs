@@ -3,19 +3,23 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {openDatabase}=require('../src/infrastructure/database'),{migrate}=require('../src/infrastructure/database/migrator'),{digest}=require('../src/modules/governance/content'),A=require('../src/modules/artists/context'),C=require('../src/modules/redemption/context');
 test('fixed redemption through actual HTTP and isolated MySQL transactions',{skip:!process.env.JX_MYSQL_TEST_ENV_FILE},async t=>{
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));assert.equal(env.NODE_ENV,'test');assert.equal(env.MYSQL_HOST,'127.0.0.1');assert.equal(env.MYSQL_PORT,'33316');
- const name='jx_test_redemption_'+randomBytes(8).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;
+ const name='jx_test_'+process.pid+'_'+randomBytes(6).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;
  try{
-  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name,MYSQL_CONNECTION_LIMIT:'4'});await migrate(db);
+  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name,MYSQL_CONNECTION_LIMIT:'4'});const priorHistory=await require('./helpers/v3-history.cjs').beginHistory(db,env);t.after(()=>priorHistory.stopApis());
   const S=await require('./helpers/stock-seed.cjs').seedStock(db),{seller,buyer,buyer2,reviewer,outsider}=S,W=require('../src/modules/wallet/repository').createWalletRepository(db,{resolvePrincipal:S.resolvePrincipal});
   for(const u of [seller,outsider,reviewer])for(const action of ['REDEMPTION_REVIEW','WALLET_RULE_REVIEW','ENGAGEMENT_REVIEW'])await require('../src/modules/governance/operator-access').maintainOperatorGrant(db,{account_id:u.account_id,action,enabled:true,expected_version:0,expires_at:null,authority_ref:'synthetic:r11',reason:'isolated test only'});
   const descriptors=require('../src/http/redemption-routes'),fixtures=[];
+  // Retired issuance is allowed only in this predecessor database.
+  const legacyServer=await priorHistory.openApi({secret:S.secret,supplyStorageFactory:S.storageFactory});
+  const oldOrigin='http://127.0.0.1:'+legacyServer.address().port;
+  const historicalRoute=path=>/^\/(?:redemption\/draws|redemption\/pools)(?:\/|$)/.test(path);
   server=require('../src/http/account-api').createAccountApi({db,secret:S.secret,supplyStorageFactory:S.storageFactory}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port+'/api/v1';
   async function call(method,u,input={}){
    const post=descriptors.posts.find(x=>x[1]===method),d=post||descriptors.gets.find(x=>x[1]===method);assert.ok(d);
    let route='/redemption'+d[0].replace(':record_id',input.record_id||'');const body=Object.fromEntries(d[2].filter(k=>input[k]!==undefined).map(k=>[k,input[k]]));
    const headers={Authorization:'Bearer '+u.token,...input.party_id?{'X-Acting-Party':input.party_id}:{},...post?{'Content-Type':'application/json','Idempotency-Key':input.operation_key||key()}:{},...d[4]?{'If-Match':'"'+input.expected_version+'"'}:{}};
    if(!post&&Object.keys(body).length)route+='?'+new URLSearchParams(body);
-   const response=await fetch(base+route,{method:post?'POST':'GET',headers,...post?{body:JSON.stringify(body)}:{}}),json=await response.json();fixtures.push({method:post?'POST':'GET',path:new URL(base+route).pathname,schema:response.status===200?'RedemptionResponse':'ErrorResponse',value:json});
+   const response=await fetch((historicalRoute(route)?oldOrigin+'/api/v1':base)+route,{method:post?'POST':'GET',headers,...post?{body:JSON.stringify(body)}:{}}),json=await response.json();fixtures.push({method:post?'POST':'GET',path:new URL(base+route).pathname,schema:response.status===200?'RedemptionResponse':'ErrorResponse',value:json});
    if(response.status!==200)throw Object.assign(new Error(json.error?.code||JSON.stringify(json)),{code:json.error?.code,status:response.status});return json.data;
   }
   const review=(r,u=reviewer,decision='APPROVE')=>call('reviewStock',u,{record_id:r.id,expected_version:r.object_version,decision,reason:'independent synthetic review'});
@@ -85,6 +89,10 @@ test('fixed redemption through actual HTTP and isolated MySQL transactions',{ski
    const credit={...template,kind:'PRODUCTION_CREDIT',valid_days:30,production:{face_minor:5000,minimum_minor:50000,spec_ids:[S.spec.id]},exposure:null};
    const bad=await call('createStock',seller,stockInput(credit));await assert.rejects(review(bad),{code:'REWARD_SPEC_NOT_AVAILABLE'});
    let spec=await S.trade.createSpec(seller.ctx,{party_id:seller.personal_party_id,previous_spec_id:null,title:'synthetic custom service',provider_party_id:seller.personal_party_id,line_kind:'PRODUCTION',unit_minor:50000,currency:'CNY',specification:{version:'synthetic',service_tier:'synthetic',sample_seconds:0,final_seconds:10,revision_limit:1,deliverables:['synthetic service'],terms:'not a live product'},product_profile:{version:'V5',type:'PRIVATE_CUSTOMIZATION'},operation_key:key()});spec=await S.trade.review(reviewer.ctx,{record_id:spec.id,expected_version:spec.object_version,decision:'APPROVED',reason:'synthetic independent product',operation_key:key()});
+   const principal=seller.personal_party_id;
+   require('../src/modules/trade/commerce').registerSandbox(db,{...env,MYSQL_DATABASE:db.database,JX_PAYMENT_SIMULATOR_ENABLED:'true'},principal,
+     [{spec_id:spec.id,version:spec.object_version,type:'PRIVATE_CUSTOMIZATION',channels:['ALIPAY'],rights_approved:true,
+      provider_party_id:principal,seller_party_id:principal,payee_party_id:principal,responsible_party_id:principal}]);
    const good=await review(await call('createStock',seller,stockInput({...credit,production:{...credit.production,spec_ids:[spec.id]}})));const g=await exchange(good);assert.equal(g.data.template.exchange_points,6000);assert.equal(g.data.template.production.face_minor,5000);assert.equal(g.current_status,'AVAILABLE');
    await patch(g,{expires_at:'2020-01-01T00:00:00.000Z'});assert.equal((await get(g)).effective_status,'EXPIRED');
   });
@@ -124,7 +132,8 @@ test('fixed redemption through actual HTTP and isolated MySQL transactions',{ski
    const remedy=await call('requestRemedy',buyer,{record_id:g.id,party_id:buyer.personal_party_id,expected_version:g.object_version,reason:'synthetic expired original points'});await call('reviewRemedy',reviewer,{record_id:remedy.id,expected_version:remedy.object_version,decision:'RETURN_POINTS',reason:'synthetic original batch return',evidence_asset_id:proof.id});
    lot=await db.withTransaction(tx=>Wc.load(tx,lot.id,'EARNING'));assert.equal(lot.data.expires_at,data.expires_at);assert.equal((await balance(buyer)).available_points,0);
   });
-  await require('./support/lottery-exposure-journey.cjs')({t,db,S,call,template,proof,patch,balance});
+  await require('./support/lottery-exposure-journey.cjs')({t,db,S,call,template,proof,patch,balance,policy:priorHistory.oldLotteryPolicy()});
+  await priorHistory.upgrade();
   await fs.mkdir(path.resolve(__dirname,'../../../../.local'),{recursive:true});await fs.writeFile(path.resolve(__dirname,'../../../../.local/redemption-http-fixtures.json'),JSON.stringify({synthetic_only:true,cases:fixtures},null,2));
  }finally{if(server)await new Promise(r=>server.close(r));if(db)await db.close();await control.query('DROP DATABASE IF EXISTS '+mysql.escapeId(name));await control.end();}
 });

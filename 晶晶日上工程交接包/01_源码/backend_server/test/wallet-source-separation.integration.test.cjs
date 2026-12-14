@@ -12,24 +12,28 @@ test('one wallet separates supplier payables, original cash lots, points and use
  {skip:!process.env.JX_MYSQL_TEST_ENV_FILE},async t=>{
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));
  for(const[k,v]of Object.entries({NODE_ENV:'test',DB_CLIENT:'mysql',MYSQL_HOST:'127.0.0.1',MYSQL_PORT:'33316',MYSQL_USER:'jx_local',MYSQL_DATABASE:'jx_dev'}))assert.equal(env[k],v);
- const name='jx_test_qa18_sources_'+randomBytes(10).toString('hex'),realStart=Date.now(),start=Math.floor(realStart/1000)*1000-2*86400000,deadline=realStart+3600000;
+ const name='jx_test_'+process.pid+'_'+randomBytes(6).toString('hex'),realStart=Date.now(),start=Math.floor(realStart/1000)*1000-2*86400000,deadline=realStart+3600000;
  const control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});
  const fixtures=[],state={synthetic_only:true,database:name,started_at:new Date(realStart).toISOString(),clock_steps:[],checks:[],stages:[],complete:false};let db,server,created=false,failed=false;
  const check=(label,fn)=>t.test(label,async()=>{try{await fn();state.checks.push({label,result:'PASS'});}catch(e){failed=true;state.checks.push({label,result:'FAIL',error:e.code||e.message});throw e;}});
  try{
   await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');created=true;
-  db=await openDatabase({...env,MYSQL_DATABASE:name,MYSQL_CONNECTION_LIMIT:'1'});await migrate(db);
+  db=await openDatabase({...env,MYSQL_DATABASE:name,MYSQL_CONNECTION_LIMIT:'1'});const priorHistory=await require('./helpers/v3-history.cjs').beginHistory(db,env);t.after(()=>priorHistory.stopApis());
   async function clock(minutes){const ms=start+minutes*60000;await db.execute('SET timestamp=?',[ms/1000]);const [[r]]=await db.execute('SELECT UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000 ms');assert.equal(Number(r.ms),ms);state.clock_steps.push({minutes,at:new Date(ms).toISOString()});}
-  await clock(0);const S=await require('./support/customization-delivery.cjs').seed(db),{producer,buyer,reviewer,outsider,artist}=S.people;
+  await clock(0);const S=await require('./support/customization-delivery.cjs').seed(db,{priorHistory}),{producer,buyer,reviewer,outsider,artist}=S.people;
   await require('./helpers/trusted-identity.cjs').seedAdultIdentity(db,S.resolvePrincipal,buyer);
   // Only this newly created fixture's sessions are provisioned, for one wall-clock hour.
   for(const u of Object.values(S.people))await db.execute('UPDATE auth_sessions SET expires_ms=? WHERE account_id=?',[deadline,u.account_id]);
   for(const u of [producer,reviewer])for(const action of ['WALLET_RULE_REVIEW','REDEMPTION_REVIEW','FINANCE_REVIEW','WALLET_REFUND_REVIEW'])await S.grant(u,action);
+  // Retired issuance is allowed only in this predecessor database.
+  const legacyServer=await priorHistory.openApi({secret:S.secret,supplyStorageFactory:S.storageFactory,supplyEnv:{CUSTOMIZATION_MERCHANT_PARTY_ID:S.org.party_id}});
+  const oldOrigin='http://127.0.0.1:'+legacyServer.address().port;
+  const historicalRoute=path=>/^\/(?:trade|finance|stock\/checkout)(?:\/|$)/.test(path);
   server=require('../src/http/account-api').createAccountApi({db,secret:S.secret,supplyStorageFactory:S.storageFactory,supplyEnv:{CUSTOMIZATION_MERCHANT_PARTY_ID:S.org.party_id}}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
   const base='http://127.0.0.1:'+server.address().port+'/api/v1';state.api_base=base;state.party_id=buyer.personal_party_id;
   async function call(url,u=buyer,{body,party=u.acting_party_id,version=null,operation=key(),schema=null}={}){
    assert(Date.now()<deadline,'Synthetic fixture deadline exceeded');
-   const method=body===undefined?'GET':'POST',res=await fetch(base+url,{method,headers:{Authorization:'Bearer '+u.token,...party?{'X-Acting-Party':party}:{},...body!==undefined?{'Content-Type':'application/json','Idempotency-Key':operation}:{},...version!==null?{'If-Match':'"'+version+'"'}:{}},...body!==undefined?{body:JSON.stringify(body)}:{}}),value=await res.json();
+   const method=body===undefined?'GET':'POST',res=await fetch((historicalRoute(url)?oldOrigin+'/api/v1':base)+url,{method,headers:{Authorization:'Bearer '+u.token,...party?{'X-Acting-Party':party}:{},...body!==undefined?{'Content-Type':'application/json','Idempotency-Key':operation}:{},...version!==null?{'If-Match':'"'+version+'"'}:{}},...body!==undefined?{body:JSON.stringify(body)}:{}}),value=await res.json();
    const kind=schema||(url.startsWith('/wallet/recharge-refunds')?'RechargeRefundResponse':url.startsWith('/wallet')?'WalletResponse':url.startsWith('/redemption')?'RedemptionResponse':url.endsWith('/balances')?'FinanceBalancesResponse':url.startsWith('/finance')?'FinanceRecordResponse':'TradeRecordResponse');
    fixtures.push({method,path:new URL(base+url).pathname,schema:res.status===200?kind:'ErrorResponse',value});return {status:res.status,...value};
   }
@@ -45,7 +49,8 @@ test('one wallet separates supplier payables, original cash lots, points and use
   async function topup(amount){const r=await db.withTransaction(tx=>custody.prepare(tx,{id:buyer.account_id},{party_id:buyer.personal_party_id,amount_minor:amount,operation_key:key()},binding));const proof={record_id:r.id,...binding,currency:'CNY',amount_minor:amount,transaction_id:'synthetic:'+r.id,occurred_at:await A.now(db),status:'SUCCEEDED'};const done=await custody.applyVerifiedReceipt(proof);assert.equal((await custody.applyVerifiedReceipt(proof)).object_version,done.object_version);topups.push(done);return done;}
   async function snapshot(label,cash,reserved=0,grantStatus='AVAILABLE'){
    const wallet=ok(await call('/wallet/summary')),income=ok(await call('/finance/agreements/'+agreement.id+'/balances')),grant=ok(await call('/redemption/grants/'+coupon.id));
-   assert.equal(wallet.available_balance_minor,cash);assert.equal(wallet.reserved_balance_minor,reserved);assert.equal(wallet.recorded_balance_minor,cash+reserved);assert.equal(wallet.available_points,1000);assert.equal(wallet.qualifying_growth,0);assert.equal(wallet.withdrawal_enabled,false);
+   assert.deepEqual([wallet.recorded_balance_minor,wallet.available_balance_minor,wallet.reserved_balance_minor],[0,0,0]);
+   assert.equal(wallet.historical_custody.available_balance_minor,cash);assert.equal(wallet.historical_custody.reserved_balance_minor,reserved);assert.equal(wallet.historical_custody.recorded_balance_minor,cash+reserved);assert.equal(wallet.available_points,1000);assert.equal(wallet.qualifying_growth,0);assert.equal(wallet.withdrawal_enabled,false);
    assert.equal(income.customer_payment_separate,true);assert.equal(income.items.length,1);assert.equal(income.items[0].party_id,buyer.personal_party_id);assert.equal(income.items[0].accrued_minor,12000);assert.equal(income.items[0].paid_minor,0);assert.equal(income.items[0].available_minor,0);assert.equal(income.items[0].meaning,'PAYABLE_NOT_YET_TRANSFERRED');
    assert.equal(grant.current_status,grantStatus);assert.equal(grant.data.template.production.face_minor,5000);assert.equal(grant.data.cashable,false);assert.equal(grant.data.transferable,false);
    const lots=ok(await call('/wallet/records?kind=RECHARGE')).items;state.stages.push({label,wallet,income,grant_id:grant.id,grant_status:grant.current_status,lots:lots.map(x=>({id:x.id,amount_minor:x.data.amount_minor,refunded_minor:x.data.refunded_minor}))});return wallet;
@@ -116,9 +121,13 @@ test('one wallet separates supplier payables, original cash lots, points and use
    await snapshot('final-four-ledgers-still-separated',17000,0,'USED');
   });
   state.complete=!failed&&state.checks.length===6;
+
+ await t.test('238 cutover preserves the original contracts, statuses and blocks fresh collection',async()=>{
+  await priorHistory.verifyArchivedOrders();
+ });
  }finally{
   if(server){server.closeAllConnections();await new Promise(r=>server.close(r));}if(db){await db.execute('SET timestamp=0');await db.close();}
-  if(created){assert(/^jx_test_qa18_sources_[a-f0-9]{20}$/.test(name));await control.query('DROP DATABASE '+mysql.escapeId(name));state.database_removed=true;}await control.end();state.services_stopped=true;state.finished_at=new Date().toISOString();
+  if(created){assert(name.startsWith('jx_test_'+process.pid+'_')&&/^jx_test_[0-9]+_[a-f0-9]{12}$/.test(name));await control.query('DROP DATABASE '+mysql.escapeId(name));state.database_removed=true;}await control.end();state.services_stopped=true;state.finished_at=new Date().toISOString();
   const out=path.resolve(__dirname,'../../../..','.local');await fs.mkdir(out,{recursive:true});await fs.writeFile(path.join(out,'wallet-source-separation-http-fixtures.json'),JSON.stringify({synthetic_only:true,cases:fixtures},null,2));await fs.writeFile(path.join(out,'wallet-source-separation-records.json'),JSON.stringify(state,null,2));
  }
 });

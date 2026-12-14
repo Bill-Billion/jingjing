@@ -75,6 +75,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: 只读提取 235 版历史订单夹具所需的旧代码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: cb0cf0a9d6ae070fb1bbbc1b803591f32c1f3db3
+          persist-credentials: false
+          path: 晶晶日上工程交接包/01_源码/backend_server/.local/pm04-235
+          sparse-checkout: |
+            晶晶日上工程交接包/01_源码/backend_server/src
+            晶晶日上工程交接包/01_源码/backend_server/migrations
       - name: 准备 Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:

@@ -4,9 +4,9 @@ const {randomUUID:key,randomBytes,createHash}=require('node:crypto'),mysql=requi
 const {openDatabase}=require('../src/infrastructure/database'),{migrate}=require('../src/infrastructure/database/migrator'),{digest}=require('../src/modules/governance/content');
 test('MCN actual multi-artist stock sale, assignment, batch and same-order refund',{skip:!process.env.JX_MYSQL_TEST_ENV_FILE},async t=>{
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));for(const [k,v] of Object.entries({NODE_ENV:'test',MYSQL_HOST:'127.0.0.1',MYSQL_PORT:'33316',MYSQL_USER:'jx_local',MYSQL_DATABASE:'jx_dev'}))assert.equal(env[k],v);
- const name='jx_test_mcn_stock_'+randomBytes(8).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;
+ const name='jx_test_'+process.pid+'_'+randomBytes(6).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;
  try{
-  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
+  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});const history=await require('./helpers/v3-history.cjs').beginHistory(db,env);
   const S=await require('./helpers/stock-seed.cjs').seedStock(db,{marketplaceFinance:{}}),{seller,buyer,buyer2:coartist,reviewer,outsider}=S;
   const parties=require('../src/modules/party/repository').createPartyRepository(db,{resolvePrincipal:S.resolvePrincipal}),G=require('../src/modules/gigs/repository').createGigsRepository(db,{resolvePrincipal:S.resolvePrincipal});
   const org=await parties.createOrganization(outsider.ctx,{display_name:'Synthetic multi-artist agency',operation_key:key()});
@@ -32,7 +32,8 @@ test('MCN actual multi-artist stock sale, assignment, batch and same-order refun
   const avatar=await S.artists.createAvatar(coartist.ctx,{party_id:coartist.personal_party_id,person_id:coartist.person.id,display_name:'Synthetic co-artist avatar',operation_key:key()});
   let consent=await S.artists.declareConsent(coartist.ctx,{party_id:coartist.personal_party_id,person_id:coartist.person.id,avatar_id:avatar.id,consent:{features:['FACE','VOICE'],purposes:['STOCK_LICENSE','PUBLIC_DISPLAY'],grantee_party_id:seller.personal_party_id,territories:['WORLDWIDE'],valid_from:'2020-01-01T00:00:00.000Z',valid_until:'2099-01-01T00:00:00.000Z',terms:'Explicit synthetic co-artist sale permission',evidence_asset_ids:[proof.id]},operation_key:key()});
   consent=await S.artists.review(reviewer.ctx,{person_id:coartist.person.id,record_id:consent.id,expected_version:consent.object_version,decision:'APPROVE',reason:'Independent synthetic rights review',operation_key:key()});
-  server=require('../src/http/account-api').createAccountApi({db,secret:S.secret,supplyStorageFactory:S.storageFactory}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port+'/api/v1',fixtures=[],records=[];
+  const issuer=history.writer('trade/repository','createTradeRepository',{resolvePrincipal:S.resolvePrincipal});
+  server=await history.openApi({secret:S.secret,supplyStorageFactory:S.storageFactory});let base='http://127.0.0.1:'+server.address().port+'/api/v1',fixtures=[],records=[];
   async function call(method,url,user,body,party=user.personal_party_id,version,operation=key()){
    const response=await fetch(base+url,{method,headers:{Authorization:'Bearer '+user.token,...party?{'X-Acting-Party':party}:{},...body!==undefined?{'Content-Type':'application/json','Idempotency-Key':operation}:{},...version?{'If-Match':'"'+version+'"'}:{}},...body!==undefined?{body:JSON.stringify(body)}:{}});
    if(!response.headers.get('content-type')?.includes('json'))return {status:response.status,bytes:Buffer.from(await response.arrayBuffer())};
@@ -49,8 +50,13 @@ test('MCN actual multi-artist stock sale, assignment, batch and same-order refun
    listing=ok(await call('POST','/stock/listings',seller,{...input,participants:[...input.participants,{person_id:coartist.person.id,avatar_id:avatar.id,consent_id:consent.id}]}));
    for(const channel of ['RIGHTS','CONTENT'])listing=ok(await call('POST','/stock/listings/'+listing.id+'/reviews',reviewer,{channel,decision:'APPROVED',reason:'Independent synthetic '+channel,verification:channel==='RIGHTS'?{rights_verified:true,all_people_authorized:true,seller_qualified:true,source_sha256:listing.data.files.full_sha256}:{content_verified:true,preview_watermark_verified:true,ai_labels_verified:true,source_sha256:listing.data.files.full_sha256}},null,listing.object_version));
    order=ok(await call('POST','/stock/checkout',buyer,{listing_id:listing.id,offer_sha256:listing.content_sha256,channel:'ALIPAY'}));assert.equal(order.data.quote.marketplace_finance.allocation.mcn_party_id,org.party_id);
-   const config={...S.config,environment:'PRODUCTION'};payment=await S.trade.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:order.id,installment_key:'stock',operation_key:key()},config);
-   await S.trade.applyPayment({...config,payment_id:payment.id,currency:'CNY',amount_minor:100,transaction_id:'synthetic-local:'+payment.id,status:'SUCCEEDED',product_id:null,app_account_token:null});
+   const config={...S.config,environment:'PRODUCTION'};payment=await issuer.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:order.id,installment_key:'stock',operation_key:key()},config);
+   await issuer.applyPayment({...config,payment_id:payment.id,currency:'CNY',amount_minor:100,transaction_id:'synthetic-local:'+payment.id,status:'SUCCEEDED',product_id:null,app_account_token:null});
+   assert.equal(await history.upgrade(),1);
+   server=require('../src/http/account-api').createAccountApi({db,secret:S.secret,supplyStorageFactory:S.storageFactory}).listen(0,'127.0.0.1');
+   await new Promise(r=>server.once('listening',r));base='http://127.0.0.1:'+server.address().port+'/api/v1';
+   bad(await call('POST','/stock/checkout',buyer,{listing_id:listing.id,offer_sha256:listing.content_sha256,channel:'ALIPAY'}),'STOCK_ORDER_ALREADY_EXISTS');
+   bad(await call('POST','/stock/checkout',coartist,{listing_id:listing.id,offer_sha256:listing.content_sha256,channel:'ALIPAY'}),'SELF_SALE_NOT_APPROVED');
    for(const person of [undefined,...people]){const v=ok(await dashboard(outsider,person));assert.equal(v.orders.length,1);assert.deepEqual(v.orders[0].person_ids,people);assert.equal(v.total_order_received_minor,100);assert.equal(v.total_accrual_minor,16);assert.equal(v.orders[0].contract_sha256,digest(order.data.contract));}
    records.push({case:'ACTUAL_MULTI_ARTIST_PURCHASE',order_id:order.id,listing_id:listing.id,person_ids:people,received_minor:100,mcn_accrual_minor:16,synthetic_payment_proof:true});
   });

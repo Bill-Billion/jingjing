@@ -84,4 +84,8 @@ function reversalPlan(lot,cumulativeRefund){
  const outstanding=desired-lot.reversed-(lot.debt_settled||0),expired=Math.min(lot.expired,outstanding),unspent=Math.min(remaining(lot),outstanding-expired);
  return {target:desired,growth_delta,expired,unspent,shortfall:outstanding-expired-unspent};
 }
-module.exports={DAY,MAX,integer,sum,rule,earnedPoints,refundTarget,maturity,membership,topupAllowed,remaining,available,reserve,growth,reversalPlan};
+function scoutRule(rule){
+ return rule.topup_threshold_minor===30000&&rule.membership_days===365&&
+   rule.growth_thresholds.length===5;
+}
+module.exports={scoutRule,DAY,MAX,integer,sum,rule,earnedPoints,refundTarget,maturity,membership,topupAllowed,remaining,available,reserve,growth,reversalPlan};

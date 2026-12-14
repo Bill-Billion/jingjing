@@ -115,9 +115,9 @@ void main() {
     final session = (await tester.runAsync(() => buyerSession(adapter)))!;
     await nav.openApp(tester, session,
         route: '/trade/record?recordId=$orderId');
-    await tester.scrollUntilVisible(find.text('订单记账收款'), 300,
+    await tester.scrollUntilVisible(find.text('订单已核销金额（含余额）'), 300,
         scrollable: find.byType(Scrollable).first);
-    expect(find.text('订单记账收款'), findsOneWidget);
+    expect(find.text('订单已核销金额（含余额）'), findsOneWidget);
     await tester.scrollUntilVisible(find.textContaining('测试渠道的记账不代表真实资金到账'), 300,
         scrollable: find.byType(Scrollable).first);
     expect(find.textContaining('渠道、环境及回执'), findsOneWidget);

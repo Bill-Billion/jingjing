@@ -9,7 +9,7 @@ test('adjacent artist and stock operations require current actor identity',{skip
  let db,server;const fixtures=[],records=[];
  try{
   await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
-  const S=await require('./helpers/stock-seed.cjs').seedStock(db),{seller,reviewer,outsider,trade}=S;
+  const S=await require('./helpers/stock-seed.cjs').seedStock(db,{approvedSelfSaleEnv:env}),{seller,reviewer,outsider,trade}=S;
   const parties=require('../src/modules/party/repository').createPartyRepository(db,{resolvePrincipal:S.resolvePrincipal});
   const org=await parties.createOrganization(outsider.ctx,{display_name:'synthetic organization actor',operation_key:key()});
   await db.execute("INSERT INTO party_capabilities(party_id,code,current_status) VALUES (?,'MCN','ACTIVE')",[org.party_id]);
@@ -94,6 +94,7 @@ test('adjacent artist and stock operations require current actor identity',{skip
   }
   await t.test('buyer identity recovery preserves the original order and contract',async()=>{assert.deepEqual(ok(await buyerCall('POST','/stock/checkout',checkoutBody,buyerKey)),order);assert.deepEqual(await trade.preparePayment(buyer.ctx,payInput,S.config),originalPayment);});
   await t.test('identity expiry cannot erase a trusted already received payment fact',async()=>{
+   await trade.claim(buyer.ctx,originalPayment.id,buyer.personal_party_id,'PAYMENT');
    await db.execute("UPDATE artist_people SET identity_valid_until='2020-01-01 00:00:00.000' WHERE id=?",[buyer.person.id]);
    try{await trade.applyPayment({...S.config,payment_id:originalPayment.id,currency:'CNY',amount_minor:100,transaction_id:'synthetic.'+originalPayment.id,status:'SUCCEEDED',product_id:null,app_account_token:null});const current=ok(await buyerCall('GET','/trade/records/'+order.id));assert.equal(current.data.financial.received_minor,100);assert.deepEqual(current.data.contract,order.data.contract);}
    finally{await db.execute("UPDATE artist_people SET identity_valid_until='2099-01-01 00:00:00.000' WHERE id=?",[buyer.person.id]);}

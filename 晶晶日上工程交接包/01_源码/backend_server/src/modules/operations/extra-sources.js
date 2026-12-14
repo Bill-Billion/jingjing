@@ -17,6 +17,13 @@ async function audience(tx,domain,key){
  if(domain==='ENGAGEMENT'){const r=await A.one(tx,'SELECT owner_party_id FROM engagement_records WHERE id=?',[key]);return r?.owner_party_id?[r.owner_party_id]:[];}
  if(domain==='AUDITION_MESSAGE'){const m=await require('../auditions/context').load(tx,key,'MESSAGE','FOR SHARE'),r=await require('../auditions/context').load(tx,m.parent_id,'BOOKING','FOR SHARE');return [...new Set([r.owner_party_id,r.counterparty_id].filter(Boolean))];}
  const m=await require('../gigs/context').load(tx,key,'COMMERCIAL_MESSAGE','FOR SHARE'); // Source fields come from a checked order, not the message payload alone.
- const raw=await A.one(tx,'SELECT * FROM trade_records WHERE id=?',[m.data.order_id]);const order=require('../gigs/context').checked(raw);return [...new Set([order.buyer_party_id,order.merchant_party_id,order.data.quote.commercial?.relation?.mcn_party_id].filter(Boolean))];
+ const raw=await A.one(tx,'SELECT * FROM trade_records WHERE id=?',[m.data.order_id]);if(!raw){
+  const link=await A.one(tx,'SELECT record_id FROM notice_case_conversations WHERE case_id=?',[m.data.order_id]);
+  if(link?.record_id!==m.parent_id)throw error('NOTIFICATION_NOT_FOUND',404);
+  const c=await require('../notices/context').load(tx,m.data.order_id,'CASE','FOR SHARE');
+  if(c.data.cooperation!=='MUTUAL_V3'||c.current_status==='CLOSED')throw error('NOTIFICATION_NOT_FOUND',404);
+  return [...new Set([c.owner_party_id,c.counterparty_id].filter(Boolean))];
+ }
+ const order=require('../gigs/context').checked(raw);return [...new Set([order.buyer_party_id,order.merchant_party_id,order.data.quote.commercial?.relation?.mcn_party_id].filter(Boolean))];
 }
 module.exports={domains,read,audience};

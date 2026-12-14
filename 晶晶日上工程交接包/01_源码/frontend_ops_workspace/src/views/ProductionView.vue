@@ -13,7 +13,7 @@ import { useProduction } from '@/composables/useProduction'
 import { ApiError, asApiError } from '@/api/client'
 import { listMembers } from '@/api/modules/account'
 import type { Member } from '@/api/types'
-import { listTrade, getTrade, money, tradeStatus, type TradeRecord } from '@/api/modules/trade'
+import { externalProductionReady, listTrade, getTrade, money, tradeStatus, type TradeRecord } from '@/api/modules/trade'
 import { getSupply, listSupply, validSupplyId, supplyStatus, type SupplyRecord, type MediaType, type SupplyAsset } from '@/api/modules/supply'
 import { listLicense, type LicenseRecord } from '@/api/modules/licensing'
 import { canDisplay } from '@/config/actions'
@@ -70,7 +70,12 @@ const productionLines=computed(()=>sourceOrder.value?.kind==='ORDER'&&!sourceOrd
 const selectedLine=computed(()=>productionLines.value.find(l=>l.line_id===form.line))
 const createValid=computed(()=>isOwner.value&&sourceOrder.value?.kind==='ORDER'&&!sourceOrder.value.data.quote.customization&&sourceOrder.value.merchant_party_id===session.selectedId&&selectedLine.value&&['OPEN','PARTIALLY_PAID','PAID'].includes(sourceOrder.value.current_status)&&[form.script,form.assignee,form.evidence].every(validSupplyId)&&(!form.license||validSupplyId(form.license))&&!!form.license===!!sourceOrder.value.data.quote.license_reservation_id&&form.purpose.trim()&&form.territory.trim()&&validConsents.value.length<=20&&validConsents.value.every(validSupplyId)&&new Set(validConsents.value).size===validConsents.value.length)
 const customProject=computed(()=>!!p.value?.data.specification.customization_delivery)
-const deliveryPaid=computed(()=>sourceOrder.value?.kind==='ORDER'&&['PAID','REWARD_FUNDED'].includes(sourceOrder.value.current_status)&&sourceOrder.value.data.financial.refunded_minor===0)
+const deliveryPaid=computed(()=>{
+ const order=sourceOrder.value
+ if(order?.kind!=='ORDER'||order.data.financial.refunded_minor!==0)return false
+ if(order.data.quote.commerce?.mode==='EXTERNAL_CONTRACT')return externalProductionReady(order)
+ return order.current_status==='PAID'||(order.current_status==='REWARD_FUNDED'&&order.data.quote.total_minor===0)
+})
 function stageAllowed(project:ProductionRecord,stage:Stage){
  if(!canStage(project,stage))return false
  if(!customProject.value)return true
@@ -84,6 +89,7 @@ function stageAllowed(project:ProductionRecord,stage:Stage){
  const trigger=fulfillment.value.terms.preview_payment_order==='SCRIPT_BEFORE_INTERIM'?'CUSTOMIZATION_SCRIPT_CONFIRMED':'CUSTOMIZATION_INTERIM_CONFIRMED'
  if(stage==='SAMPLE'&&trigger!=='CUSTOMIZATION_SCRIPT_CONFIRMED')return true
  const at=o.data.quote.installments.findIndex(i=>i.trigger===trigger)
+ if(o.data.quote.commerce?.mode==='EXTERNAL_CONTRACT')return externalProductionReady(o,at)
  return at>=0&&o.data.financial.net_minor>=o.data.quote.installments.slice(0,at+1).flatMap(i=>i.allocations).reduce((n,a)=>n+a.amount_minor,0)
 }
 const reviewChecklist=computed(()=>v.value?checkedReviewStage(v.value.data.stage,checks,customProject.value):null)

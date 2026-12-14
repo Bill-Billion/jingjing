@@ -3,7 +3,7 @@ const {digest}=require('../governance/content');
 const {error}=require('../party/policy');
 const A=require('../artists/context'),C=require('./context'),P=require('./policy');
 function checked(row){if(!row)return null;const data=A.parse(row.data_json);if(digest(data)!==row.data_sha256)throw error('STORED_CONTENT_MISMATCH',503);return {...row,data};}
-function kind(order){const q=order.data.quote;return q.stock_video?'STOCK':(q.audition||q.audition_supplement)?'AUDITION':q.customization&&!q.customization_change?'CUSTOMIZATION':q.commercial?'COMMERCIAL':null;}
+function kind(order){const q=order.data.quote;if(q.commerce?.mode==='EXTERNAL_CONTRACT')return null;return q.stock_video?'STOCK':(q.audition||q.audition_supplement)?'AUDITION':q.customization&&!q.customization_change?'CUSTOMIZATION':q.commercial?'COMMERCIAL':null;}
 // Called in the order-creation transaction, so later rule edits cannot rewrite the earning promise.
 async function bindOrder(tx,order){
  const category=kind(order);if(!category)return;

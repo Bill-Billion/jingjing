@@ -7,7 +7,7 @@ test('personal center uses original business permissions, real dates and indepen
  const name='jx_test_personal_'+randomBytes(6).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;
  try{
  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
- const seed=await require('./helpers/stock-seed.cjs').seedStock(db),{seller,buyer,outsider,buyer2}=seed;
+ const seed=await require('./helpers/stock-seed.cjs').seedStock(db,{approvedSelfSaleEnv:env}),{seller,buyer,outsider,buyer2}=seed;
  const listing=await seed.listing(),order=await seed.checkout(listing);await seed.payment(order);const listing2=await seed.listing(),order2=await seed.checkout(listing2);await seed.payment(order2);
  const parties=require('../src/modules/party/repository').createPartyRepository(db,{resolvePrincipal:seed.resolvePrincipal}),organization=await parties.createOrganization(buyer.ctx,{display_name:'Synthetic organization',operation_key:key()});
  assert.ok(organization.party_id);

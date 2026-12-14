@@ -200,21 +200,25 @@ async function main() {
   connection = await mysql.createConnection({ host: env.MYSQL_HOST, port: Number(env.MYSQL_PORT), user: env.MYSQL_USER, password: env.MYSQL_PASSWORD, database: env.MYSQL_DATABASE });
   await connection.query('CREATE DATABASE ' + mysql.escapeId(schema) + ' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin'); schemaCreated = true;
   db = await fromBackend('./src/infrastructure/database').openDatabase({ ...env, MYSQL_DATABASE: schema });
-  await fromBackend('./src/infrastructure/database/migrator').migrate(db);
+  const historical=await fromBackend('./test/helpers/v3-history.cjs').beginHistory(db,env);
   await makeMedia();
   const origins = [5211, 5212, 8779, 8780].flatMap(p => [`http://127.0.0.1:${p}`, `http://localhost:${p}`]);
   const storageFactory = () => ({ async put({ key, body, isPrivate }) {
     if (!storageAvailable) throw new Error('SYNTHETIC_STORAGE_UNAVAILABLE'); assert.equal(isPrivate, true); assert(Buffer.isBuffer(body));
     files.set(key, Buffer.from(body)); return { key, size: body.length, sha256: sha(body) };
   }, async getBuffer(key) { if (!storageAvailable) throw new Error('SYNTHETIC_STORAGE_UNAVAILABLE'); const b = files.get(key); return b && (evidenceIntact ? Buffer.from(b) : Buffer.concat([b, Buffer.from('synthetic-corruption')])); } });
-  const app = fromBackend('./src/http/account-api').createAccountApi({ db, secret: crypto.randomBytes(32).toString('base64'),
+  // Seed only authentic pre-236 obligations. Replace the in-process handler
+  // before starting the control channel or allowing any browser action.
+  const settings = { db, secret: crypto.randomBytes(32).toString('base64'),
     sms: { async call(operation, input) { assert.equal(operation, 'send'); assert(Object.values(phones).includes(input.phone)); sent.set(input.phone, input.code); return { accepted: true, provider_request_id: 'synthetic-pr20-local-only' }; } },
     artistIdentityProviderFactory: () => require('./support/synthetic-identity-provider.cjs')({
       namespace: 'synthetic.pr20.identity', allowedAccounts: () => [people.recipient?.accountId, people.payer?.accountId],
     }),
     supplyStorageFactory: storageFactory, supplyEnv: { NODE_ENV: 'test' }, governanceEnvironment: 'SANDBOX',
     tradeProvidersFactory: () => ({ get(code) { assert(providers); return providers.get(code); } }),
-    authSettings: { resendMs: 1000, phoneSendsPerHour: 1000, ipSendsPerHour: 1000, totalSendsPerHour: 1000, ipLoginsPerMinute: 1000 }, allowedOrigins: origins });
+    authSettings: { resendMs: 1000, phoneSendsPerHour: 1000, ipSendsPerHour: 1000, totalSendsPerHour: 1000, ipLoginsPerMinute: 1000 }, allowedOrigins: origins };
+  const predecessor = fromBackend('./test/helpers/v3-history.cjs').historicalBackend(env,schema);
+  let app = predecessor('./src/http/account-api').createAccountApi(settings);
   apiServer = http.createServer((req, res) => {
     res.setHeader('X-Test-Environment', 'isolated-pr20-synthetic-transports');
     const selected = responseLoss, route = new URL(req.url, apiUrl).pathname;
@@ -327,7 +331,7 @@ async function main() {
   assert(principal?.subject_ref);
   const hostingContext = {}, resolveHostingPrincipal = async ctx => ctx === hostingContext ? { subject_ref: principal.subject_ref } : null;
   const artistServices = fromBackend('./src/modules/artists/services').createArtistServices(db, { resolvePrincipal: resolveHostingPrincipal, merchantPartyId: payerOrganizationId });
-  const hostingTrade = fromBackend('./src/modules/trade/repository').createTradeRepository(db, { resolvePrincipal: resolveHostingPrincipal });
+  const hostingTrade = historical.writer('trade/repository','createTradeRepository',{ resolvePrincipal: resolveHostingPrincipal });
   const hostingBody = {
     previous_spec_id: null, title: 'PR20合成人物一个月托管', provider_party_id: payerOrganizationId, line_kind: 'OTHER', unit_minor: 2900, currency: 'CNY',
     product_profile: { version: 'V5', type: 'AVATAR_HOSTING' }, specification: { version: 'synthetic-v1', service_tier: '仅隔离合成托管', service: { kind: 'AVATAR_HOSTING', unit: 'AVATAR_MONTH', rule_version: 'V5-20261013', source_ref: 'synthetic:pr20-hosting', retry_limit: 0, hosting_months: 1, halo_level: null, failure_policy: 'REFUND_UNDELIVERED' }, deliverables: ['该合成人物一个月托管权益'], terms: '仅PR20隔离服务，不代表真实托管或自动扣款。' }
@@ -501,6 +505,8 @@ async function main() {
       await tx.execute('UPDATE party_memberships SET current_status=?,object_version=object_version+1,updated_at=CURRENT_TIMESTAMP(6) WHERE id=?',[state,m.id]);
       await tx.execute('INSERT INTO party_audit_events(id,party_id,actor_account_id,event_code,object_id,object_version,request_id) VALUES (?,?,?,?,?,?,?)',[key(),party,independentReviewer.accountId,enabled?'PR20_FIXTURE_MEMBERSHIP_RESTORED':'PR20_FIXTURE_MEMBERSHIP_REVOKED',m.id,m.object_version+1,key()]);});membershipEnabled=enabled;
   }
+  await historical.verifyArchivedOrders();
+  app = fromBackend('./src/http/account-api').createAccountApi(settings);
   controlServer=http.createServer(async(req,res)=>{
     res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');
     if(req.headers.origin||req.headers.authorization!==`Bearer ${controlToken}`){res.writeHead(403);res.end('{"error":"TEST_CONTROL_FORBIDDEN"}');return;}

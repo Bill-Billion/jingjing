@@ -4,6 +4,7 @@ const A=require('../artists/context'),C=require('./context'),P=require('./policy
 async function quote(tx,key){const r=await A.one(tx,"SELECT * FROM trade_records WHERE id=? AND kind='QUOTE' FOR UPDATE",[id(key)]);if(!r)throw error('TRADE_NOT_FOUND',404);return {...r,data:require('../production/customization-state').decode(r)};}
 function discounted(q,g,holdId){
  const t=g.data.template,original=structuredClone(q.data);
+ if(original.commerce&&original.commerce.mode!=='SELF_OPERATED')throw error('COUPON_QUOTE_NOT_ELIGIBLE',409);
  if(!['PRODUCTION_CREDIT','PRODUCTION_FREE','SERVICE_CREDIT'].includes(t.kind)||q.current_status!=='APPROVED'||q.buyer_party_id!==g.owner_party_id||original.transaction_model!=='PLATFORM_PRINCIPAL'||!original.customization||original.customization_change||original.cocreation||original.discount||original.channel==='APPLE')throw error('COUPON_QUOTE_NOT_ELIGIBLE',409);
  if(original.lines.length!==1||original.lines[0].quantity!==1||original.lines[0].product_profile?.type!=='PRIVATE_CUSTOMIZATION'||!t.production.spec_ids.includes(original.lines[0].spec_id))throw error('COUPON_PRODUCT_NOT_ELIGIBLE',409);
  if(original.total_minor<t.production.minimum_minor)throw error('COUPON_MINIMUM_NOT_MET',409);

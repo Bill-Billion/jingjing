@@ -1,0 +1,2710 @@
+{
+  "version": "2026-12-13 / PM04 V3 统筹全栈施工路由",
+  "baseline": "cb0cf0a9d6ae070fb1bbbc1b803591f32c1f3db3",
+  "requirements_file": "JJRS_151项需求差异_20261213_V3.json",
+  "requirements_sha256": "acb47206b079aadcdd42bf32b558e4c5c32282b27fdaded8709a35c3ffb3bfb1",
+  "status": "执行规划索引；默认后端Codex为本轮唯一全栈执行方，我们统筹设计和验收；未实际认领、未审计实现、未施工、未验收",
+  "note": "工作簇可重复关联；只作为既有151原ID的施工索引。V3 new_acceptance及历史证据原样保留。不新增任务分母、第二套CURRENT或验收通过项。S0/S1方案审查G1；S2集中全栈施工；S3由我们测试G2；S4由维护者合并G3；无额外异常直接S5接续API。",
+  "count": 151,
+  "impact_counts": {
+    "KEEP": 43,
+    "REVISE": 98,
+    "DEFER_NEW": 10
+  },
+  "original_status_counts": {
+    "NOT_RUN": 8,
+    "PARTIAL": 124,
+    "PASS": 19
+  },
+  "work_clusters": {
+    "D0": "S0/S1共同基线、代码差异、设计与契约（G1）",
+    "D1": "商品分型与自营普通支付",
+    "D2": "自营储值及星探",
+    "D3": "撮合试镜及会话",
+    "D4": "非标项目与制作",
+    "D5": "财务停用及历史兼容",
+    "D6": "积分运营与榜单",
+    "D7": "权利治理和既有服务",
+    "D8": "S2统一全栈自检及唯一候选（G2）",
+    "Q": "S3/S4由我们组织测试、维护者合并main（G3），随后S5"
+  },
+  "items": [
+    {
+      "id": "ACC-DEL-00.01",
+      "title": "共同起点",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "NOT_RUN",
+      "work_clusters": [
+        "D0",
+        "Q"
+      ],
+      "responsibility": "项目负责人/维护者组织；全栈Codex提供实际证据",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-00.02",
+      "title": "单一执行入口",
+      "action": "REVISE",
+      "rule_refs": [
+        "R10"
+      ],
+      "original_status": "NOT_RUN",
+      "work_clusters": [
+        "D0",
+        "Q"
+      ],
+      "responsibility": "项目负责人/维护者组织；全栈Codex提供实际证据",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-00.03",
+      "title": "历史范围映射",
+      "action": "REVISE",
+      "rule_refs": [
+        "R10"
+      ],
+      "original_status": "NOT_RUN",
+      "work_clusters": [
+        "D0",
+        "Q"
+      ],
+      "responsibility": "项目负责人/维护者组织；全栈Codex提供实际证据",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-00.04",
+      "title": "代码与材料隔离",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D0",
+        "Q"
+      ],
+      "responsibility": "项目负责人/维护者组织；全栈Codex提供实际证据",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-01.01",
+      "title": "同号多业务",
+      "action": "REVISE",
+      "rule_refs": [
+        "R01",
+        "R02",
+        "R03"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D1",
+        "D2",
+        "D3",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-01.02",
+      "title": "三端隔离",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-01.03",
+      "title": "成员失权",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-01.04",
+      "title": "企业代办",
+      "action": "REVISE",
+      "rule_refs": [
+        "R03"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-02.01",
+      "title": "真实身份和年龄",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R03",
+        "R09"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D1",
+        "D2",
+        "D3",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-02.02",
+      "title": "光环申请",
+      "action": "REVISE",
+      "rule_refs": [
+        "R03"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D1",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-02.03",
+      "title": "补件与到期",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-02.04",
+      "title": "代理及监护",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-03.01",
+      "title": "演员与造型分离",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-03.02",
+      "title": "创建真实结果",
+      "action": "REVISE",
+      "rule_refs": [
+        "R07"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-03.03",
+      "title": "托管权益",
+      "action": "REVISE",
+      "rule_refs": [
+        "R07"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-03.04",
+      "title": "造型底板与授权",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-04.01",
+      "title": "公开投影",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-04.02",
+      "title": "城市与位置",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-04.03",
+      "title": "筛选与匹配",
+      "action": "REVISE",
+      "rule_refs": [
+        "R08"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D6",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-04.04",
+      "title": "详情与邀约",
+      "action": "REVISE",
+      "rule_refs": [
+        "R04"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D3",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-05.01",
+      "title": "商品分型",
+      "action": "REVISE",
+      "rule_refs": [
+        "R01"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D1"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-05.02",
+      "title": "供给上架",
+      "action": "REVISE",
+      "rule_refs": [
+        "R01",
+        "R07"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D1"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-05.03",
+      "title": "许可明示",
+      "action": "REVISE",
+      "rule_refs": [
+        "R01",
+        "R07"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D1"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-05.04",
+      "title": "CMS内容",
+      "action": "REVISE",
+      "rule_refs": [
+        "R01",
+        "R02"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D1",
+        "D2"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-06.01",
+      "title": "现货独立路径",
+      "action": "REVISE",
+      "rule_refs": [
+        "R01"
+      ],
+      "original_status": "PASS",
+      "work_clusters": [
+        "D1"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-06.02",
+      "title": "发放幂等",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02"
+      ],
+      "original_status": "PASS",
+      "work_clusters": [
+        "D1",
+        "D2",
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-06.03",
+      "title": "下载与许可",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PASS",
+      "work_clusters": [
+        "D1"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-06.04",
+      "title": "交付时序",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R09"
+      ],
+      "original_status": "PASS",
+      "work_clusters": [
+        "D1"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-07.01",
+      "title": "类型化付款计划",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R05"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D1",
+        "D2",
+        "D4"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-07.02",
+      "title": "真实收银接线",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02"
+      ],
+      "original_status": "NOT_RUN",
+      "work_clusters": [
+        "D1",
+        "D2"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-07.03",
+      "title": "补差与订单变更",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R05"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D1",
+        "D2",
+        "D4",
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-07.04",
+      "title": "退款补救",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R09"
+      ],
+      "original_status": "PASS",
+      "work_clusters": [
+        "D1",
+        "D2",
+        "D5",
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-08.01",
+      "title": "两层计算",
+      "action": "DEFER_NEW",
+      "rule_refs": [
+        "R02"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "暂停新增；后端所有写路径及任务关闭、前端禁用且历史可查；保留旧义务和退款，S3验禁止绕过与历史保护",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-08.02",
+      "title": "双重校验更新",
+      "action": "DEFER_NEW",
+      "rule_refs": [
+        "R02"
+      ],
+      "original_status": "PASS",
+      "work_clusters": [
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "暂停新增；后端所有写路径及任务关闭、前端禁用且历史可查；保留旧义务和退款，S3验禁止绕过与历史保护",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-08.03",
+      "title": "历史隔离",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02"
+      ],
+      "original_status": "PASS",
+      "work_clusters": [
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-08.04",
+      "title": "资金事实",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2",
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-09.01",
+      "title": "可约与报价",
+      "action": "REVISE",
+      "rule_refs": [
+        "R04"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D3"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-09.02",
+      "title": "先付后接拒",
+      "action": "REVISE",
+      "rule_refs": [
+        "R04"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D3"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-09.03",
+      "title": "履约与素材",
+      "action": "REVISE",
+      "rule_refs": [
+        "R04"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D3"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-09.04",
+      "title": "异常与安全",
+      "action": "REVISE",
+      "rule_refs": [
+        "R04",
+        "R09"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D3"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-10.01",
+      "title": "六类结构",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D3"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-10.02",
+      "title": "权限矩阵",
+      "action": "REVISE",
+      "rule_refs": [
+        "R03"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2",
+        "D3",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-10.03",
+      "title": "通告非订单",
+      "action": "REVISE",
+      "rule_refs": [
+        "R03",
+        "R04"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2",
+        "D3"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-10.04",
+      "title": "周期与历史",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D3"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-11.01",
+      "title": "单向提交",
+      "action": "REVISE",
+      "rule_refs": [
+        "R04"
+      ],
+      "original_status": "PASS",
+      "work_clusters": [
+        "D3"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-11.02",
+      "title": "三类投稿",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PASS",
+      "work_clusters": [
+        "D3"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-11.03",
+      "title": "客服接管",
+      "action": "REVISE",
+      "rule_refs": [
+        "R04"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D3"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-11.04",
+      "title": "关闭与通知",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D3"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-12.01",
+      "title": "成立条件",
+      "action": "REVISE",
+      "rule_refs": [
+        "R04"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D3",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-12.02",
+      "title": "消息能力",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D3"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-12.03",
+      "title": "风控与归档",
+      "action": "REVISE",
+      "rule_refs": [
+        "R04",
+        "R09"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D3"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-12.04",
+      "title": "通知复用",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D3"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-13.01",
+      "title": "停新不删旧",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PASS",
+      "work_clusters": [
+        "D4",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-13.02",
+      "title": "商务入库",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PASS",
+      "work_clusters": [
+        "D4",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-13.03",
+      "title": "版本用途",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D4",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-13.04",
+      "title": "非标权限",
+      "action": "REVISE",
+      "rule_refs": [
+        "R01",
+        "R07"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D4",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-14.01",
+      "title": "按品类动态",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PASS",
+      "work_clusters": [
+        "D4"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-14.02",
+      "title": "草稿及补件",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PASS",
+      "work_clusters": [
+        "D4"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-14.03",
+      "title": "隐私关系",
+      "action": "REVISE",
+      "rule_refs": [
+        "R07"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D4",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-14.04",
+      "title": "需求不等付款",
+      "action": "REVISE",
+      "rule_refs": [
+        "R01",
+        "R05"
+      ],
+      "original_status": "PASS",
+      "work_clusters": [
+        "D4"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-15.01",
+      "title": "生产边界",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PASS",
+      "work_clusters": [
+        "D4"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-15.02",
+      "title": "复用制作核心",
+      "action": "REVISE",
+      "rule_refs": [
+        "R05"
+      ],
+      "original_status": "PASS",
+      "work_clusters": [
+        "D4"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-15.03",
+      "title": "关键节点",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R05"
+      ],
+      "original_status": "PASS",
+      "work_clusters": [
+        "D4",
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-15.04",
+      "title": "交付与返修",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PASS",
+      "work_clusters": [
+        "D4"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-16.01",
+      "title": "一人多角色去重",
+      "action": "REVISE",
+      "rule_refs": [
+        "R05"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D4"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-16.02",
+      "title": "人数与开工",
+      "action": "REVISE",
+      "rule_refs": [
+        "R05"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D4"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-16.03",
+      "title": "20人权益",
+      "action": "REVISE",
+      "rule_refs": [
+        "R05",
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D4",
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-16.04",
+      "title": "失败和退出",
+      "action": "REVISE",
+      "rule_refs": [
+        "R05",
+        "R09"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D4",
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-17.01",
+      "title": "四类余额分开",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2",
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-17.02",
+      "title": "充值与消费",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R03",
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2",
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-17.03",
+      "title": "会员年",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R03"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-17.04",
+      "title": "退款与限额",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R09"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2",
+        "D5",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-18.01",
+      "title": "事件唯一",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2",
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-18.02",
+      "title": "可用与成长",
+      "action": "REVISE",
+      "rule_refs": [
+        "R03",
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2",
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-18.03",
+      "title": "期限及来源",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2",
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-18.04",
+      "title": "冲回与负债",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R03",
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2",
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-19.01",
+      "title": "三维分离",
+      "action": "REVISE",
+      "rule_refs": [
+        "R03",
+        "R08"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-19.02",
+      "title": "城市与六榜",
+      "action": "REVISE",
+      "rule_refs": [
+        "R08"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-19.03",
+      "title": "买家榜",
+      "action": "REVISE",
+      "rule_refs": [
+        "R03",
+        "R08"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2",
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-19.04",
+      "title": "推广预留",
+      "action": "REVISE",
+      "rule_refs": [
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-20.01",
+      "title": "归因",
+      "action": "DEFER_NEW",
+      "rule_refs": [
+        "R02",
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D6",
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "暂停新增；后端所有写路径及任务关闭、前端禁用且历史可查；保留旧义务和退款，S3验禁止绕过与历史保护",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-20.02",
+      "title": "费率",
+      "action": "DEFER_NEW",
+      "rule_refs": [
+        "R02",
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D6",
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "暂停新增；后端所有写路径及任务关闭、前端禁用且历史可查；保留旧义务和退款，S3验禁止绕过与历史保护",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-20.03",
+      "title": "结佣",
+      "action": "DEFER_NEW",
+      "rule_refs": [
+        "R02",
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D6",
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "暂停新增；后端所有写路径及任务关闭、前端禁用且历史可查；保留旧义务和退款，S3验禁止绕过与历史保护",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-20.04",
+      "title": "逆向",
+      "action": "DEFER_NEW",
+      "rule_refs": [
+        "R02",
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D6",
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "暂停新增；后端所有写路径及任务关闭、前端禁用且历史可查；保留旧义务和退款，S3验禁止绕过与历史保护",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-21.01",
+      "title": "奖项版本",
+      "action": "DEFER_NEW",
+      "rule_refs": [
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "暂停新增；后端所有写路径及任务关闭、前端禁用且历史可查；保留旧义务和退款，S3验禁止绕过与历史保护",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-21.02",
+      "title": "300与2700",
+      "action": "DEFER_NEW",
+      "rule_refs": [
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "暂停新增；后端所有写路径及任务关闭、前端禁用且历史可查；保留旧义务和退款，S3验禁止绕过与历史保护",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-21.03",
+      "title": "十连保底",
+      "action": "DEFER_NEW",
+      "rule_refs": [
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "暂停新增；后端所有写路径及任务关闭、前端禁用且历史可查；保留旧义务和退款，S3验禁止绕过与历史保护",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-21.04",
+      "title": "真实奖品",
+      "action": "REVISE",
+      "rule_refs": [
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-22.01",
+      "title": "固定兑换",
+      "action": "REVISE",
+      "rule_refs": [
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-22.02",
+      "title": "收银适用",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R05",
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2",
+        "D4",
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-22.03",
+      "title": "锁券退款",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2",
+        "D5",
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-22.04",
+      "title": "奖品履行",
+      "action": "REVISE",
+      "rule_refs": [
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-23.01",
+      "title": "隐私请求",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-23.02",
+      "title": "撤回实际影响",
+      "action": "REVISE",
+      "rule_refs": [
+        "R07"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-23.03",
+      "title": "年龄与消费",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R09"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D1",
+        "D2",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-23.04",
+      "title": "偏好与申诉",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-24.01",
+      "title": "默认私有",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-24.02",
+      "title": "多模态审核",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-24.03",
+      "title": "标识完整",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-24.04",
+      "title": "治理证据",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R07",
+        "R09"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D0",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-25.01",
+      "title": "管理不所有",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D3",
+        "D5",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-25.02",
+      "title": "批量经营",
+      "action": "REVISE",
+      "rule_refs": [
+        "R01",
+        "R04"
+      ],
+      "original_status": "PASS",
+      "work_clusters": [
+        "D1",
+        "D3",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-25.03",
+      "title": "解除与历史",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R07"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D5",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-25.04",
+      "title": "经营看板",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R08"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D5",
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-26.01",
+      "title": "按职责待办",
+      "action": "REVISE",
+      "rule_refs": [
+        "R05"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D4",
+        "D5",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-26.02",
+      "title": "配置发布",
+      "action": "REVISE",
+      "rule_refs": [
+        "R01",
+        "R02",
+        "R03",
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D1",
+        "D2",
+        "D5",
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-26.03",
+      "title": "真实进度",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R10"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D1",
+        "D2",
+        "D5",
+        "D8"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-26.04",
+      "title": "数据与审计",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R08"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2",
+        "D5",
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-27.01",
+      "title": "非标参与",
+      "action": "REVISE",
+      "rule_refs": [
+        "R01",
+        "R05"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D3",
+        "D4",
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-27.02",
+      "title": "角色绑定",
+      "action": "REVISE",
+      "rule_refs": [
+        "R05",
+        "R07"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D4",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-27.03",
+      "title": "发行真实性",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D4"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-27.04",
+      "title": "未来收入",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D4",
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-28.01",
+      "title": "导航和深链",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R03",
+        "R10"
+      ],
+      "original_status": "NOT_RUN",
+      "work_clusters": [
+        "D1",
+        "D2",
+        "D3",
+        "D4",
+        "D8"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-28.02",
+      "title": "同步规范测试",
+      "action": "REVISE",
+      "rule_refs": [
+        "R10"
+      ],
+      "original_status": "NOT_RUN",
+      "work_clusters": [
+        "D0",
+        "D8"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-28.03",
+      "title": "原型修复",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D8"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-28.04",
+      "title": "状态与视觉",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R03",
+        "R10"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D1",
+        "D2",
+        "D3",
+        "D4",
+        "D5",
+        "D6",
+        "D8"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-29.01",
+      "title": "场景不按页数",
+      "action": "REVISE",
+      "rule_refs": [
+        "R10"
+      ],
+      "original_status": "NOT_RUN",
+      "work_clusters": [
+        "Q"
+      ],
+      "responsibility": "项目负责人/维护者组织；全栈Codex提供实际证据",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-29.02",
+      "title": "迁移和恢复",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D0",
+        "D5",
+        "Q"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-29.03",
+      "title": "供应商验证",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R07",
+        "R09"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D1",
+        "D2",
+        "D7",
+        "Q"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-29.04",
+      "title": "发布边界",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "Q"
+      ],
+      "responsibility": "项目负责人/维护者组织；全栈Codex提供实际证据",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "E2E-01",
+      "title": "现货购买与许可",
+      "action": "REVISE",
+      "rule_refs": [
+        "R01",
+        "R02"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D1",
+        "D2",
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "E2E-02",
+      "title": "定制制作",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R05"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D1",
+        "D4",
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "E2E-03",
+      "title": "试镜",
+      "action": "REVISE",
+      "rule_refs": [
+        "R04",
+        "R09"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D3"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "E2E-04",
+      "title": "通告投稿及会话",
+      "action": "REVISE",
+      "rule_refs": [
+        "R03",
+        "R04"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2",
+        "D3"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "E2E-05",
+      "title": "共创",
+      "action": "REVISE",
+      "rule_refs": [
+        "R05",
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D4",
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "E2E-06",
+      "title": "积分制作金及退款",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2",
+        "D6",
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "E2E-07",
+      "title": "抽奖",
+      "action": "DEFER_NEW",
+      "rule_refs": [
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D6",
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "暂停新增；后端所有写路径及任务关闭、前端禁用且历史可查；保留旧义务和退款，S3验禁止绕过与历史保护",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "E2E-08",
+      "title": "充值会员成长",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R03",
+        "R06",
+        "R09"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2",
+        "D5",
+        "D6",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "E2E-09",
+      "title": "曝光与月冠军",
+      "action": "REVISE",
+      "rule_refs": [
+        "R06",
+        "R08"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "E2E-10",
+      "title": "MCN换绑与结算",
+      "action": "REVISE",
+      "rule_refs": [
+        "R01",
+        "R02",
+        "R04"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D3",
+        "D5",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "E2E-11",
+      "title": "撤权删除与隐私",
+      "action": "REVISE",
+      "rule_refs": [
+        "R07"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "E2E-12",
+      "title": "非标参演与发行",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R05"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D4",
+        "D5",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "ACC-DEL-19.05",
+      "title": "月冠军投票、复合评分和奖励兑现",
+      "action": "REVISE",
+      "rule_refs": [
+        "R06",
+        "R08"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "TASK-01",
+      "title": "新商品及试镜准入",
+      "action": "REVISE",
+      "rule_refs": [
+        "R01",
+        "R04"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D1",
+        "D3"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "TASK-02",
+      "title": "机构逐人授权",
+      "action": "REVISE",
+      "rule_refs": [
+        "R01",
+        "R07"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D1",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "TASK-03",
+      "title": "商品修订与双审",
+      "action": "REVISE",
+      "rule_refs": [
+        "R01",
+        "R07"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D1",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "TASK-04",
+      "title": "本人删除请求",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "TASK-05",
+      "title": "媒体展示与缓存",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "TASK-06",
+      "title": "机构资料与通告",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D3",
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "TASK-07",
+      "title": "城市搜索与定位",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "TASK-08",
+      "title": "足迹收藏",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "TASK-09",
+      "title": "反馈举报",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7",
+        "D3"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "TASK-10",
+      "title": "消息未读",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D3"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "TASK-11",
+      "title": "合同作品收入聚合",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "TASK-12",
+      "title": "票据开具与更正",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D5"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "TASK-13",
+      "title": "换号及申诉",
+      "action": "KEEP",
+      "rule_refs": [],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "原要求继续适用；按实际相交的代码及安全风险复核，不重派无关开发",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "TASK-14",
+      "title": "积分累计和冲回",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R03",
+        "R06"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D2",
+        "D6"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "TASK-15",
+      "title": "故事与共创",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R05"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D4"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "TASK-16",
+      "title": "供应商隔离与样片",
+      "action": "REVISE",
+      "rule_refs": [
+        "R02",
+        "R07"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "D7",
+        "D8"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "TASK-17",
+      "title": "12条链及端侧恢复",
+      "action": "REVISE",
+      "rule_refs": [
+        "R10"
+      ],
+      "original_status": "PARTIAL",
+      "work_clusters": [
+        "Q",
+        "D8"
+      ],
+      "responsibility": "同一全栈Codex负责后端/契约及前端设计实现；我们统筹审查和最终测试，维护者控制合并",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    },
+    {
+      "id": "TASK-18",
+      "title": "候选发布及恢复",
+      "action": "REVISE",
+      "rule_refs": [
+        "R10"
+      ],
+      "original_status": "NOT_RUN",
+      "work_clusters": [
+        "Q"
+      ],
+      "responsibility": "项目负责人/维护者组织；全栈Codex提供实际证据",
+      "execution_boundary": "按V3同ID新验收语义核实际缺口；单一候选修订服务端、契约及相关页面；S3定向重验",
+      "acceptance_reference": "同ID的V3 new_acceptance；未改部分沿原有效要求",
+      "implementation_result": null,
+      "new_acceptance_result": null
+    }
+  ]
+}

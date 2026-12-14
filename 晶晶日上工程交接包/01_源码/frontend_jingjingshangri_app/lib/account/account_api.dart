@@ -284,7 +284,18 @@ class AccountApi {
         key: method == 'POST' ? _newKey() : null);
   }
 
+  static const jointCheckout = bool.fromEnvironment('CLIENT_TEST_ONLY') &&
+      String.fromEnvironment('JX_ACCOUNT_API_URL') == 'http://127.0.0.1:54418';
+  bool get isolatedStockCheckout => jointCheckout && isolatedCommerce;
+
   String get transferEndpoint => _dio.options.baseUrl;
+
+  // A server-side simulation capability is also required. This never enables a real provider.
+  bool get isolatedCommerce {
+    final uri = Uri.tryParse(transferEndpoint);
+    return !const bool.fromEnvironment('dart.vm.product') &&
+        uri?.scheme=='http' && const {'localhost','127.0.0.1'}.contains(uri?.host);
+  }
 
   Future<Map<String, dynamic>> request(
     String method,
