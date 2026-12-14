@@ -144,7 +144,9 @@ test('privacy responses require the actual reviewed files before publication',{s
   const materialId=cast.look.data.material_asset_ids[0],foreignMaterialId=foreignCast.look.data.material_asset_ids[0];
   let refund=await S.trade.requestRefund(buyer.ctx,{party_id:buyer.personal_party_id,payment_id:payment.id,allocations:[{line_id:'film',amount_minor:500}],reason:'Synthetic copy partial refund',operation_key:key()});
   refund=await S.reviewTrade(refund);await S.trade.claim(reviewer.ctx,refund.id,null,'REFUND');
-  await S.trade.applyRefund(refund.id,{provider:'ALIPAY',environment:'SANDBOX',app_id:'synthetic.app',merchant_id:'synthetic.merchant',config_revision:'r04',refund_id:refund.id,payment_id:payment.id,transaction_id:refund.data.transaction_id,currency:'CNY',amount_minor:500,status:'SUCCEEDED'});
+  const invalidReceipt={provider:'ALIPAY',environment:'SANDBOX',app_id:'synthetic.app',merchant_id:'synthetic.merchant',config_revision:'r04',refund_id:refund.id,payment_id:payment.id,transaction_id:refund.data.transaction_id,currency:'CNY',amount_minor:500,status:'SUCCEEDED'};
+  await assert.rejects(S.trade.applyRefund(refund.id,invalidReceipt),{code:'REFUND_PROOF_MISMATCH'});
+  await S.trade.applyRefund(refund.id,{...invalidReceipt,app_id:payment.data.app_id,merchant_id:payment.data.merchant_id});
   const content=await S.upload(buyer,'WORK_CONTENT'),foreignContent=await S.upload(outsider,'WORK_CONTENT');
   let r=ok(await call('POST','/requests',buyer,{type:'COPY',scopes:['ARTIST_MATERIALS','CONTENT','TRANSACTIONS','CONTRACTS'],details:'Synthetic single-request material and trade fulfillment'}));
   const requestId=r.id,read=suffix=>call('GET','/operations/requests/'+requestId+suffix,producer);

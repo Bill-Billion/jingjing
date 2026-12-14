@@ -167,6 +167,40 @@ test('V3 commerce admission and prepaid sources in isolated MySQL',{skip:!proces
    assert.equal(final.membership.renewal_credit_minor,29900);
    assert.equal((await C.rows(db,party,'RECHARGE_REFUND_RECEIPT')).length,1);
   });
+  await t.test('ordinary self-sale grants once, streams only to its buyer and revokes after verified refund',async()=>{
+   const record=()=>stock.purchased(buyer.ctx,{party_id:party,order_id:own.id});
+   const content=async who=>fetch(base+'/stock/purchases/'+own.id+'/content',{
+    headers:{Authorization:'Bearer '+who.token,'X-Acting-Party':who.personal_party_id}});
+   const purchase=await record();
+   assert.equal(purchase.data.status,'ACTIVE');
+   assert.equal(purchase.data.license.scope,'PERSONAL_NONCOMMERCIAL');
+   const [grants]=await db.execute("SELECT id FROM stock_audit WHERE record_id=? AND event_code='STOCK_LICENSE_GRANTED'",[own.id]);
+   assert.equal(grants.length,1);
+   const denied=await content(buyer2);
+   assert.ok([403,404].includes(denied.status));await denied.arrayBuffer();
+   const allowed=await content(buyer);
+   assert.equal(allowed.status,200);
+   assert.deepEqual(Buffer.from(await allowed.arrayBuffer()),Buffer.from('synthetic full video bytes NOT PLAYABLE'));
+   const c=await stock.openCase(buyer.ctx,{party_id:party,order_id:own.id,expected_version:(await record()).object_version,
+    kind:'RIGHTS_DISPUTE',reason:'synthetic disputed use',operation_key:key()});
+   await stock.resolveCase(reviewer.ctx,{order_id:own.id,expected_version:c.object_version,case_id:c.data.current_case_id,
+    decision:'REFUND',reason:'synthetic independent resolution',operation_key:key()});
+   const r=await trade.requestRefund(buyer.ctx,{party_id:party,payment_id:ordinary.id,
+    allocations:[{line_id:'stock',amount_minor:9900}],reason:'approved case',operation_key:key()});
+   await trade.review(reviewer.ctx,{record_id:r.id,expected_version:r.object_version,decision:'APPROVED',
+    reason:'synthetic independent approval',operation_key:key()});
+   assert.equal((await record()).data.status,'REFUND_REQUIRED');
+   await service.executeRefund(reviewer.ctx,{record_id:r.id});
+   await sim.choose(reviewer.ctx,{record_id:r.id,party_id:null,state:'SUCCEEDED'});
+   for(let i=0;i<2;i++)await service.reconcileRefund(buyer.ctx,{record_id:r.id,party_id:party});
+   assert.equal((await record()).data.status,'REVOKED');
+   const blocked=await content(buyer);
+   assert.equal((await blocked.json()).error.code,'STOCK_LICENSE_NOT_ACTIVE');
+   const settled=await trade.read(buyer.ctx,{party_id:party,record_id:own.id});
+   assert.equal(settled.accounting.channel_net_minor,0);
+   assert.equal(settled.data.financial.refunded_minor,9900);
+   assert.equal((await summary()).available_balance_minor,29900);
+  });
   const dest=path.resolve(__dirname,'../../../..','.local/v3-http.json');
   await fs.mkdir(path.dirname(dest),{recursive:true});await fs.writeFile(dest,JSON.stringify({synthetic_only:true,cases:fixtures}));
   const finance=require('../src/modules/settlement/context').context(db,{resolvePrincipal:S.resolvePrincipal});
