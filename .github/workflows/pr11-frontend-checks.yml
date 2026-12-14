@@ -282,7 +282,16 @@ jobs:
           JX_MYSQL_TEST_ENV_FILE: ${{ github.workspace }}/.local/ci-mysql/test-env.json
           JX_PR39_COUPON_TEST: '1'
         run: node scripts/pr39-manual-video-browser-check.mjs
-      - name: 新商单供给分成与原订单规则网页闭环
+      - name: 只读提取 235 版历史订单夹具所需的旧代码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: cb0cf0a9d6ae070fb1bbbc1b803591f32c1f3db3
+          persist-credentials: false
+          path: 晶晶日上工程交接包/01_源码/backend_server/.local/pm04-235
+          sparse-checkout: |
+            晶晶日上工程交接包/01_源码/backend_server/src
+            晶晶日上工程交接包/01_源码/backend_server/migrations
+      - name: 历史商单退款与原订单规则升级网页闭环
         working-directory: ${{ github.workspace }}
         env:
           JX_MYSQL_TEST_ENV_FILE: ${{ github.workspace }}/.local/ci-mysql/test-env.json

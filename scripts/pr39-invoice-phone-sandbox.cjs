@@ -46,7 +46,7 @@ async function main() {
     control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});
     await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');created=true;
     db=await from('src/infrastructure/database').openDatabase({...env,MYSQL_DATABASE:name});await from('src/infrastructure/database/migrator').migrate(db);alive();
-    const S=await from('test/helpers/stock-seed.cjs').seedStock(db);
+    const S=await from('test/helpers/stock-seed.cjs').seedStock(db,{approvedSelfSaleEnv:env});
     const {buyer,seller,reviewer:handler,outsider:verifier,buyer2:other}=S;
     const grant=async(user,action,enabled=true)=>{
       const [[old]]=await db.execute('SELECT object_version FROM governance_operator_grants WHERE account_id=? AND action_code=?',[user.account_id,action]);
