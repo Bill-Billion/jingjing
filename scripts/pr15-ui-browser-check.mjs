@@ -95,7 +95,7 @@ async function run() {
     const p = seller.page; await go(p, '/trade/specifications/new')
     await field(p, '商品名称').fill('浏览器服务规格 ' + suffix + '（合成）')
     await field(p, '实际提供方主体编号').fill(seller.personalPartyId)
-    await field(p, '服务明细类型').selectOption('OTHER')
+    await field(p, '服务明细类型').selectOption('PRODUCTION')
     await field(p, '服务单价（人民币分）').fill('6000')
     await field(p, '服务档位').fill('明确合成服务档位')
     await field(p, '规格版本').fill('browser.1')
@@ -117,7 +117,7 @@ async function run() {
     await field(p, '关联明细编号').selectOption('first-line'); await field(p, '本期分摊金额').fill('60.00')
     await p.getByRole('button', { name: '添加分摊', exact: true }).click()
     await field(p, '关联明细编号').nth(1).selectOption('second-line'); await field(p, '本期分摊金额').nth(1).fill('120.00')
-    await field(p, '交易责任方式').selectOption('DIRECT_SUPPLIER'); await field(p, '支付渠道').selectOption('ALIPAY')
+    await field(p, '交易责任方式').selectOption('DIRECT_SUPPLIER'); await p.getByTestId('trade-quote-channel').selectOption('EXTERNAL')
     await field(p, '报价截止时间').fill('2099-01-01T18:00'); await field(p, '支付窗口（分钟）').fill('30')
     await shot(p, 'quote-form-desktop')
     const r = post(p, '/quotes'); await p.getByRole('button', { name: '提交报价审核', exact: true }).click(); quote = await data(await r)
@@ -132,6 +132,9 @@ async function run() {
     const observe = r => { if (r.method() === 'POST' && r.url().endsWith('/acceptance')) seen.push({ key: r.headers()['idempotency-key'], body: r.postData() }) }; p.on('request', observe)
     await p.evaluate(() => { const original = Response.prototype.text; Response.prototype.text = async function () { const t = await original.call(this); if (this.url.endsWith('/acceptance')) { Response.prototype.text = original; throw new TypeError('synthetic disconnect after real order commit') } return t } })
     const r = post(p, '/quotes/' + quote.id + '/acceptance'); await p.getByRole('button', { name: '确认报价并建立订单', exact: true }).click(); order = await data(await r)
+    assert.equal(order.data.quote.commerce.mode,'EXTERNAL_CONTRACT')
+    assert.equal(order.data.quote.channel,'EXTERNAL')
+    assert.equal(order.data.financial.received_minor,0)
     assert.equal(order.current_status, 'OPEN'); assert.equal(order.data.contract.signing_method, 'NOT_SIGNED')
     await p.getByRole('button', { name: '先核对原记录', exact: true }).waitFor()
     await ensureWorkspaceNavigation(p); await p.locator('.workspace-nav').getByRole('link', { name: '我的作品', exact: true }).click()
@@ -139,6 +142,27 @@ async function run() {
     await p.getByRole('button', { name: '先核对原记录', exact: true }).click(); await p.waitForURL('**/trade/orders/' + order.id)
     assert.equal(seen.length, 1); assert.deepEqual(JSON.parse(seen[0].body), { quote_sha256: quote.content_sha256 }); p.off('request', observe)
     await p.getByText('合同内容已保存，尚未签署', { exact: false }).first().waitFor(); await shot(p, 'order-desktop')
+  })
+  await check('第三方合同不代收，自营制作单另行核对签约主体与三期金额', async () => {
+    const external = order
+    const p = buyer.page
+    await go(p,'/trade/orders/'+external.id)
+    assert.equal(await p.locator('a[href^="/trade/payments/new"]').count(),0)
+    const self = await control('/self-quote')
+    await go(p,'/trade/quotes/'+self.id)
+    await field(p,'我已核对本报价的服务').check()
+    const result=post(p,'/quotes/'+self.id+'/acceptance')
+    await p.getByRole('button',{name:'确认报价并建立订单',exact:true}).click()
+    order=await data(await result)
+    assert.notEqual(order.id,external.id)
+    assert.equal(order.data.quote.commerce.mode,'SELF_OPERATED')
+    assert.equal(order.data.quote.commerce.payee_party_id,state.organizationId)
+    assert.equal(order.data.quote.commerce.responsible_party_id,state.organizationId)
+    assert.equal(order.data.quote.lines[0].spec_id,state.records.publishedSpec.id)
+    assert.deepEqual(order.data.quote.installments.map(x=>x.allocations[0].amount_minor),[18000,24000,18000])
+    assert.equal(order.data.financial.received_minor,0)
+    evidenceRecords.external_contract={order_id:external.id,received_minor:0}
+    evidenceRecords.self_order={order_id:order.id,spec_id:state.records.publishedSpec.id}
   })
   if (testUnverifiedLegacy) await check('实名复核失效后仍可核对本人已发出的旧付款，不另建付款', async () => {
     assert.equal((await control('/synthetic-reject-buyer')).status, 'REJECTED')
@@ -158,7 +182,7 @@ async function run() {
   await check(testUnverifiedLegacy ? '实名复核失效拦截新付款；重新核验后付款503保留原请求并同编号恢复' : '付款实际503保留原请求；核对列表再同编号重试，返回UNKNOWN原付款', async () => {
     const p = buyer.page, seen = []; await go(p, '/trade/payments/new')
     await p.getByTestId('trade-order-id').fill(order.id); await p.getByRole('button', { name: '读取原订单', exact: true }).click()
-    await p.getByTestId('trade-installment').selectOption('browser-first'); await shot(p, 'payment-create-desktop')
+    await p.getByTestId('trade-installment').selectOption('first'); await shot(p, 'payment-create-desktop')
     const observe = r => { if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/v1/trade/payments') seen.push({ key: r.headers()['idempotency-key'], body: r.postData() }) }; p.on('request', observe)
     if (testUnverifiedLegacy) {
       // The new preview requires an adult identity. First verify the actual
@@ -180,7 +204,7 @@ async function run() {
         preview_code: 'VERIFIED_ADULT_REQUIRED', policy_configured: protectionStatus.configured }
       assert.equal((await control('/synthetic-verify-buyer')).status, 'VERIFIED')
       await go(p, '/trade/payments/new'); await p.getByTestId('trade-order-id').fill(order.id)
-      await p.getByRole('button', { name: '读取原订单', exact: true }).click(); await p.getByTestId('trade-installment').selectOption('browser-first')
+      await p.getByRole('button', { name: '读取原订单', exact: true }).click(); await p.getByTestId('trade-installment').selectOption('first')
     }
     await control('/payment-create?result=TIMEOUT')
     const first = post(p, '/payments'); await p.getByRole('button', { name: '建立本期付款记录', exact: true }).click(); assert.equal((await first).status(), 503)
@@ -193,11 +217,17 @@ async function run() {
     const p = buyer.page; await control('/payment-query?payment_id=' + payment.id + '&result=SUCCEEDED')
     const r = post(p, '/payments/' + payment.id + '/reconciliation'); await p.getByRole('button', { name: '核实支付结果', exact: true }).click(); payment = await data(await r)
     assert.equal(payment.current_status, 'SUCCEEDED'); await go(p, '/trade/orders/' + order.id)
-    order = await api(buyer, 'GET', '/trade/records/' + order.id); assert.equal(order.data.financial.received_minor, 18000); assert.equal(order.current_status, 'PAID')
-    assert(order.data.quote.lines.every(line => line.line_kind !== 'PRODUCTION'))
-    await p.getByText('本单无可用制作明细或缺少原履约条款。', { exact: true }).waitFor()
-    assert.equal(await p.locator(`a[href^="/production/orders/${order.id}/"]`).count(), 0, 'Paid non-production order must not offer project creation')
-    await shot(p, 'order-paid-desktop')
+    order = await api(buyer, 'GET', '/trade/records/' + order.id); assert.equal(order.data.financial.received_minor, 18000); assert.equal(order.current_status, 'PARTIALLY_PAID')
+    assert.equal(order.data.quote.channel,'ALIPAY')
+    assert.equal(order.data.quote.lines[0].line_kind,'PRODUCTION')
+    assert.equal(payment.order_id,order.id)
+    assert.equal(order.data.financial.refunded_minor,0)
+    assert.equal(await p.getByText('正式成片已交付',{exact:true}).count(),0)
+    const historical=await api(buyer,'GET','/trade/records/'+state.records.licenseOrder.id)
+    assert(historical.data.quote.lines.every(line=>line.line_kind!=='PRODUCTION'))
+    await go(p,'/trade/orders/'+historical.id)
+    await p.getByText('本单无可用制作明细或缺少原履约条款。',{exact:true}).waitFor()
+    assert.equal(await p.locator('a[href^="/production/orders/'+historical.id+'/"]').count(),0)
   })
   await check('退款逐项金额→独立复核→单独执行→实际渠道核实', async () => {
     const p = buyer.page; await go(p, '/trade/refunds/new'); await p.getByTestId('trade-refund-payment').selectOption(payment.id)
@@ -235,7 +265,7 @@ async function run() {
     } finally { await control('/reviewer-permission?action=TRADE_REFUND&enabled=true') }
   })
   await check('真实412重新读最新报价，清空原确认且不自动重放', async () => {
-    let q = await api(seller, 'POST', '/trade/quotes', { buyer_party_id: buyer.personalPartyId, lines: [{ line_id: 'one', spec_id: spec.id, quantity: 1 }], installments: [{ key: 'first', trigger: 'ORDER_ACCEPTED', allocations: [{ line_id: 'one', amount_minor: 6000 }], apple_product_id: null }], channel: 'ALIPAY', transaction_model: 'DIRECT_SUPPLIER', rule_id: state.ruleId, expires_at: '2099-01-01T00:00:00.000Z', payment_window_minutes: 30, license_reservation_id: null })
+    let q = await api(seller, 'POST', '/trade/quotes', { buyer_party_id: buyer.personalPartyId, lines: [{ line_id: 'one', spec_id: spec.id, quantity: 1 }], installments: [{ key: 'first', trigger: 'ORDER_ACCEPTED', allocations: [{ line_id: 'one', amount_minor: 6000 }], apple_product_id: null }], channel: 'EXTERNAL', transaction_model: 'DIRECT_SUPPLIER', rule_id: state.ruleId, expires_at: '2099-01-01T00:00:00.000Z', payment_window_minutes: 30, license_reservation_id: null })
     q = await api(reviewer, 'POST', '/trade/records/' + q.id + '/reviews', { decision: 'APPROVED', reason: '本地版本冲突检查，合成资料。' }, { party: null, version: q.object_version })
     const p = buyer.page; await go(p, '/trade/quotes/' + q.id); await field(p, '我已核对本报价的服务').check()
     conflictOrder = await api(buyer, 'POST', '/trade/quotes/' + q.id + '/acceptance', { quote_sha256: q.content_sha256 }, { version: q.object_version })
@@ -247,6 +277,7 @@ async function run() {
     const p = buyer.page; await go(p, '/trade/orders/' + conflictOrder.id)
     await field(p, '取消理由').fill('本地合成订单不继续办理。'); const r = post(p, '/orders/' + conflictOrder.id + '/cancellation')
     await p.getByRole('button', { name: '取消未付款订单', exact: true }).click(); assert.equal((await data(await r)).current_status, 'CANCELLED')
+    await p.waitForFunction(() => document.querySelector('textarea[placeholder=待填写]')?.disabled && document.body.innerText.includes('已取消'))
     await go(p, '/trade/refunds/' + state.records.appleRefund.id); await p.getByText('等待用户在 Apple', { exact: false }).first().waitFor(); await shot(p, 'apple-refund-desktop')
   })
   await check('共用菜单全部入口稳定，无旧壳；窄屏与登录返回进入新路由', async () => {

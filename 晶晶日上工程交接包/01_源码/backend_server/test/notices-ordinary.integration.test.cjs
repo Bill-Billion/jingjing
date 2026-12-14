@@ -10,7 +10,7 @@ test('ordinary publishing and same-notice cooperation in isolated MySQL',{skip:!
  let db,server,web;
  try{
   await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');
-  db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
+  db=await openDatabase({...env,MYSQL_DATABASE:name});const priorHistory=await require('./helpers/v3-history.cjs').beginHistory(db,env);
   const S=await require('./helpers/notices-seed.cjs').seedNotices(db),{buyer,buyer2,seller,outsider,reviewer,notices:N}=S;
   server=require('../src/http/account-api').createAccountApi({db,secret:S.secret,supplyStorageFactory:S.storageFactory}).listen(0,'127.0.0.1');
   await new Promise(r=>server.once('listening',r));
@@ -140,7 +140,7 @@ test('ordinary publishing and same-notice cooperation in isolated MySQL',{skip:!
    assert.equal(ok(await call('GET','/notices/catalog/'+published.id,seller,undefined,null)).id,published.id);
   });
   await t.test('independent support links actual quote and creates the same unpaid order without membership',async()=>{
-   ({trade,quote,work,productionProof}=await S.commercialQuote({production:true}));
+   ({trade,quote,work,productionProof}=await S.commercialQuote({production:true,priorHistory}));
    const body={quote_id:quote.id,quote_sha256:quote.content_sha256,reason:web?'Synthetic same-notice independently reviewed quotation':'synthetic same notice quote'};
    bad(await call('POST','/notices/cases/'+caseRecord.id+'/quote',buyer,body,null,headers(caseRecord)),'NOTICE_OPERATOR_FORBIDDEN');
    let h=headers(caseRecord);const ui=web?await web.linkQuote(caseRecord,quote):null;if(ui)h=ui.headers;
@@ -186,7 +186,7 @@ test('ordinary publishing and same-notice cooperation in isolated MySQL',{skip:!
    bad(await call('GET',finalRoute,buyer2),'PRODUCTION_NOT_FOUND');if(web)await web.download(versions.FINAL,finalBytes);
    Object.assign(records,{project_id:project.id,versions,platform_bps:2200});
    {
-    const F=require('../src/modules/settlement/repository').createSettlementRepository(db,{resolvePrincipal:S.resolvePrincipal});
+    const F=priorHistory.writer('settlement/repository','createSettlementRepository',{resolvePrincipal:S.resolvePrincipal});
     const review=async r=>F.review(reviewer.ctx,{record_id:r.id,expected_version:r.object_version,decision:'APPROVED',reason:'synthetic independent finance',verification:{parties_verified:true,contract_verified:true,amount_verified:true,evidence_verified:true},operation_key:key()});
     const input=(r,u,op=key())=>({record_id:r.id,party_id:u.personal_party_id,expected_version:r.object_version,content_sha256:r.content_sha256,decision:'APPROVED',reason:'synthetic party confirms exact settlement',operation_key:op});
     let g=await F.agreement(seller.ctx,{party_id:seller.personal_party_id,source_type:'ORDER',source_id:order.id,previous_agreement_id:null,environment:'SANDBOX',rule_id:order.data.quote.rule_id,rules:{version:'synthetic-archive',settlement_at:'2020-01-01T00:00:00.000Z',release_condition:'DELIVERY_ACCEPTED',terms:'Synthetic confirmed full commercial production settlement',lines:[{line_id:'commercial',allocation:order.data.quote.marketplace_finance.allocation,deductions:[]}]},evidence_asset_id:productionProof.id,operation_key:key()});
@@ -200,6 +200,8 @@ test('ordinary publishing and same-notice cooperation in isolated MySQL',{skip:!
     await db.withConnection(c=>c.query("CREATE TRIGGER archive_abort BEFORE INSERT ON gig_settlement_archives FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic archive rollback'"));
     try{await assert.rejects(F.confirm(last.ctx,lastInput));assert.equal((await db.execute('SELECT party_id FROM finance_confirmations WHERE record_id=? AND party_id=?',[settlement.id,last.personal_party_id]))[0].length,0);assert.equal(ok(await call('GET',route)).status,'OPEN');}finally{await db.withConnection(c=>c.query('DROP TRIGGER archive_abort'));}
     await F.confirm(last.ctx,lastInput);await F.confirm(last.ctx,lastInput);
+   assert.equal(await priorHistory.upgrade(),1);
+   trade=require('../src/modules/trade/repository').createTradeRepository(db,{resolvePrincipal:S.resolvePrincipal});
     assert.equal((await db.execute('SELECT order_id FROM gig_settlement_archives WHERE order_id=?',[order.id]))[0].length,1);
     const archived=ok(await call('GET',route));assert.equal(archived.status,'ARCHIVED');assert.equal(archived.items.filter(x=>x.id===message.id).length,1);
     bad(await call('POST',route,seller,{kind:'TEXT',body:'Cannot resume settled cooperation'},seller.personal_party_id,headers()),'COMMERCIAL_CONVERSATION_ARCHIVED');

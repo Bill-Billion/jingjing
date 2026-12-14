@@ -7,7 +7,7 @@ test('recommended matching combines actual stock rights and budget with consente
  const name=`jx_test_${process.pid}_${randomBytes(6).toString('hex')}`,control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;const cases=[];
  try{
   await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
-  const S=await require('./helpers/stock-seed.cjs').seedStock(db),options={resolvePrincipal:S.resolvePrincipal,secret:S.secret};
+  const S=await require('./helpers/stock-seed.cjs').seedStock(db,{approvedSelfSaleEnv:env}),options={resolvePrincipal:S.resolvePrincipal,secret:S.secret};
   const privacy=require('../src/modules/privacy/repository').createPrivacyRepository(db,options),collections=require('../src/modules/collections/repository').createCollectionsRepository(db,options);
   const listings=[];for(const city of ['alpha','beta','gamma']){let r=await S.stock.create(S.seller.ctx,{...S.listingInput,city,operation_key:key()});r=await S.reviewListing(r,'RIGHTS');listings.push(await S.reviewListing(r,'CONTENT'));}
   server=require('../src/http/account-api').createAccountApi({db,secret:S.secret,supplyStorageFactory:S.storageFactory}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));

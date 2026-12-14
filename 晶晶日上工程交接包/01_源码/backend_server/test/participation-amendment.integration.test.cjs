@@ -5,10 +5,10 @@ const {openDatabase}=require('../src/infrastructure/database'),{migrate}=require
 const {createRuleContent,digest}=require('../src/modules/governance/content');
 test('paid participation amendments: reviewed differences, refunds and separate replacement artist',{skip:!process.env.JX_MYSQL_TEST_ENV_FILE},async t=>{
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));assert.equal(env.NODE_ENV,'test');assert.equal(env.MYSQL_HOST,'127.0.0.1');assert.equal(env.MYSQL_DATABASE,'jx_dev');
- const name='jx_test_participation_'+randomBytes(7).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;
+ const name='jx_test_'+process.pid+'_'+randomBytes(6).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;
  try{
- await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
- const S=await require('./support/customization-delivery.cjs').seed(db),{artist,buyer,reviewer,producer,outsider}=S.people,cast=await S.actorCast(artist);
+ await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});const priorHistory=await require('./helpers/v3-history.cjs').beginHistory(db,env);t.after(()=>priorHistory.stopApis());
+ const S=await require('./support/customization-delivery.cjs').seed(db,{priorHistory}),{artist,buyer,reviewer,producer,outsider}=S.people,cast=await S.actorCast(artist);
  await require('./helpers/trusted-identity.cjs').seedAdultIdentity(db,S.resolvePrincipal,buyer);
  for(const u of [reviewer,artist])await S.grant(u,'PROJECT_REVIEW');
  const consentProof=await S.upload(artist,'CONSENT_EVIDENCE'),proof=await S.upload(artist,'RIGHTS_EVIDENCE'),buyerProof=await S.upload(buyer,'RIGHTS_EVIDENCE');
@@ -16,8 +16,12 @@ test('paid participation amendments: reviewed differences, refunds and separate 
  const artistEvidence=(await db.execute("SELECT id FROM supply_assets WHERE owner_party_id=? AND purpose='CONSENT_EVIDENCE' LIMIT 1",[artist.personal_party_id]))[0][0].id;
  let permission=await cast.repo.declareConsent(artist.ctx,{party_id:artist.personal_party_id,person_id:cast.person.id,avatar_id:cast.avatar.id,consent:{features:['FACE'],purposes:['PROJECT_PRODUCTION'],grantee_party_id:buyer.personal_party_id,territories:['CN'],valid_from:'2020-01-01T00:00:00.000Z',valid_until:'2099-01-01T00:00:00.000Z',terms:'synthetic project use',evidence_asset_ids:[artistEvidence]},operation_key:key()});permission=await cast.repo.review(reviewer.ctx,{person_id:cast.person.id,record_id:permission.id,expected_version:permission.object_version,decision:'APPROVE',reason:'synthetic',operation_key:key()});
  const ruleId=key(),content=createRuleContent({id:ruleId,rule_key:'participation.synthetic',version:'1',terms:{marketplace_finance:{model:'V5_TWO_LAYER',product_type:'COMMERCIAL',fee_base:'NET_PAID',platform_party_id:S.org.party_id,platform_bps:2200,referral_bps:0,rounding:'HALF_UP_PLATFORM_REMAINDER'}}});await db.execute('INSERT INTO governance_rules(id,rule_key,version_label,content_json,effective_at,created_by,current_status) VALUES (?,?,?,?,?,?,?)',[ruleId,'participation.synthetic','1',JSON.stringify(content),'2020-01-01 00:00:00',producer.account_id,'EFFECTIVE']);
- server=require('../src/http/account-api').createAccountApi({db,secret:S.secret,supplyStorageFactory:S.storageFactory,supplyEnv:{CUSTOMIZATION_MERCHANT_PARTY_ID:S.org.party_id}}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port+'/api/v1',fixtures=[];
- async function call(route,u,{body=null,version=null,party=true,operation=key(),schema='ProjectRecordResponse'}={}){const res=await fetch(base+route,{method:body===null?'GET':'POST',headers:{Authorization:'Bearer '+u.token,...party?{'X-Acting-Party':u.acting_party_id}:{},...body!==null?{'Content-Type':'application/json','Idempotency-Key':operation}:{},...version?{'If-Match':'"'+version+'"'}:{}},...body!==null?{body:JSON.stringify(body)}:{}});const value=await res.json();fixtures.push({method:body===null?'GET':'POST',path:new URL(base+route).pathname,schema:res.status===200?schema:'ErrorResponse',value});if(res.status!==200)throw Object.assign(new Error(value.error?.code||JSON.stringify(value)),{code:value.error?.code,status:res.status});return value.data;}
+ // Retired issuance is allowed only in this predecessor database.
+  const legacyServer=await priorHistory.openApi({secret:S.secret,supplyStorageFactory:S.storageFactory,supplyEnv:{CUSTOMIZATION_MERCHANT_PARTY_ID:S.org.party_id}});
+  const oldOrigin='http://127.0.0.1:'+legacyServer.address().port;
+  const historicalRoute=path=>/^\/(?:trade\/participation-checkout|trade\/participation-amendment-checkout)(?:\/|$)/.test(path);
+  server=require('../src/http/account-api').createAccountApi({db,secret:S.secret,supplyStorageFactory:S.storageFactory,supplyEnv:{CUSTOMIZATION_MERCHANT_PARTY_ID:S.org.party_id}}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port+'/api/v1',fixtures=[];
+ async function call(route,u,{body=null,version=null,party=true,operation=key(),schema='ProjectRecordResponse'}={}){const res=await fetch((historicalRoute(route)?oldOrigin+'/api/v1':base)+route,{method:body===null?'GET':'POST',headers:{Authorization:'Bearer '+u.token,...party?{'X-Acting-Party':u.acting_party_id}:{},...body!==null?{'Content-Type':'application/json','Idempotency-Key':operation}:{},...version?{'If-Match':'"'+version+'"'}:{}},...body!==null?{body:JSON.stringify(body)}:{}});const value=await res.json();fixtures.push({method:body===null?'GET':'POST',path:new URL(base+route).pathname,schema:res.status===200?schema:'ErrorResponse',value});if(res.status!==200)throw Object.assign(new Error(value.error?.code||JSON.stringify(value)),{code:value.error?.code,status:res.status});return value.data;}
  const post=(route,r,body,u=buyer,extra={})=>call(route,u,{body,version:r.object_version,...extra});
  const read=r=>call('/projects/records/'+r.id,buyer);
  let project=await call('/projects/projects',buyer,{body:{title:'Synthetic negotiated film',business_version:'V5',scope:{purpose:'RELEASE',territory:'CN',language:'zh',valid_until:'2098-01-01T00:00:00.000Z'}}});
@@ -153,5 +157,9 @@ test('paid participation amendments: reviewed differences, refunds and separate 
 
  });
  await fs.mkdir(path.resolve(__dirname,'../../../..','.local'),{recursive:true});await fs.writeFile(path.resolve(__dirname,'../../../..','.local/participation-amendment-http-fixtures.json'),JSON.stringify({synthetic_only:true,cases:fixtures},null,2));
+
+ await t.test('238 cutover preserves the original contracts, statuses and blocks fresh collection',async()=>{
+  await priorHistory.verifyArchivedOrders();
+ });
  }finally{if(server)await new Promise(r=>{server.close(r);server.closeAllConnections();});if(db)await db.close();await control.query('DROP DATABASE '+mysql.escapeId(name));await control.end();}
 });

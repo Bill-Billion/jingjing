@@ -174,21 +174,25 @@ async function main() {
   connection = await mysql.createConnection({ host: env.MYSQL_HOST, port: Number(env.MYSQL_PORT), user: env.MYSQL_USER, password: env.MYSQL_PASSWORD, database: env.MYSQL_DATABASE });
   await connection.query('CREATE DATABASE ' + mysql.escapeId(schema) + ' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin'); schemaCreated = true;
   db = await fromBackend('./src/infrastructure/database').openDatabase({ ...env, MYSQL_DATABASE: schema });
-  await fromBackend('./src/infrastructure/database/migrator').migrate(db);
+  const historical=await fromBackend('./test/helpers/v3-history.cjs').beginHistory(db,env);
   await makeMedia();
   const origins = [5209, 5210, 8777, 8778].flatMap(p => [`http://127.0.0.1:${p}`, `http://localhost:${p}`]);
   const storageFactory = () => ({ async put({ key, body, isPrivate }) {
     if (!storageAvailable) throw new Error('SYNTHETIC_STORAGE_UNAVAILABLE'); assert.equal(isPrivate, true); assert(Buffer.isBuffer(body));
     files.set(key, Buffer.from(body)); return { key, size: body.length, sha256: sha(body) };
   }, async getBuffer(key) { if (!storageAvailable) throw new Error('SYNTHETIC_STORAGE_UNAVAILABLE'); const b = files.get(key); return b && (evidenceIntact ? Buffer.from(b) : Buffer.concat([b, Buffer.from('synthetic-corruption')])); } });
-  const app = fromBackend('./src/http/account-api').createAccountApi({ db, secret: crypto.randomBytes(32).toString('base64'),
+  // Seed only authentic pre-236 obligations. Replace the in-process handler
+  // before starting the control channel or allowing any browser action.
+  const settings = { db, secret: crypto.randomBytes(32).toString('base64'),
     sms: { async call(operation, input) { assert.equal(operation, 'send'); assert(Object.values(phones).includes(input.phone)); sent.set(input.phone, input.code); return { accepted: true, provider_request_id: 'synthetic-pr19-local-only' }; } },
     artistIdentityProviderFactory: () => require('./support/synthetic-identity-provider.cjs')({
       namespace: 'synthetic.pr19.identity', allowedAccounts: () => [people.recipient?.accountId, people.payer?.accountId, people.customer?.accountId],
     }),
     supplyStorageFactory: storageFactory, supplyEnv: { NODE_ENV: 'test' }, governanceEnvironment: 'SANDBOX',
     tradeProvidersFactory: () => ({ get(code) { assert(providers); return providers.get(code); } }),
-    authSettings: { resendMs: 1000, phoneSendsPerHour: 1000, ipSendsPerHour: 1000, totalSendsPerHour: 1000, ipLoginsPerMinute: 1000 }, allowedOrigins: origins });
+    authSettings: { resendMs: 1000, phoneSendsPerHour: 1000, ipSendsPerHour: 1000, totalSendsPerHour: 1000, ipLoginsPerMinute: 1000 }, allowedOrigins: origins };
+  const predecessor = fromBackend('./test/helpers/v3-history.cjs').historicalBackend(env,schema);
+  let app = predecessor('./src/http/account-api').createAccountApi(settings);
   apiServer = http.createServer((req, res) => {
     res.setHeader('X-Test-Environment', 'isolated-pr19-synthetic-transports');
     const selected = responseLoss, route = new URL(req.url, apiUrl).pathname;
@@ -300,7 +304,7 @@ async function main() {
   assert(principal?.subject_ref);
   const hostingContext = {}, resolveHostingPrincipal = async ctx => ctx === hostingContext ? { subject_ref: principal.subject_ref } : null;
   const artistServices = fromBackend('./src/modules/artists/services').createArtistServices(db, { resolvePrincipal: resolveHostingPrincipal, merchantPartyId: payerOrganizationId });
-  const hostingTrade = fromBackend('./src/modules/trade/repository').createTradeRepository(db, { resolvePrincipal: resolveHostingPrincipal });
+  const hostingTrade = historical.writer('trade/repository','createTradeRepository',{ resolvePrincipal: resolveHostingPrincipal });
   const hostingBody = {
     previous_spec_id: null, title: 'PR19合成人物一个月托管', provider_party_id: payerOrganizationId, line_kind: 'OTHER', unit_minor: 2900, currency: 'CNY',
     product_profile: { version: 'V5', type: 'AVATAR_HOSTING' }, specification: { version: 'synthetic-v1', service_tier: '仅隔离合成托管', service: { kind: 'AVATAR_HOSTING', unit: 'AVATAR_MONTH', rule_version: 'V5-20261013', source_ref: 'synthetic:pr19-hosting', retry_limit: 0, hosting_months: 1, halo_level: null, failure_policy: 'REFUND_UNDELIVERED' }, deliverables: ['该合成人物一个月托管权益'], terms: '仅PR19隔离服务，不代表真实托管或自动扣款。' }
@@ -589,6 +593,18 @@ async function main() {
       await tx.execute('INSERT INTO party_audit_events(id,party_id,actor_account_id,event_code,object_id,object_version,request_id) VALUES (?,?,?,?,?,?,?)', [key(), recipient.personalPartyId, independentReviewer.accountId, enabled ? 'PR19_FIXTURE_OWNER_RESTORED' : 'PR19_FIXTURE_OWNER_REVOKED', m.id, m.object_version + 1, key()]);
     }); recipientMembershipEnabled = enabled;
   }
+  await agreement('webOriginal', await financeOrder('webOriginal'), false, 'APPROVED');
+  await base('webOriginalSettlement', 'APPROVED');
+  const original = await base('webOriginalPayout');
+  await payout('webOriginalPayout', original.g, 'REQUESTED', 1001);
+  await adjustment('webOriginal', records.webAvailableAgreement, true);
+  // Prepare legacy payout obligations before upgrading. The V3 API will
+  // refuse new requests and still review the original signed evidence.
+  const lost = await base('verificationResponseLoss', 'CONFIRM');
+  const concurrent = await base('verificationConcurrentReservations');
+  const race = await base('verificationReviewRace');
+  const rpay = await payout('verificationReviewRace', race.g);
+  for (const side of ['web', 'app']) { const { g } = await base(side + 'ReviewRaceReady'); await payout(side + 'ReviewRaceReady', g); }
   controlServer = http.createServer(async (req, res) => {
     res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store');
     if (req.headers.origin || req.headers.authorization !== `Bearer ${controlToken}`) { res.writeHead(403); res.end('{"error":"TEST_CONTROL_FORBIDDEN"}'); return; }
@@ -621,7 +637,7 @@ async function main() {
   await control('/storage?enabled=false'); await request('GET', proofRoute, { person: payer, party: payerOrganizationId, status: 503 }); await control('/storage?enabled=true'); assert((await request('GET', proofRoute, { person: payer, party: payerOrganizationId })).body.equals(proof.body));
   checks.push('Controls deny anonymous/every Origin, scope to own fixture accounts/schema and append grant/membership audit; independent FINANCE_REVIEW revoke returns403 and restores; actual recipient OWNER revocation blocks detail/list/original-key confirmation replay even with old login token, restore returns own-only projection; private proof permissions, exact size/hash/no-store/nosniff and corrupt/missing503/recovery verified');
 
-  const lost = await base('verificationResponseLoss', 'CONFIRM'), originalKey = key(), originalPayload = fconfirmBody(lost.s);
+  const originalKey = key(), originalPayload = fconfirmBody(lost.s);
   await control('/response-loss?operation=confirmation&mode=503'); await fp(`/records/${lost.s.id}/confirmations`, lost.s, originalPayload, recipient, 503, originalKey);
   const recovered = await take(fp(`/records/${lost.s.id}/confirmations`, lost.s, originalPayload, recipient, 200, originalKey)); assert.equal(recovered.id, lost.s.id); assert.equal(recovered.content_sha256, lost.s.content_sha256); assert.equal(recovered.data.balances.length, 1); recovery.at(-1).recordId = recovered.id;
   const [[confirmedOnce]] = await db.execute('SELECT COUNT(*) n FROM finance_confirmations WHERE record_id=? AND party_id=?', [lost.s.id, recipient.personalPartyId]); assert.equal(Number(confirmedOnce.n), 1);
@@ -631,11 +647,14 @@ async function main() {
   const replayReview = await call('POST', `/finance/records/${le.id}/reviews`, { person: independentReviewer, version: le.object_version, body: reviewPayload, operationKey: reviewKey }); assert.equal(replayReview.id, le.id); assert.equal(replayReview.object_version, le.object_version + 1); assert.equal((await read(lp)).current_status, 'PAID'); recovery.at(-1).recordId = replayReview.id;
   const [[paidOnce]] = await db.execute("SELECT COUNT(*) n FROM finance_entries WHERE source_id=? AND category='PAYOUT'", [le.id]); assert.equal(Number(paidOnce.n), 1);
   await request('POST', `/finance/records/${le.id}/reviews`, { person: independentReviewer, version: le.object_version, body: reviewPayload, status: 412 });
-  const concurrent = await base('verificationConcurrentReservations');
+
   const requests = await Promise.all([1, 2].map(() => fp(`/agreements/${concurrent.g.id}/payouts`, concurrent.g, payoutBody(2000), recipient, [200, 409]))); assert.deepEqual(requests.map(r => r.status).sort(), [200, 409]); records.verificationConcurrentReservationsPayout = requests.find(r => r.status === 200).body.data; assert.equal((await balances(concurrent.g, recipient)).items[0].available_minor, 1000);
-  const race = await base('verificationReviewRace'), rpay = await payout('verificationReviewRace', race.g);
+  await historical.verifyArchivedOrders();
+  app = fromBackend('./src/http/account-api').createAccountApi(settings);
+  const denied=await fp(`/agreements/${concurrent.g.id}/payouts`, concurrent.g, payoutBody(1), recipient, 409);
+  assert.equal(denied.body.error.code,'NEW_SETTLEMENT_DISABLED');
   const reviews = await Promise.all([1, 2].map(() => request('POST', `/finance/records/${rpay.id}/reviews`, { person: independentReviewer, version: rpay.object_version, body: freviewBody(), status: [200, 412] }))); assert.deepEqual(reviews.map(r => r.status).sort(), [200, 412]); records.verificationReviewRacePayout = await read(rpay);
-  for (const side of ['web', 'app']) { const { g } = await base(side + 'ReviewRaceReady'); await payout(side + 'ReviewRaceReady', g); }
+
   for (const port of [5209, 5210, 8777, 8778]) { const origin = `http://127.0.0.1:${port}`, r = await request('OPTIONS', '/finance/agreements', { status: 204, headers: { Origin: origin, 'Access-Control-Request-Method': 'GET' } }); assert.equal(r.headers.get('access-control-allow-origin'), origin); }
   await request('OPTIONS', '/finance/agreements', { status: 403, headers: { Origin: 'https://example.invalid' } });
   checks.push('Actual confirmation and PAID-evidence review each commit then lose one503 reply; original key/body/version exact replay creates only one confirmation/payment journal and keeps recipient projection; changed payload409/stale review412; concurrent2000 requests reserve only one against3000, and simultaneous reviews return200/412; untouched App/Web REQUESTED review races ready; UI loopback CORS only');

@@ -10,7 +10,7 @@ test('artist rights and delegated access in isolated MySQL',{skip:!process.env.J
  for(const [k,v] of Object.entries({NODE_ENV:'test',DB_CLIENT:'mysql',MYSQL_HOST:'127.0.0.1',MYSQL_PORT:'33316',MYSQL_USER:'jx_local',MYSQL_DATABASE:'jx_dev'}))assert.equal(env[k],v);
  const name=`jx_test_${process.pid}_${randomBytes(6).toString('hex')}`,control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;
  try{
- await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
+ await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});const priorHistory=await require('./helpers/v3-history.cjs').beginHistory(db,env);t.after(()=>priorHistory.stopApis());
  const principals=new Map(),resolvePrincipal=async ctx=>principals.get(ctx),parties=createPartyRepository(db,{resolvePrincipal}),repo=createArtistRepository(db,{resolvePrincipal});
  const secret=randomBytes(32).toString('base64'),auth=createAuthRepository(db,{secret}),people=[];
  for(const display_name of ['artist','stranger','agency','reviewer','minor','duplicate']){const ctx={};principals.set(ctx,{subject_ref:'synthetic:'+key()});const p={ctx,...await parties.registerAccount(ctx,{display_name}),token:randomBytes(32).toString('base64url')};people.push(p);await db.execute('INSERT INTO auth_sessions(token_hash,account_id,expires_ms) VALUES (?,?,ROUND(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000)+3600000)',[auth.secure.digest('token',p.token),p.account_id]);}
@@ -18,7 +18,12 @@ test('artist rights and delegated access in isolated MySQL',{skip:!process.env.J
  for(const action of ['ARTIST_REVIEW_RIGHTS','ARTIST_REVIEW_HALO','ARTIST_REVIEW_CONTENT','ARTIST_SERVICE_REVIEW','TRADE_REVIEW','TRADE_REFUND'])await maintainOperatorGrant(db,{account_id:reviewer.account_id,action,enabled:true,expected_version:0,expires_at:null,authority_ref:'synthetic:artists',reason:'isolated test only'});
  const bytes=new Map(),storageFactory=()=>({put:async i=>{bytes.set(i.key,i.body);return {key:i.key,sha256:createHash('sha256').update(i.body).digest('hex'),size:i.body.length};},getBuffer:async key=>bytes.get(key)});
  server=createAccountApi({db,secret,supplyEnv:{ARTIST_PLATFORM_MERCHANT_PARTY_ID:org.party_id,MEDIA_FFMPEG:process.env.JX_TEST_FFMPEG},supplyStorageFactory:storageFactory}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port+'/api/v1/artists',fixtures=[];
- async function call(method,url,user=artist,body,party=user.personal_party_id,headers={}){const h={Authorization:'Bearer '+user.token,...(party?{'X-Acting-Party':party}:{}),...headers};if(body!==undefined&&!Buffer.isBuffer(body))h['Content-Type']='application/json';const res=await fetch(base+url,{method,headers:h,...(body===undefined?{}:{body:Buffer.isBuffer(body)?body:JSON.stringify(body)})});const json=await res.json();fixtures.push({method,path:new URL(base+url).pathname,schema:res.status===200?(url.startsWith('/../trade/')?'TradeRecordResponse':url.startsWith('/../notices/')?'NoticeResponse':url.endsWith('/media')?'ArtistPublicMediaResponse':/^\/catalog\/[0-9a-f-]{36}$/.test(url)?'ArtistCatalogueItemResponse':'ArtistResponse'):'ErrorResponse',value:json});return {status:res.status,data:json.data,error:json.error};}
+ // Only construct the retired paid inputs under 235. All account, rights,
+ // review, delivery and aftercare operations use the current implementation.
+ const archiveApi=await priorHistory.openApi({secret,supplyEnv:{ARTIST_PLATFORM_MERCHANT_PARTY_ID:org.party_id,MEDIA_FFMPEG:process.env.JX_TEST_FFMPEG},supplyStorageFactory:storageFactory});
+ const issuerBase='http://127.0.0.1:'+archiveApi.address().port+'/api/v1/artists';
+ let beforeCutover=true,previousService;
+  async function call(method,url,user=artist,body,party=user.personal_party_id,headers={}){const h={Authorization:'Bearer '+user.token,...(party?{'X-Acting-Party':party}:{}),...headers};if(body!==undefined&&!Buffer.isBuffer(body))h['Content-Type']='application/json';if(url==='/../trade/quotes')previousService={user,body,party};const res=await fetch((beforeCutover&&method==='POST'&&url.startsWith('/../trade/quotes')?issuerBase:base)+url,{method,headers:h,...(body===undefined?{}:{body:Buffer.isBuffer(body)?body:JSON.stringify(body)})});const json=await res.json();fixtures.push({method,path:new URL(base+url).pathname,schema:res.status===200?(url.startsWith('/../trade/')?'TradeRecordResponse':url.startsWith('/../notices/')?'NoticeResponse':url.endsWith('/media')?'ArtistPublicMediaResponse':/^\/catalog\/[0-9a-f-]{36}$/.test(url)?'ArtistCatalogueItemResponse':'ArtistResponse'):'ErrorResponse',value:json});return {status:res.status,data:json.data,error:json.error};}
  function ok(r){assert.equal(r.status,200,JSON.stringify(r));return r.data;}function bad(r,code){assert.equal(r.error?.code,code,JSON.stringify(r));return r;}
  const headers=(r,k=key())=>({'Idempotency-Key':k,...(r?{'If-Match':'"'+r.object_version+'"'}:{})});
  let person,avatar,material,evidence,consent,look,halo,listing,delegation,relation;
@@ -37,6 +42,7 @@ test('artist rights and delegated access in isolated MySQL',{skip:!process.env.J
  }
  const trade=require('../src/modules/trade/repository').createTradeRepository(db,{resolvePrincipal}),ruleId=key(),rule=require('../src/modules/governance/content').createRuleContent({id:ruleId,rule_key:'artists.synthetic',version:'1',terms:{explicit:'synthetic service terms'}});
  await db.execute('INSERT INTO governance_rules(id,rule_key,version_label,content_json,effective_at,created_by,current_status) VALUES (?,?,?,?,?,?,?)',[ruleId,'artists.synthetic','1',JSON.stringify(rule),'2020-01-01 00:00:00',agency.account_id,'EFFECTIVE']);
+ const priorPayment=priorHistory.writer('trade/repository','createTradeRepository',{resolvePrincipal});
  async function serviceOrder(kind,{pay=true,haloLevel=null}={}){
   const price=kind==='AVATAR_CREATION'?6000:kind==='AVATAR_HOSTING'?2900:1000;
   const specification={version:'synthetic-v1',service_tier:'synthetic',service:{kind,unit:kind==='AVATAR_CREATION'?'PERSON_FIRST':kind==='AVATAR_HOSTING'?'AVATAR_MONTH':'HALO_APPLICATION',rule_version:'V5-20261013',source_ref:'synthetic:test',retry_limit:kind==='AVATAR_CREATION'?1:0,hosting_months:kind==='AVATAR_HOSTING'?1:null,halo_level:haloLevel,failure_policy:'REFUND_UNDELIVERED'},deliverables:['synthetic archive or service'],terms:'synthetic service only'};
@@ -48,8 +54,8 @@ test('artist rights and delegated access in isolated MySQL',{skip:!process.env.J
   const order=ok(await call('POST','/../trade/quotes/'+quote.id+'/acceptance',artist,{quote_sha256:quote.content_sha256},artist.personal_party_id,headers(quote)));
   let payment=null;
   if(pay){const config={provider:'ALIPAY',environment:'SANDBOX',app_id:'synthetic.app',merchant_id:'synthetic.merchant',merchant_party_id:org.party_id,config_revision:'test'};
-   payment=await trade.preparePayment(artist.ctx,{party_id:artist.personal_party_id,order_id:order.id,installment_key:'all',operation_key:key()},config);
-   await trade.applyPayment({...config,payment_id:payment.id,currency:'CNY',amount_minor:price,transaction_id:'synthetic.'+payment.id,status:'SUCCEEDED',product_id:null,app_account_token:null});
+   payment=await priorPayment.preparePayment(artist.ctx,{party_id:artist.personal_party_id,order_id:order.id,installment_key:'all',operation_key:key()},config);
+   await priorPayment.applyPayment({...config,payment_id:payment.id,currency:'CNY',amount_minor:price,transaction_id:'synthetic.'+payment.id,status:'SUCCEEDED',product_id:null,app_account_token:null});
    service=ok(await call('POST','/people/'+person.id+'/services/'+service.id+'/sync',artist,{},artist.personal_party_id,headers()));
   }
   return {spec,service,quote,order,payment};
@@ -311,8 +317,8 @@ test('artist rights and delegated access in isolated MySQL',{skip:!process.env.J
   bad(await call('POST','/people/'+person.id+'/services',artist,{avatar_id:avatar.id,spec_id:creation.spec.id,renewal_reminder:false},artist.personal_party_id,headers()),'ARTIST_FIRST_CREATION_ALREADY_RESERVED');
   bad(await call('POST','/people/'+person.id+'/services/'+creation.service.id+'/results',reviewer,{outcome:'ARCHIVE_DELIVERED',archive_asset_id:material.id,reason:'cannot deliver unpaid'},null,headers(creation.service)),'ARTIST_SERVICE_NOT_READY');
   const config={provider:'ALIPAY',environment:'SANDBOX',app_id:'synthetic.app',merchant_id:'synthetic.merchant',merchant_party_id:org.party_id,config_revision:'test'};
-  creation.payment=await trade.preparePayment(artist.ctx,{party_id:artist.personal_party_id,order_id:creation.order.id,installment_key:'all',operation_key:key()},config);
-  await trade.applyPayment({...config,payment_id:creation.payment.id,currency:'CNY',amount_minor:6000,transaction_id:'synthetic.'+creation.payment.id,status:'SUCCEEDED',product_id:null,app_account_token:null});
+  creation.payment=await priorPayment.preparePayment(artist.ctx,{party_id:artist.personal_party_id,order_id:creation.order.id,installment_key:'all',operation_key:key()},config);
+  await priorPayment.applyPayment({...config,payment_id:creation.payment.id,currency:'CNY',amount_minor:6000,transaction_id:'synthetic.'+creation.payment.id,status:'SUCCEEDED',product_id:null,app_account_token:null});
   creation.service=ok(await call('POST','/people/'+person.id+'/services/'+creation.service.id+'/sync',artist,{},artist.personal_party_id,headers()));
  });
  await t.test('creation retries use the purchased limit; failure leaves a refund obligation, never a fake refund',async()=>{
@@ -508,5 +514,10 @@ test('artist rights and delegated access in isolated MySQL',{skip:!process.env.J
  });
  await t.test('stored content tampering is rejected, not silently returned',async()=>{await db.execute("UPDATE artist_records SET data_sha256=? WHERE id=?",['0'.repeat(64),look.id]);bad(await call('GET','/people/'+person.id+'/records/'+look.id),'SERVICE_UNAVAILABLE');});
  const out=process.env.JX_ARTIST_HTTP_FIXTURES||path.resolve(__dirname,'../../../..','.local/artists-http-fixtures.json');if(out){await fs.mkdir(path.dirname(out),{recursive:true});await fs.writeFile(out,JSON.stringify({synthetic_only:true,cases:fixtures},null,2));}
+
+ assert.ok(await priorHistory.upgrade()>0);
+ beforeCutover=false;
+ const stopped=await call('POST','/../trade/quotes',previousService.user,previousService.body,previousService.party,headers());
+ assert.equal(stopped.status,409);assert.equal(stopped.error.code,'SELF_SALE_NOT_APPROVED');
  }finally{if(server)await new Promise(r=>server.close(r));if(db)await db.close();await control.query('DROP DATABASE IF EXISTS '+mysql.escapeId(name));await control.end();}
 });

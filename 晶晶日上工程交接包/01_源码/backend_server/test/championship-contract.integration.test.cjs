@@ -6,11 +6,13 @@ const A=require('../src/modules/artists/context'),C=require('../src/modules/enga
 test('contract championship: actual HTTP votes, same-event appeal and earned reward',{skip:!process.env.JX_MYSQL_TEST_ENV_FILE},async t=>{
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));
  for(const [k,v]of Object.entries({NODE_ENV:'test',MYSQL_HOST:'127.0.0.1',MYSQL_PORT:'33316',MYSQL_DATABASE:'jx_dev'}))assert.equal(env[k],v);
- const name='jx_test_champion_'+randomBytes(8).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;const fixtures=[],records={synthetic_only:true,frontend_run:false};
+ const name='jx_test_'+process.pid+'_'+randomBytes(6).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;const fixtures=[],records={synthetic_only:true,frontend_run:false};
  const prior=process.env.RANKING_CONTRACT_POLICY;process.env.RANKING_CONTRACT_POLICY='LEGACY_COMPATIBLE';
  try{
-  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
+  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});const history=await require('./helpers/v3-history.cjs').beginHistory(db,env);
   const S=await require('./helpers/stock-seed.cjs').seedStock(db),{buyer,seller,buyer2,reviewer,outsider}=S;
+  const sales235=history.writer('trade/repository','createTradeRepository',{resolvePrincipal:S.resolvePrincipal});
+  const purchase235=(listing,u=buyer)=>sales235.stockCheckout(u.ctx,{party_id:u.personal_party_id,listing_id:listing.id,offer_sha256:listing.content_sha256,channel:'ALIPAY',operation_key:key()});
   for(const u of [reviewer,outsider])for(const action of ['ENGAGEMENT_REVIEW','WALLET_RULE_REVIEW'])await require('../src/modules/governance/operator-access').maintainOperatorGrant(db,{account_id:u.account_id,action,enabled:true,expected_version:0,expires_at:null,authority_ref:'synthetic:champion-contract',reason:'isolated test only'});
   server=require('../src/http/account-api').createAccountApi({db,secret:S.secret,supplyStorageFactory:S.storageFactory}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port+'/api/v1';
   const routes=require('../src/http/engagement-routes');
@@ -27,8 +29,8 @@ test('contract championship: actual HTTP votes, same-event appeal and earned rew
   spec=await S.trade.review(reviewer.ctx,{record_id:spec.id,expected_version:spec.object_version,decision:'APPROVED',reason:'synthetic',operation_key:key()});await S.publishSales(seller.personal_party_id,spec.id);
   let listing=await S.stock.create(seller.ctx,{...S.listingInput,spec_id:spec.id,operation_key:key()});listing=await S.reviewListing(listing,'RIGHTS');listing=await S.reviewListing(listing,'CONTENT');
   const W=require('../src/modules/wallet/repository').createWalletRepository(db,{resolvePrincipal:S.resolvePrincipal});let wr=await W.createRule(outsider.ctx,{rule:require('./helpers/wallet-rule.cjs'),operation_key:key()});wr=await W.reviewRule(reviewer.ctx,{record_id:wr.id,expected_version:wr.object_version,decision:'APPROVE',reason:'synthetic',operation_key:key()});await W.open(buyer.ctx,{party_id:buyer.personal_party_id,rule_id:wr.id,rule_sha256:wr.content_sha256,operation_key:key()});
-  const order=await S.checkout(listing),paymentConfig={...S.config,environment:'PRODUCTION'},payment=await S.trade.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:order.id,installment_key:'stock',operation_key:key()},paymentConfig);
-  await S.trade.applyPayment({...paymentConfig,payment_id:payment.id,currency:'CNY',amount_minor:20000,transaction_id:'synthetic-champion:'+key(),status:'SUCCEEDED',product_id:null,app_account_token:null});
+  const order=await purchase235(listing),paymentConfig={...S.config,environment:'PRODUCTION'},payment=await sales235.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:order.id,installment_key:'stock',operation_key:key()},paymentConfig);
+  await sales235.applyPayment({...paymentConfig,payment_id:payment.id,currency:'CNY',amount_minor:20000,transaction_id:'synthetic-champion:'+key(),status:'SUCCEEDED',product_id:null,app_account_token:null});
   const purchase=(await db.execute('SELECT * FROM stock_purchases WHERE order_id=?',[order.id]))[0][0],purchaseData={...A.parse(purchase.data_json),accepted_at:new Date(Date.now()-8*86400000).toISOString()};await db.execute('UPDATE stock_purchases SET data_json=?,data_sha256=? WHERE order_id=?',[JSON.stringify(purchaseData),digest(purchaseData),order.id]);
   await W.syncOrder(buyer.ctx,{party_id:buyer.personal_party_id,order_id:order.id,operation_key:key()});
   const balance=async()=> (await W.summary(buyer.ctx,{party_id:buyer.personal_party_id})).available_points;assert.equal(await balance(),2000);
@@ -36,8 +38,10 @@ test('contract championship: actual HTTP votes, same-event appeal and earned rew
   const proof=await S.supply.upload(outsider.ctx,{party_id:outsider.personal_party_id,purpose:'REVIEW_EVIDENCE',media_type:'text/plain',body:Buffer.from('synthetic champion exposure delivery proof'),operation_key:key()});let stock=await rev('reviewRewardStock',await invoke('rewardStock',outsider,{party_id:outsider.personal_party_id,title:'Synthetic earned exposure',kind:'EXPOSURE',terms:'No paid advertising or performance rights',capacity:6,valid_until:'2099-01-01T00:00:00.000Z',evidence_asset_ids:[proof.id]}));
   const standard={official_bps:6000,ranking_bps:2000,vote_bps:2000,vote_cost:100,daily_cap:10,tie_mode:'MANUAL_REVIEW',void_point_policy:'HOLD_FOR_APPEAL'};
   const input={title:'Synthetic modern event',snapshot_id:snapshot.id,reward_stock_id:stock.id,starts_at:new Date(Date.now()-60000).toISOString(),ends_at:new Date(Date.now()+86400000).toISOString(),appeal_until:new Date(Date.now()+2*86400000).toISOString(),rules:standard};
-  const oldInput={...input,snapshot_id:oldSnapshot.id,rules:{...standard,vote_cost:2,daily_cap:2},operation_key:key()},oldEvent=await legacy.competition(outsider.ctx,oldInput),pendingOld=await legacy.competition(outsider.ctx,{...oldInput,operation_key:key()});
-  const oldReview={record_id:oldEvent.id,expected_version:oldEvent.object_version,decision:'APPROVE',reason:'legacy published fixture',operation_key:key()};const publishedOld=await legacy.reviewCompetition(reviewer.ctx,oldReview);
+  const oldEvents=history.writer('engagement/repository','createEngagementRepository',{resolvePrincipal:S.resolvePrincipal,rankingContractPolicy:'LEGACY_COMPATIBLE'});
+  const oldInput={...input,snapshot_id:oldSnapshot.id,rules:{...standard,vote_cost:2,daily_cap:2},operation_key:key()},oldEvent=await oldEvents.competition(outsider.ctx,oldInput),pendingOld=await oldEvents.competition(outsider.ctx,{...oldInput,operation_key:key()});
+  const oldReview={record_id:oldEvent.id,expected_version:oldEvent.object_version,decision:'APPROVE',reason:'legacy published fixture',operation_key:key()};const publishedOld=await oldEvents.reviewCompetition(reviewer.ctx,oldReview);
+  assert.equal(await history.upgrade(),1);
   let event,second,candidate,candidate2,firstVote;
   await t.test('six city boards and composite retain insufficient-data emptiness and exclude other cities',async()=>{
    const original=snapshot.content_sha256,publicRank=await invoke('rankings',buyer,{record_id:snapshot.id});

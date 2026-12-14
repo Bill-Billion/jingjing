@@ -35,7 +35,7 @@ test('current-contract customization buyer identity on acceptance and payment',{
   const accept=(q,op=key())=>call('POST','/trade/quotes/'+q.id+'/acceptance',buyer,{quote_sha256:q.content_sha256},q.object_version,op);
   const q=await offer(),acceptKey=key();let order,payment;
   await t.test('verified buyer accepts a current-contract script-first quote',async()=>{order=ok(await accept(q,acceptKey));assert.equal(order.data.quote.lines[0].specification.customization_delivery.acceptance_working_days,5);assert.equal(order.data.quote.installments[1].trigger,'CUSTOMIZATION_SCRIPT_CONFIRMED');});assert.ok(order);
-  const config={provider:'ALIPAY',environment:'SANDBOX',app_id:'synthetic.app',merchant_id:'synthetic.merchant',merchant_party_id:S.org.party_id,config_revision:'identity-probe'};
+  const config={provider:'ALIPAY',environment:'SANDBOX',app_id:'SIMULATED_ONLY',merchant_id:'SIMULATED_ONLY',merchant_party_id:S.org.party_id,config_revision:'identity-probe'};
   const payInput={party_id:buyer.personal_party_id,order_id:order.id,installment_key:'first',operation_key:key()};
   await t.test('verified buyer prepares the current-contract first payment',async()=>{payment=await currentTrade.preparePayment(buyer.ctx,payInput,config);assert.equal(payment.data.amount_minor,3000);});assert.ok(payment);
   for(const [state,field,value,restore] of [['unverified','identity_status','UNVERIFIED','VERIFIED'],['expired','identity_valid_until','2020-01-01 00:00:00.000','2099-01-01 00:00:00.000'],['rejected','identity_status','REJECTED','VERIFIED']]){

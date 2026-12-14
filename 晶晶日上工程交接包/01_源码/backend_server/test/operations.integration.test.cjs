@@ -9,17 +9,23 @@ test('operations actual HTTP permissions, comments, notifications and report job
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));assert.equal(env.NODE_ENV,'test');assert.equal(env.MYSQL_HOST,'127.0.0.1');assert.equal(env.MYSQL_DATABASE,'jx_dev');
  const name=`jx_test_${process.pid}_${randomBytes(6).toString('hex')}`,control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;
  try{
- await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
+ await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});const priorHistory=await require('./helpers/v3-history.cjs').beginHistory(db,env);t.after(()=>priorHistory.stopApis());
  const principals=new Map(),resolvePrincipal=async ctx=>principals.get(ctx),parties=createPartyRepository(db,{resolvePrincipal}),secret=randomBytes(32).toString('base64'),auth=createAuthRepository(db,{secret}),repo=createTradeRepository(db,{resolvePrincipal});
  const people=[];for(const label of ['seller','buyer','reviewer','stranger']){const ctx={};principals.set(ctx,{subject_ref:'synthetic:'+key()});const p={ctx,...await parties.registerAccount(ctx,{display_name:label}),token:randomBytes(32).toString('base64url')};people.push(p);await db.execute('INSERT INTO auth_sessions(token_hash,account_id,expires_ms) VALUES (?,?,ROUND(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000)+3600000)',[auth.secure.digest('token',p.token),p.account_id]);}
  const [seller,buyer,reviewer,stranger]=people;await require('./helpers/trusted-identity.cjs').seedAdultIdentity(db,resolvePrincipal,buyer);await require('./helpers/trusted-identity.cjs').seedAdultIdentity(db,resolvePrincipal,seller); // Explicit normal merchant publication prerequisite.
- for(const person of [reviewer,seller])for(const action of ['TRADE_REVIEW','TRADE_REFUND'])await maintainOperatorGrant(db,{account_id:person.account_id,action,enabled:true,expires_at:null,expected_version:0,authority_ref:'synthetic:test',reason:'isolated test'});
+ for(const person of [reviewer,seller])for(const action of ['TRADE_REVIEW','TRADE_REFUND','FINANCE_REVIEW'])await maintainOperatorGrant(db,{account_id:person.account_id,action,enabled:true,expires_at:null,expected_version:0,authority_ref:'synthetic:test',reason:'isolated test'});
  const ruleId=key(),rule=createRuleContent({id:ruleId,rule_key:'trade.test',version:'1',terms:{explicit:'synthetic only'}});await db.execute('INSERT INTO governance_rules(id,rule_key,version_label,content_json,effective_at,created_by,current_status) VALUES (?,?,?,?,?,?,?)',[ruleId,'trade.test','1',JSON.stringify(rule),'2020-01-01 00:00:00',seller.account_id,'EFFECTIVE']);
  let calls=0,fail=false,ready=true;const proofs=new Map();const config=code=>({provider:code,environment:'SANDBOX',app_id:'synthetic.app',merchant_id:'synthetic.merchant',merchant_party_id:seller.personal_party_id,config_revision:'test'});
  const providersFactory=()=>({get(code){return {config:config(code),async assertReady(){if(!ready)throw Error('not configured');},async call(method,p){if(method==='create'){calls++;if(fail)throw Error('unknown');return code==='ALIPAY'?{kind:'ALIPAY_APP',order_string:'synthetic-only'}:{kind:'APPLE_STOREKIT2',product_id:p.apple_product_id,app_account_token:p.id};}if(method==='refund')return {status:code==='APPLE'?'AWAITING_APPLE_REQUEST':'PENDING'};return proofs.get(p.id);},async refundQuery(r){return {...r,refund_id:r.id,status:'SUCCEEDED'};},async notification(body){if(body.signedPayload!=='synthetic-verified-token'||!proofs.has('notification'))throw Error('unsigned');return proofs.get('notification');}};}});
  const files=new Map(),storageFactory=()=>({async put({key,body}){files.set(key,body);return {key,size:body.length,sha256:require('node:crypto').createHash('sha256').update(body).digest('hex')};},async getBuffer(key){return files.get(key);}});
  server=createAccountApi({db,secret,tradeProvidersFactory:providersFactory,supplyStorageFactory:storageFactory}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port+'/api/v1/trade',fixtures=[];
- async function api(method,url,person=buyer,body,party=person?.personal_party_id,headers={}){const r=await fetch(base+url,{method,headers:{...(person?{Authorization:'Bearer '+person.token}:{}),...(party?{'X-Acting-Party':party}:{}),...(method==='POST'?{'Content-Type':'application/json','Idempotency-Key':key()}:{}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,body:(r.headers.get('content-type')||'').includes('application/json')?await r.json():await r.text()};}
+ // Only construct the retired paid inputs under 235. All account, rights,
+ // review, delivery and aftercare operations use the current implementation.
+ const archiveApi=await priorHistory.openApi({secret,tradeProvidersFactory:providersFactory,supplyStorageFactory:storageFactory});
+ const issuerBase='http://127.0.0.1:'+archiveApi.address().port+'/api/v1/trade';
+ const issuer=priorHistory.writer('trade/repository','createTradeRepository',{resolvePrincipal});
+ let beforeCutover=true;
+  async function api(method,url,person=buyer,body,party=person?.personal_party_id,headers={}){const r=await fetch((beforeCutover&&method==='POST'&&/^\/(quotes|payments)(\/|$)/.test(url)?issuerBase:base)+url,{method,headers:{...(person?{Authorization:'Bearer '+person.token}:{}),...(party?{'X-Acting-Party':party}:{}),...(method==='POST'?{'Content-Type':'application/json','Idempotency-Key':key()}:{}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,body:(r.headers.get('content-type')||'').includes('application/json')?await r.json():await r.text()};}
  const take=(r,schema='TradeRecordResponse')=>{assert.equal(r.status,200,JSON.stringify(r.body));fixtures.push({schema,value:r.body});return r.body.data;};
  const review=async r=>take(await api('POST','/records/'+r.id+'/reviews',reviewer,{decision:'APPROVED',reason:'synthetic verified'},null,{'If-Match':'"'+r.object_version+'"'}));
  const specification={version:'1',service_tier:'Explicit synthetic tier',sample_seconds:23,final_seconds:119,revision_limit:2,deliverables:['test artifact'],terms:'No real product terms'};
@@ -83,7 +89,7 @@ test('operations actual HTTP permissions, comments, notifications and report job
   ok(await call('GET',target+'/audit',reviewer,undefined,null),'OpsBusinessAuditListResponse');
  });
  await t.test('reports queue durably and exclude unverified legacy money',async()=>{
-  payment=take(await start(order));await repo.applyPayment(proof(payment));
+  payment=take(await start(order));await issuer.applyPayment(proof(payment));
   const op=key();report=ok(await call('POST','/reports',buyer,reportBody,buyer.personal_party_id,{'Idempotency-Key':op}),'OpsReportResponse');assert.equal(report.current_status,'PENDING');assert.equal(report.result,null);
   assert.equal(ok(await call('POST','/reports',buyer,reportBody,buyer.personal_party_id,{'Idempotency-Key':op})).id,report.id);
   assert.equal((await call('GET','/reports/'+report.id+'/content')).status,409);
@@ -92,7 +98,15 @@ test('operations actual HTTP permissions, comments, notifications and report job
   const csv=await call('GET','/reports/'+report.id+'/content');assert.equal(csv.status,200);assert.ok(csv.body.includes('500000'));assert.ok(csv.headers.get('content-type').startsWith('text/csv'));assert.equal(csv.headers.get('cache-control'),'no-store');
  });
  await t.test('completed report is immutable across later receipts and only its creator can download',async()=>{
-  const before=JSON.stringify(report);const another=await newOrder();const p=take(await start(another));await repo.applyPayment(proof(p));assert.equal(JSON.stringify(ok(await call('GET','/reports/'+report.id))),before);
+  const before=JSON.stringify(report);const another=await newOrder();const p=take(await start(another));await issuer.applyPayment(proof(p));assert.equal(JSON.stringify(ok(await call('GET','/reports/'+report.id))),before);
+ beforeCutover=false;
+ assert.ok(await priorHistory.upgrade()>0);
+ const persisted=take(await api('GET','/records/'+order.id,buyer));
+ assert.deepEqual(persisted.data.contract,order.data.contract);
+ assert.equal((await api('GET','/records/'+order.id,stranger)).status,404);
+ const stopped=await start(order);
+ assert.equal(stopped.body.error.code,'SELF_SALE_NOT_APPROVED');
+
   assert.equal((await call('GET','/reports/'+report.id,stranger)).status,404);assert.equal((await call('GET','/reports/'+report.id,reviewer,undefined,null)).status,404);
   const prod=ok(await call('POST','/reports',buyer,{...reportBody,environment:'PRODUCTION'}));assert.equal((await runJob()).result.status,'SUCCEEDED');const out=ok(await call('GET','/reports/'+prod.id),'OpsReportResponse');assert.equal(out.result.rows.length,0);
  });

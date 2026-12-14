@@ -34,7 +34,7 @@ module.exports=async function({t,db,S,parties,listing,base,fixtures}){
   assert.equal(Number((await db.execute("SELECT COUNT(*) n FROM wallet_records WHERE owner_party_id=? AND kind='RECHARGE'",[buyer2.personal_party_id]))[0][0].n),0);
   order=ok(await call('POST','/stock/checkout',{body:checkout(),op:checkoutKey,schema:'TradeRecordResponse'}));assert.equal(order.buyer_party_id,org.party_id);assert.equal(order.created_by,buyer2.account_id);
   assert.equal(ok(await call('POST','/stock/checkout',{body:checkout(),op:checkoutKey,schema:'TradeRecordResponse'})).id,order.id);
-  pay=await trade.preparePayment(buyer2.ctx,{party_id:org.party_id,order_id:order.id,installment_key:'stock',operation_key:key()},S.config);await trade.applyPayment({...S.config,payment_id:pay.id,currency:'CNY',amount_minor:50000,transaction_id:'synthetic.'+pay.id,status:'SUCCEEDED',product_id:null,app_account_token:null});
+  pay=await trade.preparePayment(buyer2.ctx,{party_id:org.party_id,order_id:order.id,installment_key:'stock',operation_key:key()},S.config);await trade.claim(buyer2.ctx,pay.id,org.party_id,'PAYMENT');await trade.applyPayment({...S.config,payment_id:pay.id,currency:'CNY',amount_minor:50000,transaction_id:'synthetic.'+pay.id,status:'SUCCEEDED',product_id:null,app_account_token:null});
   assert.equal(ok(await call('GET','/stock/purchases/'+order.id,{schema:'StockResponse'})).data.status,'ACTIVE');
   const file=await call('GET','/stock/purchases/'+order.id+'/content');assert.equal(file.status,200);assert.equal(require('node:crypto').createHash('sha256').update(file.bytes).digest('hex'),S.file.content_sha256);
   assert.equal((await call('POST','/invoices/requests',{body:invBody(),op:invoiceKey})).status,403);

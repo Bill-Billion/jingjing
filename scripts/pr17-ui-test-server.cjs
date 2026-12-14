@@ -178,7 +178,7 @@ async function main() {
   phase = 'isolated database';
   connection = await mysql.createConnection({ host: env.MYSQL_HOST, port: Number(env.MYSQL_PORT), user: env.MYSQL_USER, password: env.MYSQL_PASSWORD, database: env.MYSQL_DATABASE });
   await connection.query('CREATE DATABASE ' + mysql.escapeId(schema) + ' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin'); schemaCreated = true;
-  db = await openDatabase({ ...env, MYSQL_DATABASE: schema }); await migrate(db);
+  db = await openDatabase({ ...env, MYSQL_DATABASE: schema }); const historical=await fromBackend('./test/helpers/v3-history.cjs').beginHistory(db,env);
   const sms = { async call(operation, input) {
     if (operation !== 'send' || !Object.values(phones).includes(input.phone)) throw Object.assign(new Error('Synthetic phones only'), { code: 'SMS_NOT_READY', status: 503 });
     sent.set(input.phone, input.code); return { accepted: true, provider_request_id: 'synthetic-pr17-local-only' };
@@ -191,13 +191,17 @@ async function main() {
     return bytes && (evidenceIntact ? Buffer.from(bytes) : Buffer.concat([bytes, Buffer.from('synthetic integrity failure')]));
   } });
   const allowedOrigins = [5203, 5204, 5205, 5206, 8772, 8773, 8774, 8775, 8776].flatMap(p => [`http://127.0.0.1:${p}`, `http://localhost:${p}`]);
-  const app = createAccountApi({ db, secret: crypto.randomBytes(32).toString('base64'), sms, supplyEnv: { NODE_ENV: 'test' },
+  // Seed only authentic pre-236 obligations. Replace the in-process handler
+  // before starting the control channel or allowing any browser action.
+  const settings = { db, secret: crypto.randomBytes(32).toString('base64'), sms, supplyEnv: { NODE_ENV: 'test' },
     supplyStorageFactory: storageFactory, governanceEnvironment: 'SANDBOX',
     artistIdentityProviderFactory: () => require('./support/synthetic-identity-provider.cjs')({
       namespace: 'synthetic.pr17.identity', allowedAccounts: () => [people.buyer?.accountId],
     }),
     tradeProvidersFactory: () => ({ get(code) { assert(providers, 'Fixture transport not initialized'); return providers.get(code); } }), allowedOrigins,
-    authSettings: { resendMs: 1000, phoneSendsPerHour: 1000, ipSendsPerHour: 1000, totalSendsPerHour: 1000, ipLoginsPerMinute: 1000 } });
+    authSettings: { resendMs: 1000, phoneSendsPerHour: 1000, ipSendsPerHour: 1000, totalSendsPerHour: 1000, ipLoginsPerMinute: 1000 } };
+  const predecessor = fromBackend('./test/helpers/v3-history.cjs').historicalBackend(env,schema);
+  let app = predecessor('./src/http/account-api').createAccountApi(settings);
   apiServer = http.createServer((req, res) => {
     res.setHeader('X-Test-Environment', 'isolated-pr17-synthetic-sms-private-storage-sandbox-payment-transport');
     const end = res.end;
@@ -309,7 +313,7 @@ async function main() {
     [governanceRuleId, 'gigs.pr17.synthetic', '1', JSON.stringify(governance), '2020-01-01 00:00:00', ruleAuthor.accountId, 'EFFECTIVE']);
   const reviewTrade = r => call('POST', `/trade/records/${r.id}/reviews`, { person: reviewer, version: r.object_version, body: { decision: 'APPROVED', reason: '独立审核本次合成商业材料' } });
   records.publishedSpec = await reviewTrade(await call('POST', '/trade/specifications', { person: seller, party: seller.personalPartyId, body: {
-    previous_spec_id: null, title: '商用合成材料规格（隔离测试）', provider_party_id: seller.personalPartyId, line_kind: 'OTHER', unit_minor: 10001, currency: 'CNY',
+    previous_spec_id: null, title: '商用合成材料规格（隔离测试）', provider_party_id: seller.personalPartyId, product_profile: { version: 'V5', type: 'COMMERCIAL' }, line_kind: 'OTHER', unit_minor: 10001, currency: 'CNY',
     specification: { version: 'synthetic.v1', service_tier: '合成测试', sample_seconds: 0, final_seconds: 0, revision_limit: 1, deliverables: ['明确标记的合成商用文本'], terms: '金额 10001 分仅为舍入测试，不是商业默认价格。' } } }));
   const gigsReview = (r, p = reviewer, options = {}) => call('POST', `/gigs/records/${r.id}/reviews`, { person: p, version: r.object_version,
     body: { decision: 'APPROVED', reason: '独立逐项核对合成身份、授权、材料、内容与标识，仅隔离测试', checks: r.kind === 'RULE' ? null : manualChecks }, ...options });
@@ -469,6 +473,8 @@ async function main() {
     relation: relationBody(), rule: ruleBody, offer: offerBody(records[`${side}GigPublished`], records[`${side}Relation`], records[`${side}Consent`]),
     quote: quoteBody(records[`${side}OfferAccepted`]) };
 
+  await historical.verifyArchivedOrders();
+  app = fromBackend('./src/http/account-api').createAccountApi(settings);
   controlServer = http.createServer(async (req, res) => {
     const reply = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
     if (req.headers.origin || req.headers.authorization !== `Bearer ${controlToken}`) return reply(403, { error: 'LOCAL_CONTROL_FORBIDDEN' });

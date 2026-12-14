@@ -5,7 +5,7 @@ test('operator video categories, holiday collections and placements use reviewed
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));for(const [k,v] of Object.entries({NODE_ENV:'test',MYSQL_HOST:'127.0.0.1',MYSQL_PORT:'33316',MYSQL_USER:'jx_local',MYSQL_DATABASE:'jx_dev'}))assert.equal(env[k],v);
  const name='jx_test_catalog_'+randomBytes(8).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;const fixtures=[],records=[];
  try{await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);await migrate(db);
- const S=await require('./helpers/stock-seed.cjs').seedStock(db),{buyer,reviewer,outsider:author,seller}=S;
+ const S=await require('./helpers/stock-seed.cjs').seedStock(db,{approvedSelfSaleEnv:env}),{buyer,reviewer,outsider:author,seller}=S;
  const grant=require('../src/modules/governance/operator-access').maintainOperatorGrant;
  for(const u of [author,reviewer])await grant(db,{account_id:u.account_id,action:'CUSTOMIZATION_TEMPLATE_PUBLISH',enabled:true,expected_version:0,expires_at:null,authority_ref:'synthetic:catalog',reason:'isolated fixture'});
  for(const u of [author,seller])await grant(db,{account_id:u.account_id,action:'SUPPLY_REVIEW_CONTENT',enabled:true,expected_version:0,expires_at:null,authority_ref:'synthetic:catalog',reason:'isolated fixture'});

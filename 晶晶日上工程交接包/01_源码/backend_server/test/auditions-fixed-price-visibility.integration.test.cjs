@@ -27,7 +27,7 @@ test('audition fixed total rejects separate fee inputs and booking visibility pr
   const invalid=r=>{assert.equal(r.status,400,JSON.stringify(r));assert.equal(r.error.code,'INVALID_INPUT');};
   const create=(offer,op=key(),extra={})=>call('POST','/auditions/offers',{user:seller,party:seller.personal_party_id,body:{offer,...extra},op});
   const count=async(table)=>Number((await db.execute('SELECT COUNT(*) n FROM '+mysql.escapeId(table)))[0][0].n);
-  let offer,booking,order,publicListing;
+  let offer,booking,publicListing;
   await t.test('fee and fixed makeup menus cannot become an offer or reserve its operation key',async()=>{
    const before={records:await count('audition_records'),commands:await count('audition_commands')},op=key();
    for(const patch of [{transport_fee:2000},{transport_fee_minor:2000},{makeup_fee:1000},{makeup_menu:[{name:'fixed makeup',unit_minor:1000}]}]){
@@ -52,12 +52,13 @@ test('audition fixed total rejects separate fee inputs and booking visibility pr
     invalid(await call('POST','/auditions/checkout',{party:buyer.personal_party_id,body:{...checkout,...patch},op:checkoutKey}));
     assert.equal(await count('trade_records'),orders);
    }
-   order=ok(await call('POST','/auditions/checkout',{party:buyer.personal_party_id,body:checkout,op:checkoutKey}));
-   assert.equal(ok(await call('POST','/auditions/checkout',{party:buyer.personal_party_id,body:checkout,op:checkoutKey})).id,order.id);
-   assert.equal(order.data.quote.total_minor,10000);assert.equal(order.data.quote.marketplace_finance.allocation.platform_bps,2200);
-   assert.equal(order.data.quote.lines.length,1);assert.equal(order.data.quote.installments.length,1);
-   assert.equal(order.data.financial.received_minor,0);assert.equal(await count('trade_journal'),0);
-   assert(!JSON.stringify(order.data.quote).includes('transport_fee'));assert(!JSON.stringify(order.data.quote).includes('makeup_fee'));
+   for(const op of [checkoutKey,checkoutKey]){
+    const blocked=await call('POST','/auditions/checkout',{party:buyer.personal_party_id,body:checkout,op});
+    assert.equal(blocked.status,409);assert.equal(blocked.error.code,'AUDITION_CHECKOUT_CHANGED');
+   }
+   assert.equal(booking.data.order_id,null);assert.equal(booking.data.offer.unit_minor,10000);
+   assert.equal(await count('trade_records'),orders);assert.equal(await count('trade_journal'),0);
+   assert(!JSON.stringify(booking.data.offer).includes('transport_fee'));assert(!JSON.stringify(booking.data.offer).includes('makeup_fee'));
   });
   await t.test('closing public booking keeps the same independently approved public artist readable',async()=>{
    await require('../src/modules/governance/operator-access').maintainOperatorGrant(db,{account_id:reviewer.account_id,action:'ARTIST_REVIEW_CONTENT',enabled:true,expected_version:0,expires_at:null,authority_ref:'synthetic:fixed-audition',reason:'Isolated independent public-profile reviewer'});
@@ -77,7 +78,7 @@ test('audition fixed total rejects separate fee inputs and booking visibility pr
    assert.deepEqual(ok(await call('GET',detail)),before);
    assert(ok(await call('GET','/artists/catalog')).items.some(x=>x.listing_id===publicListing.id&&x.person_id===seller.person.id));
    const denied=await call('POST','/auditions/bookings',{party:buyer.personal_party_id,body:{offer_id:offer.id,offer_sha256:offer.content_sha256,appointment:S.appointment}});assert.equal(denied.status,400);assert.equal(denied.error.code,'INVALID_ID'); // Closed offers require a matching accepted invitation; none supplied.
-   assert.deepEqual(ok(await call('GET','/trade/records/'+order.id,{party:buyer.personal_party_id})).data.quote,order.data.quote);
+   assert.deepEqual(ok(await call('GET','/auditions/records/'+booking.id,{party:buyer.personal_party_id})).data.offer,booking.data.offer);
   });
  }finally{
   await fs.mkdir(path.dirname(out),{recursive:true});await fs.writeFile(out,JSON.stringify({synthetic_only:true,database:name,cases},null,2)+'\n');

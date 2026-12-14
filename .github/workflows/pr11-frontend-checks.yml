@@ -202,6 +202,15 @@ jobs:
           VITE_BACKEND_ORIGIN: http://127.0.0.1:3242
           BASE_URL: http://127.0.0.1:5202
         run: node scripts/run-ui-browser-check.cjs 14
+      - name: 只读提取 235 版历史订单夹具所需的旧代码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: cb0cf0a9d6ae070fb1bbbc1b803591f32c1f3db3
+          persist-credentials: false
+          path: 晶晶日上工程交接包/01_源码/backend_server/.local/pm04-235
+          sparse-checkout: |
+            晶晶日上工程交接包/01_源码/backend_server/src
+            晶晶日上工程交接包/01_源码/backend_server/migrations
       - name: 用真实交易接口检查报价、付款、退款与历史依据页面
         working-directory: ${{ github.workspace }}
         shell: bash

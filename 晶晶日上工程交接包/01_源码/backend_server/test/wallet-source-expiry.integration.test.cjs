@@ -21,7 +21,7 @@ test('wallet source batches expire independently at their own 365-day boundary',
   db=await openDatabase({...env,MYSQL_DATABASE:name,MYSQL_CONNECTION_LIMIT:'1'});await migrate(db);
   async function clock(day){const ms=start+day*DAY;await db.execute('SET timestamp=?',[ms/1000]);const [[r]]=await db.execute('SELECT UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000 ms');assert(Math.abs(Number(r.ms)-ms)<5);state.clock_steps.push({day,at:new Date(ms).toISOString()});}
   await clock(0);
-  const S=await require('./helpers/stock-seed.cjs').seedStock(db),{buyer,buyer2,reviewer,outsider,stock}=S;
+  const S=await require('./helpers/stock-seed.cjs').seedStock(db,{approvedSelfSaleEnv:env}),{buyer,buyer2,reviewer,outsider,stock}=S;
   // Provision only the five newly created synthetic sessions for one wall-clock hour.
   // Virtual business time must not turn them into expired authentication fixtures.
   for(const u of S.users)await db.execute('UPDATE auth_sessions SET expires_ms=? WHERE account_id=?',[deadline,u.account_id]);

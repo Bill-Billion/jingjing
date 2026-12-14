@@ -4,9 +4,9 @@ const {randomUUID:key,randomBytes}=require('node:crypto'),mysql=require('mysql2/
 const {openDatabase}=require('../src/infrastructure/database'),{migrate}=require('../src/infrastructure/database/migrator'),{digest,createRuleContent}=require('../src/modules/governance/content');
 test('fulfilled audition keeps original referral and MCN across aftercare and independent settlement',{skip:!process.env.JX_MYSQL_TEST_ENV_FILE},async t=>{
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));for(const [k,v]of Object.entries({NODE_ENV:'test',MYSQL_HOST:'127.0.0.1',MYSQL_PORT:'33316',MYSQL_USER:'jx_local',MYSQL_DATABASE:'jx_dev'}))assert.equal(env[k],v);
- const name='jx_test_referral_fulfilled_'+randomBytes(8).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;
+ const name='jx_test_'+process.pid+'_'+randomBytes(6).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;
  try{
-  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
+  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});const priorHistory=await require('./helpers/v3-history.cjs').beginHistory(db,env);t.after(()=>priorHistory.stopApis());
   const S=await require('./helpers/auditions-seed.cjs').seedAuditions(db),{seller,buyer,buyer2:referrer,reviewer,outsider}=S;
   // New-contract test configuration is distinct; do not rewrite the helper's historical 6.6% rule.
   const ruleId=key(),ruleContent=createRuleContent({id:ruleId,rule_key:'audition.referral.modern.synthetic',version:'1',terms:{audition:S.rules,marketplace_finance:{model:'V5_TWO_LAYER',product_type:'AUDITION',fee_base:'NET_PAID',platform_party_id:outsider.personal_party_id,platform_bps:2200,referral_bps:1000,rounding:'HALF_UP_PLATFORM_REMAINDER'}}});
@@ -15,9 +15,14 @@ test('fulfilled audition keeps original referral and MCN across aftercare and in
   await S.person(reviewer);
   const org=await S.parties.createOrganization(outsider.ctx,{display_name:'Synthetic original audition agency',operation_key:key()}),replacement=await S.parties.createOrganization(referrer.ctx,{display_name:'Synthetic replacement audition agency',operation_key:key()});
   for(const p of [org,replacement])await db.execute("INSERT INTO party_capabilities(party_id,code,current_status) VALUES (?,'MCN','ACTIVE')",[p.party_id]);
+  // Retired issuance is allowed only in this predecessor database.
+  const sales=priorHistory.writer('trade/repository','createTradeRepository',{resolvePrincipal:S.resolvePrincipal});
+  const legacyServer=await priorHistory.openApi({secret:S.secret,supplyStorageFactory:S.storageFactory});
+  const oldOrigin='http://127.0.0.1:'+legacyServer.address().port;
+  const historicalRoute=path=>/^\/(?:engagement\/referrals|finance|auditions|stock\/checkout|trade\/quotes)(?:\/|$)/.test(path);
   server=require('../src/http/account-api').createAccountApi({db,secret:S.secret,supplyStorageFactory:S.storageFactory}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port+'/api/v1',fixtures=[],records=[];
   async function call(method,url,u,body,party=u.personal_party_id,version,op=key()){
-   const res=await fetch(base+url,{method,headers:{Authorization:'Bearer '+u.token,...party?{'X-Acting-Party':party}:{},...body!==undefined?{'Content-Type':'application/json','Idempotency-Key':op}:{},...version?{'If-Match':'"'+version+'"'}:{}},...body!==undefined?{body:JSON.stringify(body)}:{}}),json=(res.headers.get('content-type')||'').includes('application/json')?await res.json():null;if(!json)return {status:res.status,bytes:Buffer.from(await res.arrayBuffer())};
+   const res=await fetch((historicalRoute(url)?oldOrigin+'/api/v1':base)+url,{method,headers:{Authorization:'Bearer '+u.token,...party?{'X-Acting-Party':party}:{},...body!==undefined?{'Content-Type':'application/json','Idempotency-Key':op}:{},...version?{'If-Match':'"'+version+'"'}:{}},...body!==undefined?{body:JSON.stringify(body)}:{}}),json=(res.headers.get('content-type')||'').includes('application/json')?await res.json():null;if(!json)return {status:res.status,bytes:Buffer.from(await res.arrayBuffer())};
    const schema=res.status!==200?'ErrorResponse':url.startsWith('/finance/')?(url.endsWith('/balances')?'FinanceBalancesResponse':url.endsWith('/readiness')?'FinanceReadinessResponse':'FinanceRecordResponse'):url.startsWith('/engagement/')?'EngagementResponse':url.startsWith('/gigs/')?'GigRecordResponse':url==='/auditions/checkout'||url.startsWith('/trade/')?'TradeRecordResponse':'AuditionResponse';fixtures.push({method,path:new URL(base+url).pathname,schema,value:json});return {status:res.status,...json};
   }
   const ok=x=>{assert.equal(x.status,200,JSON.stringify(x));return x.data;};
@@ -31,7 +36,7 @@ test('fulfilled audition keeps original referral and MCN across aftercare and in
    booking=ok(await call('POST','/auditions/bookings',buyer,{offer_id:offer.id,offer_sha256:offer.content_sha256,appointment:S.appointment}));booking=ok(await call('POST','/auditions/bookings/'+booking.id+'/reviews',reviewer,{decision:'APPROVE',checks:{purpose_verified:true,venue_verified:true,adult_parties_verified:true},reason:'Independent synthetic safety review'},null,booking.object_version));
    order=ok(await call('POST','/auditions/checkout',buyer,{booking_id:booking.id,booking_sha256:booking.content_sha256,channel:'ALIPAY'}));assert.equal(order.data.quote.referral.referrer_party_id,referrer.personal_party_id);assert.equal(order.data.quote.marketplace_finance.allocation.mcn_party_id,org.party_id);
    assert.equal(ok(await sync()).current_status,'PENDING'); // No receipt is not a full refund.
-   const config={...S.config,environment:'PRODUCTION'};payment=await S.trade.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:order.id,installment_key:'audition',operation_key:key()},config);await S.trade.applyPayment({...config,payment_id:payment.id,currency:'CNY',amount_minor:10000,transaction_id:'synthetic-local:'+payment.id,status:'SUCCEEDED',product_id:null,app_account_token:null});assert.equal(ok(await sync()).current_status,'PENDING');
+   const config={...S.config,environment:'PRODUCTION'};payment=await sales.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:order.id,installment_key:'audition',operation_key:key()},config);await sales.applyPayment({...config,payment_id:payment.id,currency:'CNY',amount_minor:10000,transaction_id:'synthetic-local:'+payment.id,status:'SUCCEEDED',product_id:null,app_account_token:null});assert.equal(ok(await sync()).current_status,'PENDING');
   });
   await t.test('agency replacement and later referral click cannot claim the original booking',async()=>{
    original=ok(await call('POST','/gigs/relations/'+original.id+'/decision',seller,{decision:'END',reason:'Synthetic agency replacement'},seller.personal_party_id,original.object_version));newRelation=await relation(referrer,replacement.party_id);await click(reviewer);
@@ -79,7 +84,20 @@ test('fulfilled audition keeps original referral and MCN across aftercare and in
    assert.equal((await call('GET','/finance/records/'+agreement.id,referrer,undefined,replacement.party_id)).status,404);const current=ok(await call('GET','/trade/records/'+order.id,buyer));assert.deepEqual(current.data.contract,order.data.contract);assert.deepEqual(current.data.quote,order.data.quote);const old=ok(await call('GET','/finance/records/'+settlement.id,seller));assert.deepEqual(old.data,settlement.data);
    records.push({order_id:order.id,booking_id:booking.id,commission_id:c.id,agreement_id:agreement.id,settlement_id:settlement.id,original_mcn_party_id:org.party_id,new_mcn_party_id:replacement.party_id,original_referrer_party_id:referrer.personal_party_id,total_minor:10000,supplier_minor:6240,mcn_minor:1560,platform_minor:1200,referral_minor:1000,paid_minor:0,payout_gate:'MARKETPLACE_PAYOUT_NOT_ENABLED',contract_sha256:digest(order.data.contract)});
   });
-  await t.test('same fulfilled audition original agency dashboard and independent partial refund',async child=>require('./support/mcn-fulfilled-income.cjs').verify({t:child,db,base,S,type:'AUDITION',order,booking,owner:outsider,org,replacementOwner:referrer,replacement,artist:seller,buyer,reviewer,trade:S.trade,agreement,settle,reviewSettlement:freview,confirm,sync:()=>sync().then(ok)}));
+  await t.test('same fulfilled audition original agency dashboard and independent partial refund',async child=>require('./support/mcn-fulfilled-income.cjs').verify({t:child,db,base,S,type:'AUDITION',order,booking,owner:outsider,org,replacementOwner:referrer,replacement,artist:seller,buyer,reviewer,trade:sales,agreement,settle,reviewSettlement:freview,confirm,sync:()=>sync().then(ok)}));
   const out=path.resolve(__dirname,'../../../../.local');await fs.mkdir(out,{recursive:true});await fs.writeFile(path.join(out,'referral-audition-fulfilled-http.json'),JSON.stringify({synthetic_only:true,cases:fixtures},null,2));await fs.writeFile(path.join(out,'referral-audition-fulfilled-records.json'),JSON.stringify({synthetic_only:true,real_services:false,frontend_run:false,records,limits:['Identity, MCN qualification, media and PRODUCTION-labelled payment receipts are synthetic','Appointment/fulfilled timestamps advanced only after actual business actions; not real elapsed days','Business and finance actions HTTP; no marketplace payout or actual recovery enabled','No real device, quality acceptance or independent maintainer review']},null,2));
+
+  await t.test('V3 preserves the original attribution and rejects a new cash referral',async()=>{
+   assert.ok(await priorHistory.upgrade()>0);
+   const options={resolvePrincipal:S.resolvePrincipal};
+   const current=require('../src/modules/trade/repository').createTradeRepository(db,options);
+   const original=order;
+   const latest=await current.read(buyer.ctx,{record_id:original.id,party_id:original.buyer_party_id});
+   assert.ok(original.data.quote.referral);
+   assert.deepEqual(latest.data.quote.referral,original.data.quote.referral);
+   const links=require('../src/modules/engagement/repository').createEngagementRepository(db,options);
+   await assert.rejects(links.referralLink(referrer.ctx,{party_id:referrer.personal_party_id,target_party_id:original.merchant_party_id,
+    category:'AUDITION',rule_id:rule.id,operation_key:key()}),{code:'NEW_REFERRAL_DISABLED'});
+  });
  }finally{if(server){server.closeAllConnections();await new Promise(r=>server.close(r));}if(db)await db.close();await control.query('DROP DATABASE IF EXISTS '+mysql.escapeId(name));await control.end();}
 });

@@ -13,7 +13,7 @@ test('isolated simulator keeps real order state through unknown, duplicate and c
  try{
   await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');
   db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
-  const S=await require('./helpers/stock-seed.cjs').seedStock(db),simEnv={...env,MYSQL_DATABASE:name,JX_PAYMENT_SIMULATOR_ENABLED:'true'},opts={merchant_party_id:S.seller.personal_party_id,resolvePrincipal:S.resolvePrincipal};
+  const S=await require('./helpers/stock-seed.cjs').seedStock(db,{approvedSelfSaleEnv:env}),simEnv={...env,MYSQL_DATABASE:name,JX_PAYMENT_SIMULATOR_ENABLED:'true'},opts={merchant_party_id:S.seller.personal_party_id,resolvePrincipal:S.resolvePrincipal};
   await t.test('production, missing flag, remote host, wrong port and mismatched database cannot construct simulator',async()=>{
    for(const change of [{NODE_ENV:'production'},{JX_PAYMENT_SIMULATOR_ENABLED:'false'},{MYSQL_HOST:'remote.invalid'},{MYSQL_PORT:'3306'},{MYSQL_DATABASE:'jx_dev'}]){
     await assert.rejects(createPaymentSimulator(db,{...simEnv,...change},opts),{code:'SIMULATOR_REQUIRES_ISOLATED_TEST'});
@@ -37,29 +37,41 @@ test('isolated simulator keeps real order state through unknown, duplicate and c
    for(const account of [S.seller,S.reviewer])await maintainOperatorGrant(db,{account_id:account.account_id,
     action:'WALLET_RULE_REVIEW',enabled:true,expected_version:0,expires_at:null,
     authority_ref:'synthetic:custody-test',reason:'Isolated rule test only'});
-   const rule=await wallets.createRule(S.seller.ctx,{rule:require('./helpers/wallet-rule.cjs'),operation_key:key()});
+   const profile=structuredClone(require('./helpers/wallet-rule.cjs'));profile.topup_limits.cooling_minutes=0; // two synthetic sources in the same window
+   const rule=await wallets.createRule(S.seller.ctx,{rule:profile,operation_key:key()});
    const approved=await wallets.reviewRule(S.reviewer.ctx,{record_id:rule.id,expected_version:rule.object_version,
     decision:'APPROVE',reason:'Independent synthetic custody rule',operation_key:key()});
    await wallets.open(buyer.ctx,{party_id,rule_id:approved.id,rule_sha256:approved.content_sha256,operation_key:key()});
    const {record:lot}=await recharger.topup(buyer.ctx,{party_id,amount_minor:30000,operation_key:key()});
    const joint=await createMultiMerchantSimulator(db,simEnv,{merchant_party_ids:[merchant_party_id,custody_merchant_party_id],
     custody_merchant_party_id,resolvePrincipal:S.resolvePrincipal});
+   const sku={spec_id:S.spec.id,version:S.spec.object_version,type:'STOCK_VIDEO',channels:['ALIPAY','CUSTODY'],
+    provider_party_id:merchant_party_id,seller_party_id:merchant_party_id,payee_party_id:merchant_party_id,
+    responsible_party_id:merchant_party_id,rights_approved:true};
+   S.approvePrepaid();
    const custodyListing=await S.listing();
    const custodyOrder=await S.trade.stockCheckout(buyer.ctx,{party_id,listing_id:custodyListing.id,
     offer_sha256:custodyListing.content_sha256,channel:'CUSTODY',operation_key:key()});
-   const paymentService=createTradeService(S.trade,joint);
+   const req={party_id,order_id:custodyOrder.id,installment_key:'stock',operation_key:key()};
+   await assert.rejects(createTradeService(S.trade,joint).startPayment(buyer.ctx,req),{code:'PAYMENT_MERCHANT_MISMATCH'});
+   const before=await wallets.summary(buyer.ctx,{party_id});
+   assert.equal(before.historical_custody.available_balance_minor,30000);
+   assert.equal(before.available_balance_minor,0);
+   const owner=await createPaymentSimulator(db,simEnv,{...opts,prepaid:true,approved_skus:[sku]});
+   await wallets.recharge(buyer.ctx,{party_id,amount_minor:30000,operation_key:key()});
+   const paymentService=createTradeService(S.trade,owner);
    const input={party_id,order_id:custodyOrder.id,installment_key:'stock',operation_key:key()};
    const p=await paymentService.startPayment(buyer.ctx,input);
    assert.equal(p.current_status,'PENDING');
    assert.equal(p.merchant_party_id,merchant_party_id);
-   assert.equal(p.data.config_revision,lot.data.binding.revision);
+   assert.notEqual(p.data.config_revision,lot.data.binding.revision);assert.equal(p.data.config_revision,owner.configuration("CUSTODY").config_revision);
    assert.equal((await paymentService.startPayment(buyer.ctx,input)).id,p.id);
    const summary=()=>wallets.summary(buyer.ctx,{party_id});
    assert.deepEqual([(await summary()).available_balance_minor,(await summary()).reserved_balance_minor],[29900,100]);
-   await joint.choose(buyer.ctx,{record_id:p.id,party_id,state:'UNKNOWN'});
+   await owner.choose(buyer.ctx,{record_id:p.id,party_id,state:'UNKNOWN'});
    const settle=()=>paymentService.reconcilePayment(buyer.ctx,{record_id:p.id,party_id,transaction_id:null});
    await assert.rejects(settle(),{code:'SIMULATED_OUTCOME_UNKNOWN'});
-   await joint.choose(buyer.ctx,{record_id:p.id,party_id,state:'SUCCEEDED'});
+   await owner.choose(buyer.ctx,{record_id:p.id,party_id,state:'SUCCEEDED'});
    await settle();await settle();
    assert.deepEqual([(await summary()).available_balance_minor,(await summary()).reserved_balance_minor],[29900,0]);
    const [[n]]=await db.execute("SELECT COUNT(*) n FROM trade_journal WHERE direction='RECEIPT' AND order_id=?",[custodyOrder.id]);

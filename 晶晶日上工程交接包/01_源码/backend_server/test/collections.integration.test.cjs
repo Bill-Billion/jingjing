@@ -5,7 +5,7 @@ const {openDatabase}=require('../src/infrastructure/database'),{migrate}=require
 async function isolated(fn){
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));for(const [k,v] of Object.entries({NODE_ENV:'test',DB_CLIENT:'mysql',MYSQL_HOST:'127.0.0.1',MYSQL_PORT:'33316',MYSQL_USER:'jx_local',MYSQL_DATABASE:'jx_dev'}))assert.equal(env[k],v);
  const name='jx_test_collections_'+randomBytes(6).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db;
- try{await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);await fn(db);}finally{if(db)await db.close();await control.query('DROP DATABASE IF EXISTS '+mysql.escapeId(name));await control.end();}
+ try{await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);await fn(db,env);}finally{if(db)await db.close();await control.query('DROP DATABASE IF EXISTS '+mysql.escapeId(name));await control.end();}
 }
 test('personal collections, privacy preferences and retention through actual HTTP',{skip:!process.env.JX_MYSQL_TEST_ENV_FILE},async t=>isolated(async db=>{
  const S=await require('./helpers/directory-seed.cjs').seedDirectory(db),config={COLLECTION_HISTORY_DAYS:'2',COLLECTION_HISTORY_MAX_ENTRIES:'3'},cases=[];
@@ -94,8 +94,8 @@ test('personal collections, privacy preferences and retention through actual HTT
   await fs.mkdir(path.resolve(__dirname,'../../../../.local'),{recursive:true});await fs.writeFile(path.resolve(__dirname,'../../../../.local/collections-http-fixtures.json'),JSON.stringify({synthetic_only:true,cases},null,2));
  }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
 }));
-test('stock favorites reuse actual publication and rights checks',{skip:!process.env.JX_MYSQL_TEST_ENV_FILE},async()=>isolated(async db=>{
- const S=await require('./helpers/stock-seed.cjs').seedStock(db),r=await S.listing(),repo=require('../src/modules/collections/repository').createCollectionsRepository(db,{resolvePrincipal:S.resolvePrincipal,secret:S.secret});
+test('stock favorites reuse actual publication and rights checks',{skip:!process.env.JX_MYSQL_TEST_ENV_FILE},async()=>isolated(async (db,env)=>{
+ const S=await require('./helpers/stock-seed.cjs').seedStock(db,{approvedSelfSaleEnv:env}),r=await S.listing(),repo=require('../src/modules/collections/repository').createCollectionsRepository(db,{resolvePrincipal:S.resolvePrincipal,secret:S.secret});
  const input={kind:'STOCK',target_id:r.id,saved:true,operation_key:key()};await repo.favorite(S.buyer.ctx,input);assert.equal((await repo.list(S.buyer.ctx,'FAVORITE',{})).items[0].title,r.data.title);
  await S.artists.withdraw(S.seller.ctx,{person_id:S.seller.person.id,party_id:S.seller.personal_party_id,record_id:S.consent.id,expected_version:S.consent.object_version,reason:'synthetic public withdrawal',operation_key:key()});assert.equal((await repo.list(S.buyer.ctx,'FAVORITE',{})).items[0].availability,'UNAVAILABLE');
 }));

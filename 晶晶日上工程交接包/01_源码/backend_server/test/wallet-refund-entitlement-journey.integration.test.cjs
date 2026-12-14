@@ -5,18 +5,22 @@ const {openDatabase}=require('../src/infrastructure/database'),{migrate}=require
 test('received stock orders, refunds and returned rewards preserve original point debts',{skip:!process.env.JX_MYSQL_TEST_ENV_FILE},async t=>{
  const env=JSON.parse(await fs.readFile(process.env.JX_MYSQL_TEST_ENV_FILE,'utf8'));
  for(const[k,v]of Object.entries({NODE_ENV:'test',DB_CLIENT:'mysql',MYSQL_HOST:'127.0.0.1',MYSQL_PORT:'33316',MYSQL_USER:'jx_local',MYSQL_DATABASE:'jx_dev'}))assert.equal(env[k],v);
- const name='jx_test_benefit_flow_'+randomBytes(8).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server,created=false,failed=false;
+ const name='jx_test_'+process.pid+'_'+randomBytes(6).toString('hex'),control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server,created=false,failed=false;
  const result={synthetic_only:true,database:name,checks:[],requests:[],limits:['API chain, not page/native acceptance','Approved seller and media review are synthetic fixtures; media protocol bytes are not playable','Payments/refunds are synthetic trusted receipts; no real money','Only isolated DB connection clock advances; business fulfillment rows are never patched']},fixtures=[];
  const check=async(name,fn)=>t.test(name,async()=>{try{const records=await fn();result.checks.push({name,result:'PASS',records});}catch(e){failed=true;result.checks.push({name,result:'FAIL',error:e.code||e.message});throw e;}});
  try{
   await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');created=true;
-  db=await openDatabase({...env,MYSQL_DATABASE:name,MYSQL_CONNECTION_LIMIT:'1'});await migrate(db);
-  const S=await require('./helpers/stock-seed.cjs').seedStock(db),{seller,buyer,buyer2,reviewer,outsider}=S;
+  db=await openDatabase({...env,MYSQL_DATABASE:name,MYSQL_CONNECTION_LIMIT:'1'});const priorHistory=await require('./helpers/v3-history.cjs').beginHistory(db,env);t.after(()=>priorHistory.stopApis());
+  const S=await require('./helpers/stock-seed.cjs').seedStock(db,{priorHistory}),{seller,buyer,buyer2,reviewer,outsider}=S;
   // Long-lived sessions belong only to these disposable synthetic test actors.
   await db.execute('UPDATE auth_sessions SET expires_ms=ROUND(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000)+400*86400000');
   for(const u of [seller,reviewer,outsider])for(const action of ['WALLET_RULE_REVIEW','REDEMPTION_REVIEW'])await require('../src/modules/governance/operator-access').maintainOperatorGrant(db,{account_id:u.account_id,action,enabled:true,expected_version:0,expires_at:null,authority_ref:'synthetic:benefit-journey',reason:'isolated only'});
+  // Retired issuance is allowed only in this predecessor database.
+  const legacyServer=await priorHistory.openApi({secret:S.secret,supplyStorageFactory:S.storageFactory});
+  const oldOrigin='http://127.0.0.1:'+legacyServer.address().port;
+  const historicalRoute=path=>/^\/(?:stock\/checkout|trade|finance|engagement\/referrals)(?:\/|$)/.test(path);
   server=require('../src/http/account-api').createAccountApi({db,secret:S.secret,supplyStorageFactory:S.storageFactory}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port+'/api/v1';
-  async function request(method,url,u=buyer,body,version,operation=key(),party=u.personal_party_id){const res=await fetch(base+url,{method,headers:{Authorization:'Bearer '+u.token,...party?{'X-Acting-Party':party}:{},...body!==undefined?{'Content-Type':'application/json','Idempotency-Key':operation||key()}:{},...version?{'If-Match':'"'+version+'"'}:{}},...body!==undefined?{body:JSON.stringify(body)}:{}});const value=await res.json();fixtures.push({method,path:new URL(base+url).pathname,schema:res.status!==200?'ErrorResponse':url.startsWith('/wallet')?'WalletResponse':url.startsWith('/redemption')?'RedemptionResponse':url.startsWith('/stock')&&url!=='/stock/checkout'?'StockResponse':'TradeRecordResponse',value});result.requests.push({method,path:url,status:res.status,error:value.error?.code||null});return {status:res.status,...value};}
+  async function request(method,url,u=buyer,body,version,operation=key(),party=u.personal_party_id){const res=await fetch((historicalRoute(url)?oldOrigin+'/api/v1':base)+url,{method,headers:{Authorization:'Bearer '+u.token,...party?{'X-Acting-Party':party}:{},...body!==undefined?{'Content-Type':'application/json','Idempotency-Key':operation||key()}:{},...version?{'If-Match':'"'+version+'"'}:{}},...body!==undefined?{body:JSON.stringify(body)}:{}});const value=await res.json();fixtures.push({method,path:new URL(base+url).pathname,schema:res.status!==200?'ErrorResponse':url.startsWith('/wallet')?'WalletResponse':url.startsWith('/redemption')?'RedemptionResponse':url.startsWith('/stock')&&url!=='/stock/checkout'?'StockResponse':'TradeRecordResponse',value});result.requests.push({method,path:url,status:res.status,error:value.error?.code||null});return {status:res.status,...value};}
   const ok=r=>{assert.equal(r.status,200,JSON.stringify(r.error));return r.data;},post=async(url,u,body,version,op,party)=>ok(await request('POST',url,u,body,version,op,party)),get=async(url,u=buyer)=>ok(await request('GET',url,u));
   const summary=()=>get('/wallet/summary'),sync=o=>post('/wallet/earnings/sync',buyer,{order_id:o.id});
   let rule,orders=[],payments=[],earnA,grant,stock,originalExpiry;
@@ -73,7 +77,7 @@ test('received stock orders, refunds and returned rewards preserve original poin
   await check('same fulfilled stock partial KEEP then final REVOKE reverses points and referral finance exactly once',async()=>{
    await db.execute('SET timestamp=0');
    for(const action of ['ENGAGEMENT_REVIEW','FINANCE_REVIEW'])for(const u of [reviewer,outsider])await require('../src/modules/governance/operator-access').maintainOperatorGrant(db,{account_id:u.account_id,action,enabled:true,expected_version:0,expires_at:null,authority_ref:'synthetic:pm01',reason:'isolated only'});
-   const R=require('../src/modules/engagement/repository').createEngagementRepository(db,{resolvePrincipal:S.resolvePrincipal});
+   const R=priorHistory.writer('engagement/repository','createEngagementRepository',{resolvePrincipal:S.resolvePrincipal});
    let er=await R.createRule(outsider.ctx,{rule:{...require('./helpers/engagement-rule.cjs'),referral_contract_policy:'CONTRACT_20261029',referral_bps:{STOCK:1000,AUDITION:1000,CUSTOMIZATION:1000,COMMERCIAL:1000}},operation_key:key()});
    er=await R.reviewRule(reviewer.ctx,{record_id:er.id,expected_version:er.object_version,decision:'APPROVE',reason:'synthetic independent',operation_key:key()});
    const link=await R.referralLink(buyer2.ctx,{party_id:buyer2.personal_party_id,target_party_id:seller.personal_party_id,category:'STOCK',rule_id:er.id,operation_key:key()});
@@ -93,7 +97,7 @@ test('received stock orders, refunds and returned rewards preserve original poin
    const before=await summary(),earned=await sync(o);assert.equal(earned.data.points,10);assert.equal((await summary()).available_points,before.available_points+10);
    const referral=()=>R.referralSync(buyer2.ctx,{party_id:buyer2.personal_party_id,order_id:o.id,operation_key:key()});
    assert.equal((await referral()).data.amount_minor,10);
-   const finance=require('../src/modules/settlement/repository').createSettlementRepository(db,{resolvePrincipal:S.resolvePrincipal});
+   const finance=priorHistory.writer('settlement/repository','createSettlementRepository',{resolvePrincipal:S.resolvePrincipal});
    const evidence=await S.supply.upload(seller.ctx,{party_id:seller.personal_party_id,purpose:'RIGHTS_EVIDENCE',media_type:'text/plain',body:Buffer.from('Synthetic independent exact allocation'),operation_key:key()});
    let agreement=await finance.agreement(seller.ctx,{party_id:seller.personal_party_id,source_type:'ORDER',source_id:o.id,previous_agreement_id:null,environment:'PRODUCTION',rule_id:rid,rules:{version:'pm01-referral',settlement_at:'2020-01-01T00:00:00.000Z',release_condition:'DELIVERY_ACCEPTED',terms:'synthetic only',lines:[{line_id:'stock',allocation:o.data.quote.marketplace_finance.allocation,deductions:[]}]},evidence_asset_id:evidence.id,operation_key:key()});
    agreement=await finance.review(reviewer.ctx,{record_id:agreement.id,expected_version:agreement.object_version,decision:'APPROVED',reason:'synthetic independent',verification:{parties_verified:true,contract_verified:true,amount_verified:true,evidence_verified:true},operation_key:key()});
@@ -113,6 +117,10 @@ test('received stock orders, refunds and returned rewards preserve original poin
    }
    return {order_id:o.id,agreement_id:agreement.id,earning_id:earned.id,stages,fulfillment:'actual content read and acceptance; isolated clock only',receipt:'synthetic PRODUCTION-labelled fact; no provider called'};
   });
+
+ await t.test('238 cutover preserves the original contracts, statuses and blocks fresh collection',async()=>{
+  await priorHistory.verifyArchivedOrders();
+ });
  }finally{
   if(server){server.closeAllConnections();await new Promise(r=>server.close(r));}if(db)await db.close();if(created)await control.query('DROP DATABASE '+mysql.escapeId(name));await control.end();
   result.result=failed||result.checks.length!==9?'FAIL':'PASS';result.cleanup={server_stopped:true,database_removed:created};const dir=path.resolve(__dirname,'../../../../.local');await fs.mkdir(dir,{recursive:true});await fs.writeFile(path.join(dir,'wallet-refund-entitlement-result.json'),JSON.stringify(result,null,2));await fs.writeFile(path.join(dir,'wallet-refund-entitlement-fixtures.json'),JSON.stringify({synthetic_only:true,cases:fixtures},null,2));

@@ -40,9 +40,9 @@ test('reviewed notice revisions retain history and fence old offers in isolated 
    async function link(s){const interested=ok(await call('POST','/notices/submissions/'+s.id+'/decision',buyer,{decision:'INTERESTED'},buyer.personal_party_id,headers(s)));const c=ok(await call('GET','/notices/records/'+interested.data.case_id,reviewer,undefined,null));const q=await S.commercialQuote();const l=ok(await call('POST','/notices/cases/'+c.id+'/quote',reviewer,{quote_id:q.quote.id,quote_sha256:q.quote.content_sha256,reason:'synthetic old terms'},null,headers(c)));return {...q,s:interested,l};}
    const first=await link(other);other=first.s;order=await first.trade.accept(buyer.ctx,{record_id:first.quote.id,party_id:buyer.personal_party_id,expected_version:first.quote.object_version,quote_sha256:first.quote.content_sha256,operation_key:key()});
    const config={provider:'ALIPAY',environment:'SANDBOX',app_id:'synthetic.app',merchant_id:'synthetic.merchant',merchant_party_id:seller.personal_party_id,config_revision:'synthetic-revision'};
-   const payment=await first.trade.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:order.id,installment_key:'full',operation_key:key()},config);
-   await first.trade.applyPayment({...config,payment_id:payment.id,currency:'CNY',amount_minor:10001,transaction_id:'synthetic.'+payment.id,status:'SUCCEEDED',product_id:null,app_account_token:null});
-   oldOrder=ok(await call('GET','/trade/records/'+order.id,buyer));assert.equal(oldOrder.data.financial.received_minor,10001);
+   await assert.rejects(first.trade.preparePayment(buyer.ctx,{party_id:buyer.personal_party_id,order_id:order.id,installment_key:'full',operation_key:key()},config),{code:'SELF_SALE_NOT_APPROVED'});
+   assert.equal(order.data.quote.commerce.mode,'EXTERNAL_CONTRACT');
+   oldOrder=ok(await call('GET','/trade/records/'+order.id,buyer));assert.equal(oldOrder.data.financial.received_minor,0);
    const second=await link(sub);sub=second.s;linked=second.l;quote=second.quote;trade=second.trade;
   });
   await t.test('pending revision is private, idempotent and does not replace published content',async()=>{

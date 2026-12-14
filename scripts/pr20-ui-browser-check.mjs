@@ -68,6 +68,7 @@ async function login(name,{second=false}={}){
  await context.addInitScript(()=>{window.__pr20Blobs=new Set();const create=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL);URL.createObjectURL=b=>{const u=create(b);window.__pr20Blobs.add(u);return u};URL.revokeObjectURL=u=>{window.__pr20Blobs.delete(u);revoke(u)}})
  const p=await context.newPage();page=p;p.setDefaultTimeout(20000)
  p.on('pageerror',e=>pageErrors.push(redact(e.message)))
+ p.on('console',m=>{if(m.type()==='error'&&/TypeError|ReferenceError/.test(m.text()))console.error(redact(m.text()).slice(0,450))})
  p.on('request',r=>{const path=new URL(r.url()).pathname;if(r.method()==='POST'&&path.startsWith('/api/v1/operations/'))requests.push({path:path.slice('/api/v1'.length),key:r.headers()['idempotency-key'],version:r.headers()['if-match']||null,party:r.headers()['x-acting-party']||null,account_id:person.accountId,body:r.postData()})})
  await p.goto(base+'/login');await p.getByTestId('phone-input').fill(person.phone)
  let response=wait(p,'POST','/auth/sms-challenges');await p.getByTestId('send-code').click();assert.equal((await response).status(),200)
@@ -204,6 +205,7 @@ async function privateProof(a){
 
 async function run(){
  const payer=await login('payer'),recipient=await login('recipient'),reviewer=await login('independentReviewer')
+ await go(payer.page,'/conversations/messages')
  await check('正常短信OWNER与个人通知按account+party读取，新feed与精确全部已读入口保留单条原业务重读',async()=>{
   const p=payer.page;await go(p,'/workspace');let received=wait(p,'GET','/operations/notifications/feed');await p.getByTestId('workspace-operations-notifications').click();const d=await data(await received);assert.deepEqual(Object.keys(d).sort(),['items','next_cursor']);await ready(p);assert.equal(await p.getByRole('button',{name:'全部已读',exact:true}).count(),1);await shot(p,'notifications-desktop','WEB-32-01')
   const all=await allNotifications(payer),other=await allNotifications(recipient),n=all.find(x=>x.record_id===scenario.tradeOrderId&&!x.read&&other.some(o=>o.id===x.id&&!o.read));assert(n,'Independent Web shared order event is initially unread to both parties');facts.event=n;await save()
