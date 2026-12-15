@@ -1,0 +1,147 @@
+name: 服务器自动检查
+
+on:
+  push:
+    branches: [integration, main, 'core/**', 'ux/**']
+  pull_request:
+    branches: [integration, main, 'core/**', 'ux/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  independent:
+    name: 无需数据库的接口格式与权限规则检查
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: 获取本次代码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 准备 Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22.19.0'
+      - name: 离线检查配置缺项和凭证不外泄
+        run: python3 scripts/provider_config_audit_test.py
+      - name: 扫描当前提交的受限材料和凭证模式（不检查图片内容）
+        run: |
+          python3 scripts/review_material_audit_test.py
+          mkdir -p .local/ci-evidence
+          python3 scripts/review_material_audit.py --commit "$(git rev-parse HEAD)" --report .local/ci-evidence/review-material-audit.json
+      - name: 保存材料扫描路径与类别（无凭证正文）
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: review-material-audit
+          path: .local/ci-evidence/review-material-audit.json
+          if-no-files-found: ignore
+      - name: 核对需求验收登记与拒绝假通过的反例（不表示完整业务通过）
+        run: |
+          python3 scripts/full_business_check.py
+          python3 scripts/acceptance_progress.py --check
+          python3 scripts/acceptance_work_queue.py --check
+          python3 scripts/audit_requirement_trace.py --check
+          python3 scripts/full_business_check_test.py
+          node --test scripts/v5-r05-r12-app-actions-result.test.mjs
+          node --test scripts/backend-acceptance-evidence.test.cjs scripts/ci-ubuntu-mirror.test.cjs
+      - name: 单独检查账号权限规则
+        run: node scripts/backend-check.cjs party-unit
+      - name: 安装锁定版本的接口检查工具
+        run: |
+          python3 -m venv .local/contract-venv
+          .local/contract-venv/bin/python -m pip install -r contracts/requirements-lock.txt
+      - name: 检查批量校验不会漏文件或误报通过
+        run: .local/contract-venv/bin/python scripts/validate_contract_batch_test.py
+      - name: 检查接口格式和示例（不调用服务器）
+        run: .local/contract-venv/bin/python scripts/validate_contract.py
+  backend:
+    name: 数据库、后台任务和服务器功能
+    runs-on: ubuntu-24.04
+    # Full regression plus HTTP contract reports exceeded 20 minutes twice on hosted runners.
+    # Keep every check and reserve bounded time for contract validation and cleanup.
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: 获取本次代码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 只读提取 235 版历史订单夹具所需的旧代码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: cb0cf0a9d6ae070fb1bbbc1b803591f32c1f3db3
+          persist-credentials: false
+          path: 晶晶日上工程交接包/01_源码/backend_server/.local/pm04-235
+          sparse-checkout: |
+            晶晶日上工程交接包/01_源码/backend_server/src
+            晶晶日上工程交接包/01_源码/backend_server/migrations
+      - name: 准备 Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22.19.0'
+          cache: npm
+          cache-dependency-path: 晶晶日上工程交接包/01_源码/backend_server/package-lock.json
+      - name: 检查原始资料和任务记录
+        run: python3 scripts/collaboration_check.py
+      - name: 按锁定版本安装服务器依赖
+        working-directory: 晶晶日上工程交接包/01_源码/backend_server
+        run: npm ci --no-audit --no-fund
+      - name: 准备真实视频处理检查工具
+        timeout-minutes: 15
+        run: |
+          # Hosted runners often already contain these tools. Verify before touching apt.
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null || [ ! -r /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ]; then
+            node scripts/ci-ubuntu-mirror.cjs
+            apt_options=(-o Acquire::ForceIPv4=true -o Acquire::Retries=1 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30)
+            # Use existing package indexes first; an unrelated repository must not hang the whole job.
+            if ! timeout 180s sudo apt-get "${apt_options[@]}" install -y --no-install-recommends ffmpeg fonts-dejavu-core; then
+              # A bounded install can expire during unpacking. Finish its dpkg
+              # transaction before retrying; refreshing indexes cannot repair it.
+              if ! timeout 120s sudo dpkg --configure -a; then
+                timeout 120s sudo apt-get "${apt_options[@]}" --fix-broken install -y --no-install-recommends
+                timeout 120s sudo dpkg --configure -a
+              fi
+              timeout 120s sudo apt-get "${apt_options[@]}" update
+              timeout 180s sudo apt-get "${apt_options[@]}" install -y --no-install-recommends ffmpeg fonts-dejavu-core
+            fi
+          fi
+          ffmpeg -version
+          ffprobe -version
+          test -r /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+          node scripts/check-data-governance.cjs
+      - name: 启动一次性测试数据库
+        run: node scripts/ci-mysql.cjs start
+      - name: 运行检查并保存结果
+        working-directory: 晶晶日上工程交接包/01_源码/backend_server
+        env:
+          JX_MYSQL_TEST_ENV_FILE: ${{ github.workspace }}/.local/ci-mysql/test-env.json
+          JX_TEST_FFMPEG: /usr/bin/ffmpeg
+          JX_TEST_FFPROBE: /usr/bin/ffprobe
+          JX_TEST_FONT: /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+        run: npm run test:ci
+      - name: 校验真实隔离HTTP返回与接口文档一致
+        run: |
+          python3 -m venv .local/contract-venv
+          .local/contract-venv/bin/python -m pip install -r contracts/requirements-lock.txt
+          .local/contract-venv/bin/python scripts/validate_contract_batch.py --manifest scripts/runtime-contract-manifest.json --report .local/ci-evidence/runtime-contract-batch.json
+      - name: 关闭并移除本次测试数据库
+        if: always()
+        run: node scripts/ci-mysql.cjs stop
+      - name: 保存测试记录（不含数据库或口令）
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: backend-checks-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .local/ci-evidence/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14

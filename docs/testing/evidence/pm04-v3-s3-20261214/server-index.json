@@ -1,0 +1,2395 @@
+{
+  "log": "server-candidate.log",
+  "sha256": "3bfd2a31a1cd24e50c3225c3ef06cc14c5db2bd2d98eb4a21c4a64650e34e211",
+  "counts": {
+    "tests": 1868,
+    "suites": 0,
+    "pass": 1389,
+    "fail": 469,
+    "cancelled": 0,
+    "skipped": 10,
+    "todo": 0
+  },
+  "grouped_by_first_indicator": {
+    "MISSING_OBJECT": 138,
+    "SELF_SALE_NOT_APPROVED": 119,
+    "SUBTESTS": 48,
+    "ERR_ASSERTION": 44,
+    "STOCK_HALO_REVIEW_REQUIRED": 26,
+    "AUDITION_CHECKOUT_CHANGED": 23,
+    "NEW_LOTTERY_DISABLED": 18,
+    "NEW_REFERRAL_DISABLED": 12,
+    "INVALID_PAYMENT_CHANNEL": 6,
+    "CHAMPIONSHIP_CONTRACT_RATE_MISMATCH": 5,
+    "LEGACY_SQLITE_DISABLED": 3,
+    "ARTIST_HOSTING_REQUIRED": 3,
+    "PROJECT_CONFIRMATIONS_REQUIRED": 3,
+    "HTTP_OR_VALUE_409_EXPECTED_200": 2,
+    "PAYMENT_MERCHANT_MISMATCH": 2,
+    "ENOENT": 2,
+    "COMMISSIONS": 2,
+    "NEW_SETTLEMENT_DISABLED": 2,
+    "ARTIST_FIRST_CREATION_ALREADY_RESERVED": 1,
+    "ARTIST_PARTY_FORBIDDEN": 1,
+    "AUDITION_TRAVEL_NOT_ALLOWED": 1,
+    "AUDITION_DELIVERY_REQUIRED": 1,
+    "AUDITION_DELIVERY_REVIEW_REQUIRED": 1,
+    "INVALID_MONEY": 1,
+    "REWARD_SPEC_NOT_AVAILABLE": 1,
+    "BACKUP_AUTHENTICATION_FAILED": 1,
+    "WORKER_SCHEMA_NOT_READY": 1,
+    "WALLET_POINTS_INSUFFICIENT": 1,
+    "WALLET_NOT_FOUND": 1
+  },
+  "failures": [
+    {
+      "test": "test/ai_deliverable.test.cjs",
+      "location": "ai_deliverable.test.cjs:1:1",
+      "observed": "LEGACY_SQLITE_DISABLED"
+    },
+    {
+      "test": "new artist contract, classified review and free services in isolated MySQL",
+      "location": "artists-contract.integration.test.cjs:8:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "paid hosting is linked to one avatar; duplicate sync never extends the paid term",
+      "location": "artists.integration.test.cjs:305:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "unpaid creation cannot be delivered and a second avatar cannot double-charge first creation",
+      "location": "artists.integration.test.cjs:309:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "creation retries use the purchased limit; failure leaves a refund obligation, never a fake refund",
+      "location": "artists.integration.test.cjs:318:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "L1 and public directory need identity and reviewed independent public consent",
+      "location": "artists.integration.test.cjs:327:10",
+      "observed": "ARTIST_HOSTING_REQUIRED"
+    },
+    {
+      "test": "approved media manifest preserves privacy, explicit portrait choice and withdrawal",
+      "location": "artists.integration.test.cjs:328:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "public detail and new invitation use a live approved listing; withdrawn context cannot be submitted",
+      "location": "artists.integration.test.cjs:349:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "L2 fee binds one application; supplemental review is same case and does not sell another fee",
+      "location": "artists.integration.test.cjs:370:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "archive material consent stays tied to the exact latest submitted versions",
+      "location": "artists.integration.test.cjs:382:10",
+      "observed": "ARTIST_FIRST_CREATION_ALREADY_RESERVED"
+    },
+    {
+      "test": "versioned updates reject stale changes and audit failure rolls back both data and request key",
+      "location": "artists.integration.test.cjs:436:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "only selected public preview bytes and attached reviewer evidence are downloadable",
+      "location": "artists.integration.test.cjs:452:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "ranking listen reads authorized audio bytes before counting and deduplicates",
+      "location": "artists.integration.test.cjs:458:10",
+      "observed": "ARTIST_HOSTING_REQUIRED"
+    },
+    {
+      "test": "renewal reminder can be cancelled; unpaid service cancellation requires cancelling its real order",
+      "location": "artists.integration.test.cjs:482:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "appeal records a challenge without silently reversing original decision or granting rights",
+      "location": "artists.integration.test.cjs:488:10",
+      "observed": "ARTIST_HOSTING_REQUIRED"
+    },
+    {
+      "test": "expired hosting removes new listing eligibility but retains delivered archive and owned files",
+      "location": "artists.integration.test.cjs:496:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "withdrawing public consent hides directory immediately but keeps historical records and files",
+      "location": "artists.integration.test.cjs:502:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "artist rights and delegated access in isolated MySQL",
+      "location": "artists.integration.test.cjs:8:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "safety review remains independent and current representative checks out the original company order",
+      "location": "audition-representative.integration.test.cjs:16:89",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "company switching and buyer delegation cannot impersonate the artist or read their offer administration",
+      "location": "audition-representative.integration.test.cjs:16:89",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "revocation blocks same booking reads, messages, creation and checkout replay without changing the contract",
+      "location": "audition-representative.integration.test.cjs:16:89",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "company-specific sample consent and independent delivery review still precede buyer downloads",
+      "location": "audition-representative.integration.test.cjs:16:89",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "losing representative rights during sample transport returns no bytes or viewed receipt; new grant allows actual receipt",
+      "location": "audition-representative.integration.test.cjs:16:89",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "a second company booking can be cancelled and independently refunded by the authorized buyer with original ownership",
+      "location": "audition-representative.integration.test.cjs:16:89",
+      "observed": "ARTIST_PARTY_FORBIDDEN"
+    },
+    {
+      "test": "explicit enterprise buyer representative completes and reverses original audition bookings",
+      "location": "audition-representative.integration.test.cjs:4:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "booking scoped delivery options preserve person recipient and live permissions",
+      "location": "auditions-delivery-options.integration.test.cjs:5:1",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "independent delivery staff scopes revocation and restricted pagination",
+      "location": "auditions-delivery-staff.integration.test.cjs:8:1",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "appointment and checkout fee injections cannot change the frozen 10000 total or 22 percent allocation",
+      "location": "auditions-fixed-price-visibility.integration.test.cjs:41:11",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "closing public booking keeps the same independently approved public artist readable",
+      "location": "auditions-fixed-price-visibility.integration.test.cjs:62:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "audition fixed total rejects separate fee inputs and booking visibility preserves the same public artist",
+      "location": "auditions-fixed-price-visibility.integration.test.cjs:6:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "paid audition supplements and isolated simulated payments",
+      "location": "auditions-supplements.integration.test.cjs:4:1",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "unpaid order cannot accept or open conversation; independent venue review required",
+      "location": "auditions.integration.test.cjs:54:10",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "verified payment is idempotent and still needs artist acceptance",
+      "location": "auditions.integration.test.cjs:55:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "departed safety case freezes contact and settlement without credit penalty",
+      "location": "auditions.integration.test.cjs:59:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "delivery requires correct count, authorization and arrival",
+      "location": "auditions.integration.test.cjs:60:10",
+      "observed": "AUDITION_TRAVEL_NOT_ALLOWED"
+    },
+    {
+      "test": "paid audition conversation provides a scoped working draft and reviewed personal copy",
+      "location": "auditions.integration.test.cjs:61:10",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "actual private bytes required before receipt and acceptance",
+      "location": "auditions.integration.test.cjs:68:10",
+      "observed": "HTTP_OR_VALUE_409_EXPECTED_200"
+    },
+    {
+      "test": "MCN same-order income follows actual pending, accepted, declined, expired and refunded audition outcomes",
+      "location": "auditions.integration.test.cjs:69:10",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "decline creates one refund request; verified provider refund required for refunded status",
+      "location": "auditions.integration.test.cjs:108:10",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "unaccepted expiry cannot be accepted, goes through refund request",
+      "location": "auditions.integration.test.cjs:109:10",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "legacy order comments cannot bypass dedicated conversation gate",
+      "location": "auditions.integration.test.cjs:112:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "automated expiry is lease fenced and creates only one refund request",
+      "location": "auditions.integration.test.cjs:113:10",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "one accepted booking cancels before departure, freezes conversation and verifies refund once",
+      "location": "auditions.integration.test.cjs:114:10",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "partial and full refunds followed by payment review freeze booking and T+1 settlement",
+      "location": "auditions.integration.test.cjs:138:10",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "before departure cancellation is full refund even for safety reason",
+      "location": "auditions.integration.test.cjs:165:10",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "custody channel is captured at checkout without changing old contracts or claiming real payment",
+      "location": "auditions.integration.test.cjs:167:10",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "unpaid cancellation uses trade and preserves cancelled appointment",
+      "location": "auditions.integration.test.cjs:172:10",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "concurrent accept or decline produces one winner",
+      "location": "auditions.integration.test.cjs:173:10",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "reschedule needs other party plus independent venue review; support join/leave controls access",
+      "location": "auditions.integration.test.cjs:174:10",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "new private archive consent is needed for artist-owned baseplate; buyer gets no generation rights",
+      "location": "auditions.integration.test.cjs:175:10",
+      "observed": "AUDITION_DELIVERY_REQUIRED"
+    },
+    {
+      "test": "automatic acceptance validates every file and lease, pauses on missing bytes, restarts only after new viewing",
+      "location": "auditions.integration.test.cjs:177:10",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "same artist cannot accept two overlapping appointments and one can be rescheduled later",
+      "location": "auditions.integration.test.cjs:182:10",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "independent support reads only live linked dispute evidence, and access ends on resolution",
+      "location": "auditions.integration.test.cjs:183:10",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "withdrawn sample consent closes buyer file access without deleting artist archive",
+      "location": "auditions.integration.test.cjs:221:10",
+      "observed": "AUDITION_DELIVERY_REVIEW_REQUIRED"
+    },
+    {
+      "test": "audition booking, delivery, privacy and refunds in isolated MySQL",
+      "location": "auditions.integration.test.cjs:5:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "large private order evidence rolls back a previously inserted summary and all entries; original snapshot and retry survive",
+      "location": "buyer-rank-scale.integration.test.cjs:42:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "buyer ranking bounded load, opted-out candidates and atomic snapshot failures",
+      "location": "buyer-rank-scale.integration.test.cjs:4:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "buyer ranking: current identity, frozen facts and own-account evidence",
+      "location": "buyer-rank.integration.test.cjs:4:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "opt-out still permits independent rejection while approval remains blocked",
+      "location": "candidate-withdrawal.integration.test.cjs:39:10",
+      "observed": "CHAMPIONSHIP_CONTRACT_RATE_MISMATCH"
+    },
+    {
+      "test": "operator content exclusion cannot strand an unreviewed nomination",
+      "location": "candidate-withdrawal.integration.test.cjs:43:10",
+      "observed": "CHAMPIONSHIP_CONTRACT_RATE_MISMATCH"
+    },
+    {
+      "test": "earned certificate file checks current restriction before and after private byte retrieval",
+      "location": "candidate-withdrawal.integration.test.cjs:48:10",
+      "observed": "CHAMPIONSHIP_CONTRACT_RATE_MISMATCH"
+    },
+    {
+      "test": "rejection retains the existing review deadline and cannot change an already approved candidate",
+      "location": "candidate-withdrawal.integration.test.cjs:74:10",
+      "observed": "CHAMPIONSHIP_CONTRACT_RATE_MISMATCH"
+    },
+    {
+      "test": "withdrawn public consent still permits rejection without restoring public rights",
+      "location": "candidate-withdrawal.integration.test.cjs:80:10",
+      "observed": "CHAMPIONSHIP_CONTRACT_RATE_MISMATCH"
+    },
+    {
+      "test": "candidate withdrawal must not prevent an independent rejection",
+      "location": "candidate-withdrawal.integration.test.cjs:4:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "contract championship: actual HTTP votes, same-event appeal and earned reward",
+      "location": "championship-contract.integration.test.cjs:6:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "pending refund before dispatch blocks a prepared payment; completed orders do not magically refund",
+      "location": "cocreation.integration.test.cjs:66:10",
+      "observed": "PAYMENT_MERCHANT_MISMATCH"
+    },
+    {
+      "test": "cocreation actual HTTP, separate participants and existing production/refund chain",
+      "location": "cocreation.integration.test.cjs:4:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "personal collections, privacy preferences and retention through actual HTTP",
+      "location": "collections.integration.test.cjs:10:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "same commercial production accepts after finance confirmation and closes through independent manual archive",
+      "location": "commercial-archive-timing.integration.test.cjs:5:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "commercial buyer current identity gates new requests acceptance replays and actual publication",
+      "location": "commercial-identity.integration.test.cjs:4:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "commercial-supplier current identity on submission replay and review",
+      "location": "commercial-supplier-identity.integration.test.cjs:4:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "concurrent purchases cannot exceed cap; failure rolls back payment and request key",
+      "location": "consumer-controls.integration.test.cjs:31:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "lowering takes effect before unsent dispatch; unknown provider result stays reserved",
+      "location": "consumer-controls.integration.test.cjs:37:10",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "raise/removal need cooling, cancellation preserves active limit and history is immutable",
+      "location": "consumer-controls.integration.test.cjs:48:10",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "refund returns money by existing rules, but does not reset gross spending budget",
+      "location": "consumer-controls.integration.test.cjs:57:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "closed unpaid attempt releases budget; cancelled order and idempotent retries never mint money",
+      "location": "consumer-controls.integration.test.cjs:64:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "cancelling an unsent custody payment releases reserved cash atomically; cap denial leaves no cash hold",
+      "location": "consumer-controls.integration.test.cjs:82:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "month boundary retains older unknown attempts and late receipts without double counting",
+      "location": "consumer-controls.integration.test.cjs:94:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "old orders count when user first sets a limit; suspension and tampering cannot bypass privacy",
+      "location": "consumer-controls.integration.test.cjs:104:10",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "self-service monthly limits constrain actual orders and custody attempts without changing financial facts",
+      "location": "consumer-controls.integration.test.cjs:5:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "second real payment requires reviewed message; denial rolls back payment and operation key",
+      "location": "consumer-risk.integration.test.cjs:28:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "two confirmed operations cannot reuse a stale activity snapshot concurrently",
+      "location": "consumer-risk.integration.test.cjs:41:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "policy replacement and expiry require fresh explicit confirmation; unknown provider result is not resent",
+      "location": "consumer-risk.integration.test.cjs:46:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "prepared payment can recover by record id after policy changed, without a second payment",
+      "location": "consumer-risk.integration.test.cjs:52:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "late verified payment and approved refund remain executable after consumer rule changes",
+      "location": "consumer-risk.integration.test.cjs:59:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "business notifications enter real outbox, recheck permissions and retain station inbox when push closes",
+      "location": "consumer-risk.integration.test.cjs:91:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "reviewed consumer protection binds real operations, preserves recovery and controls queued notifications",
+      "location": "consumer-risk.integration.test.cjs:4:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "48h policy starts at original order creation, paid files only; old 72h snapshots remain",
+      "location": "contract-six.integration.test.cjs:21:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "new audition clock starts on reviewed delivery; actual material availability still gates timeout",
+      "location": "contract-six.integration.test.cjs:103:10",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "guardian controls verify three parties, block actual minor transactions, isolate private data and run reviewed refunds",
+      "location": "contract-six.integration.test.cjs:130:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "20261029 contract rights tools use real isolated transactions and authenticated HTTP",
+      "location": "contract-six.integration.test.cjs:4:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "COMMERCIAL message rejection is audited without content or recipient notification",
+      "location": "conversation-risk.integration.test.cjs:5:47",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "AUDITION message rejection is audited without content or recipient notification",
+      "location": "conversation-risk.integration.test.cjs:5:47",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "actual private conversation video and original business notification sources",
+      "location": "conversation-video.integration.test.cjs:6:1",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "historical specification remains publishable for old-order amendments but cannot create a new ordinary quote",
+      "location": "customization-contract-cutover.integration.test.cjs:28:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "omitting product identity and story cannot bypass cutover through the legacy production quote path",
+      "location": "customization-contract-cutover.integration.test.cjs:35:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "contract release mode blocks new old-rule quotes but preserves approved historical promises",
+      "location": "customization-contract-cutover.integration.test.cjs:4:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "cutover rejects fresh legacy quote but preserves a pre-cutover quote, replay and frozen old order",
+      "location": "customization-trade.integration.test.cjs:88:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "platform quote, independent review and buyer confirmation use existing HTTP order and unsigned snapshot",
+      "location": "customization-trade.integration.test.cjs:163:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "replayed successful quote still checks current operator authority; malformed source cannot bypass platform gate",
+      "location": "customization-trade.integration.test.cjs:180:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "new quote rejects old 30/40/30 plan, wrong transaction model and mismatched buyer without altering old trade rules",
+      "location": "customization-trade.integration.test.cjs:186:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "supplement blocks both approval and accepting a previously approved quote",
+      "location": "customization-trade.integration.test.cjs:192:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "a new submitted story invalidates an approved old quote and listing identifies its old source",
+      "location": "customization-trade.integration.test.cjs:196:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "ordinary institution member can request production but cannot confirm a financial order",
+      "location": "customization-trade.integration.test.cjs:204:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "two separately approved quotes racing acceptance create only one linked unpaid order",
+      "location": "customization-trade.integration.test.cjs:214:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "quote association failure rolls back quote, audit and idempotency entry",
+      "location": "customization-trade.integration.test.cjs:221:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "customization quote refuses missing or mismatched approved finance terms without defaults",
+      "location": "customization-trade.integration.test.cjs:234:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "accepted quote freezes approved finance even after the governing rule content is replaced",
+      "location": "customization-trade.integration.test.cjs:240:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "unpaid order accrues nothing; synthetic receipts and refunds use frozen shares and persist platform rounding",
+      "location": "customization-trade.integration.test.cjs:253:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "platform customization quote HTTP, story version and unique order transactions",
+      "location": "customization-trade.integration.test.cjs:13:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "daily reconciliation scopes real ledger facts, detects differences and preserves independently reviewed history",
+      "location": "daily-reconciliation.integration.test.cjs:4:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "public organization and editorial artist directory with isolated MySQL",
+      "location": "directory.integration.test.cjs:5:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "unified public search via HTTP and isolated MySQL",
+      "location": "discovery.integration.test.cjs:5:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "public STOCK search preserves visibility and private price",
+      "location": "discovery.integration.test.cjs:64:40",
+      "observed": "ENOENT"
+    },
+    {
+      "test": "public AUDITION search preserves visibility and private price",
+      "location": "discovery.integration.test.cjs:64:40",
+      "observed": "ENOENT"
+    },
+    {
+      "test": "sandbox orders excluded; verified fixture receipts and fulfillment create rank facts",
+      "location": "engagement.integration.test.cjs:26:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "reward inventory reviewed independently and competition cannot over-reserve",
+      "location": "engagement.integration.test.cjs:38:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "votes debit once; concurrent daily cap, outsider access and appeal return",
+      "location": "engagement.integration.test.cjs:39:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "appeal return first clears debt from the very same refunded earning lot",
+      "location": "engagement.integration.test.cjs:40:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "candidate with operator permission cannot adjudicate votes for self; independent review retains the same spent points",
+      "location": "engagement.integration.test.cjs:44:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "same vote appeal restoration preserves withdrawal and original debit until explicit public opt-in",
+      "location": "engagement.integration.test.cjs:61:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "appeals block finalization; confirmed award and proof-backed redemption",
+      "location": "engagement.integration.test.cjs:81:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "starlight configuration is independent, version frozen, no exchange",
+      "location": "engagement.integration.test.cjs:82:10",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "last valid referral is frozen at checkout and receives only platform allocation",
+      "location": "engagement.integration.test.cjs:83:10",
+      "observed": "NEW_REFERRAL_DISABLED"
+    },
+    {
+      "test": "exact score tie blocks award until two independent operators review; exposure is dated",
+      "location": "engagement.integration.test.cjs:126:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "front-end can discover rankings, events and remaining votes without operator access",
+      "location": "engagement.integration.test.cjs:134:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "seller with operator permission cannot exclude or restore buyer review of own order",
+      "location": "engagement.integration.test.cjs:135:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "confirmed manipulation removes order facts and independent appeal restores them",
+      "location": "engagement.integration.test.cjs:160:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "city buyer list has separate organization facts; only reviewed weights enable ranking",
+      "location": "engagement.integration.test.cjs:161:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "recommendation preference does not personalize public rankings; participation withdrawal removes historic visibility",
+      "location": "engagement.integration.test.cjs:167:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "HTTP routes require authentication and preserve response envelope",
+      "location": "engagement.integration.test.cjs:299:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "leaving public participation hides old competition result and rejoining restores its unchanged facts",
+      "location": "engagement.integration.test.cjs:300:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "operator exclusion hides the same published result; only independent recovery restores original facts",
+      "location": "engagement.integration.test.cjs:324:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "same interaction restoration cannot undo profile exclusion or opt-out and leaves the other winner visible",
+      "location": "engagement.integration.test.cjs:345:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "withdrawing public consent immediately removes the selectable profile",
+      "location": "engagement.integration.test.cjs:366:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "restoring an interaction after public consent withdrawal cannot restore public ranking or results",
+      "location": "engagement.integration.test.cjs:376:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "engagement real database journey and permission boundaries",
+      "location": "engagement.integration.test.cjs:4:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "test/finance.test.cjs",
+      "location": "finance.test.cjs:1:1",
+      "observed": "LEGACY_SQLITE_DISABLED"
+    },
+    {
+      "test": "all named parties confirm same version before a cash order; trial audition grants no rights",
+      "location": "fixed-income-release.integration.test.cjs:35:10",
+      "observed": "INVALID_PAYMENT_CHANNEL"
+    },
+    {
+      "test": "later payment requires buyer milestone evidence and creates a separate fee journal",
+      "location": "fixed-income-release.integration.test.cjs:41:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "withdrawn rights block reuse; historical money stays unchanged",
+      "location": "fixed-income-release.integration.test.cjs:42:10",
+      "observed": "INVALID_PAYMENT_CHANNEL"
+    },
+    {
+      "test": "stale version, private contract evidence, removed membership and audit rollback are enforced",
+      "location": "fixed-income-release.integration.test.cjs:44:10",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "one same-version chain: production, all-party edition, real external evidence and future receipts",
+      "location": "fixed-income-release.integration.test.cjs:50:10",
+      "observed": "PROJECT_CONFIRMATIONS_REQUIRED"
+    },
+    {
+      "test": "fixed-fee cast and separate project income: actual publication evidence, receipts and settlement",
+      "location": "fixed-income-release.integration.test.cjs:6:1",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "approved notice to artist submission and interested recipient creates one support case",
+      "location": "gigs-agency-history.integration.test.cjs:64:32",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "same commercial order: agency switch, scoped employee, withdrawal and historic refund",
+      "location": "gigs-agency-history.integration.test.cjs:8:1",
+      "observed": "NEW_REFERRAL_DISABLED"
+    },
+    {
+      "test": "new-rule switch blocks old pending quotes while old orders retain their contract",
+      "location": "gigs.integration.test.cjs:73:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "commercial commitments are included before quote and sealed in order",
+      "location": "gigs.integration.test.cjs:94:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "no verified receipt means zero commission; verified receipt creates conserved accrual",
+      "location": "gigs.integration.test.cjs:96:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "restricted commercial attachments stay blocked across concurrent restrictions and storage-read races",
+      "location": "gigs.integration.test.cjs:97:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "commercial conversation needs payment, participant access and explicit contacts; support joins and freezes",
+      "location": "gigs.integration.test.cjs:114:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "repeated reconciliation and command replay do not create duplicate entries",
+      "location": "gigs.integration.test.cjs:133:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "daily ranking snapshot is deterministic and exposes no order IDs or receipt amounts",
+      "location": "gigs.integration.test.cjs:134:10",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "revoked MCN capability blocks new quotes",
+      "location": "gigs.integration.test.cjs:135:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "real consent withdrawal blocks further commercial quotes without rewriting financial facts",
+      "location": "gigs.integration.test.cjs:136:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "ending relation blocks new offers but preserves existing order commission",
+      "location": "gigs.integration.test.cjs:137:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "verified partial refund reverses commission once with exact rounding",
+      "location": "gigs.integration.test.cjs:138:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "verified agency has only captured-order communication during handover, never after revoked consent or expiry",
+      "location": "gigs.integration.test.cjs:139:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "seven-day handover captures only prior orders, has bilateral acknowledgement and keeps expiry explicit",
+      "location": "gigs.integration.test.cjs:167:10",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "membership revocation immediately removes historic commission access",
+      "location": "gigs.integration.test.cjs:183:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "retired rule cannot publish new gigs but historical accrual remains readable",
+      "location": "gigs.integration.test.cjs:184:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "personal summaries retain ended MCN terms and historical commercial commissions without duplicating income",
+      "location": "gigs.integration.test.cjs:186:10",
+      "observed": "COMMISSIONS"
+    },
+    {
+      "test": "gigs historical platform-share isolated MySQL and real HTTP cooperation, commissions and rankings",
+      "location": "gigs.integration.test.cjs:9:34",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "wrong product or rate cannot create a quote or silently fall back to old commissions",
+      "location": "gigs.integration.test.cjs:79:20",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "commercial commitments are included before quote and sealed in order",
+      "location": "gigs.integration.test.cjs:94:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "no verified receipt means zero commission; verified receipt creates conserved accrual",
+      "location": "gigs.integration.test.cjs:96:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "restricted commercial attachments stay blocked across concurrent restrictions and storage-read races",
+      "location": "gigs.integration.test.cjs:97:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "commercial conversation needs payment, participant access and explicit contacts; support joins and freezes",
+      "location": "gigs.integration.test.cjs:114:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "repeated reconciliation and command replay do not create duplicate entries",
+      "location": "gigs.integration.test.cjs:133:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "daily ranking snapshot is deterministic and exposes no order IDs or receipt amounts",
+      "location": "gigs.integration.test.cjs:134:10",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "revoked MCN capability blocks new quotes",
+      "location": "gigs.integration.test.cjs:135:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "real consent withdrawal blocks further commercial quotes without rewriting financial facts",
+      "location": "gigs.integration.test.cjs:136:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "ending relation blocks new offers but preserves existing order commission",
+      "location": "gigs.integration.test.cjs:137:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "verified partial refund reverses commission once with exact rounding",
+      "location": "gigs.integration.test.cjs:138:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "verified agency has only captured-order communication during handover, never after revoked consent or expiry",
+      "location": "gigs.integration.test.cjs:139:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "seven-day handover captures only prior orders, has bilateral acknowledgement and keeps expiry explicit",
+      "location": "gigs.integration.test.cjs:167:10",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "membership revocation immediately removes historic commission access",
+      "location": "gigs.integration.test.cjs:183:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "retired rule cannot publish new gigs but historical accrual remains readable",
+      "location": "gigs.integration.test.cjs:184:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "personal summaries retain ended MCN terms and historical commercial commissions without duplicating income",
+      "location": "gigs.integration.test.cjs:186:10",
+      "observed": "COMMISSIONS"
+    },
+    {
+      "test": "gigs 20261029 supply-share isolated MySQL and real HTTP cooperation, commissions and rankings",
+      "location": "gigs.integration.test.cjs:9:34",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "verified stock buyer can place and replay one order",
+      "location": "identity-adjacent.integration.test.cjs:81:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "adjacent artist and stock operations require current actor identity",
+      "location": "identity-adjacent.integration.test.cjs:5:1",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "current enterprise invitation identity rejects new sending and preserves original order and withdrawal",
+      "location": "invitation-identity.integration.test.cjs:4:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "explicit company buyer follows public artist invitation through a directly accepted commercial order",
+      "location": "invitation-representative.integration.test.cjs:4:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "unpaid, zero cash, foreign party, missing headers and forged fields fail",
+      "location": "invoices.integration.test.cjs:22:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "concurrent duplicate requests occupy once, competing requests cannot overbook",
+      "location": "invoices.integration.test.cjs:23:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "identity separation and independent staff permissions",
+      "location": "invoices.integration.test.cjs:24:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "request additional materials, preserve history, reject stale changes",
+      "location": "invoices.integration.test.cjs:25:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "allowed controls follow current grants, state and independent review across reads, lists and replay",
+      "location": "invoices.integration.test.cjs:26:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "test document is labeled, pending file hidden, recorder cannot verify, independent reviewer can issue",
+      "location": "invoices.integration.test.cjs:49:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "late pending and completed refunds flag correction; zero correction preserves old document",
+      "location": "invoices.integration.test.cjs:50:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "withdrawal and rejected documents free only appropriate reservation; retry cannot resurrect",
+      "location": "invoices.integration.test.cjs:51:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "sandbox disabled blocks issuance and corrupted financial source never becomes invoice basis",
+      "location": "invoices.integration.test.cjs:52:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "manual production-file branch stays disabled until configured and rechecks file access after transport",
+      "location": "invoices.integration.test.cjs:53:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "audit failure rolls back reservation and idempotency record; grant revocation blocks retries",
+      "location": "invoices.integration.test.cjs:58:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "operator history, document list and private download preserve historical scope",
+      "location": "invoices.integration.test.cjs:63:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "read-only recovery finds committed create after a lost response and never reserves or replays",
+      "location": "invoices.integration.test.cjs:70:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "operator recovery is actor scoped, rechecks current grants and does not rerun a later changed invoice",
+      "location": "invoices.integration.test.cjs:92:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "invoice original-order HTTP lifecycle and controlled documents",
+      "location": "invoices.integration.test.cjs:5:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "linked license order must actually receive its license fee before issuing the grant",
+      "location": "licensing.integration.test.cjs:66:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "licensed adaptation and combined paid order can enter production without losing the license link",
+      "location": "licensing.integration.test.cjs:88:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "verified license fee refund immediately prevents further project adaptations",
+      "location": "licensing.integration.test.cjs:97:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "licensing HTTP, conflict protection, conditions, binding and controlled reading with isolated MySQL",
+      "location": "licensing.integration.test.cjs:8:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "missing",
+      "location": "marketplace-contract.integration.test.cjs:12:348",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "wrong-rate",
+      "location": "marketplace-contract.integration.test.cjs:12:348",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "wrong-type",
+      "location": "marketplace-contract.integration.test.cjs:12:348",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "valid",
+      "location": "marketplace-contract.integration.test.cjs:12:348",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "valid-modern-rounding",
+      "location": "marketplace-contract.integration.test.cjs:12:348",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "old nonstandard commission remains payable and immutable after new-order switch",
+      "location": "marketplace-contract.integration.test.cjs:24:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "new stock commission cutover and frozen historical orders through real HTTP",
+      "location": "marketplace-contract.integration.test.cjs:6:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "synthetic historical order drives actual finance API; changing its source or rates is rejected",
+      "location": "marketplace.integration.test.cjs:52:11",
+      "observed": "NEW_SETTLEMENT_DISABLED"
+    },
+    {
+      "test": "zero receipt, partial and full refund conserve money and preserve the original MCN after termination",
+      "location": "marketplace.integration.test.cjs:80:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "V5 two-layer previews, accepted MCN terms and real finance HTTP with synthetic order facts",
+      "location": "marketplace.integration.test.cjs:10:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "both artists authorize an actual two-person listing which is independently reviewed and purchased",
+      "location": "mcn-stock-orders.integration.test.cjs:47:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "single-person and read-only employees cannot receive a multi-artist order",
+      "location": "mcn-stock-orders.integration.test.cjs:57:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "batch dispatch returns per-item results and repeated successful dispatch never doubles money",
+      "location": "mcn-stock-orders.integration.test.cjs:63:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "reassignment changes the current employee, while replaying an old key cannot reclaim the order",
+      "location": "mcn-stock-orders.integration.test.cjs:69:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "failed assignment audit rolls back both the reassignment and command; original key can retry",
+      "location": "mcn-stock-orders.integration.test.cjs:74:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "another MCN cannot dispatch an order whose frozen agreement names this institution",
+      "location": "mcn-stock-orders.integration.test.cjs:80:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "revoking one participant scope hides the whole order and refuses command replay",
+      "location": "mcn-stock-orders.integration.test.cjs:84:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "closed artists and suspended personal parties reject dispatch and replay but do not erase owner history",
+      "location": "mcn-stock-orders.integration.test.cjs:89:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "same actual order partially refunds with retained licence and recalculated agency income",
+      "location": "mcn-stock-orders.integration.test.cjs:105:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "ending cooperation revokes staff reads and replays while retaining owner history and original refund terms",
+      "location": "mcn-stock-orders.integration.test.cjs:110:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "MCN actual multi-artist stock sale, assignment, batch and same-order refund",
+      "location": "mcn-stock-orders.integration.test.cjs:5:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "MCN supplier and broker income: real orders, role separation and access",
+      "location": "mcn-supplier.integration.test.cjs:5:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "independent support links the exact company quote; representative accepts the original order and payment opens its conversation",
+      "location": "notice-representative.integration.test.cjs:21:89",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "company representative can withdraw its notice without erasing the accepted paid contract or granting seller authority",
+      "location": "notice-representative.integration.test.cjs:21:89",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "enterprise representative handles the original notice submission and linked commercial order",
+      "location": "notice-representative.integration.test.cjs:4:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "only current independent handler links original quote; linked case freezes dispatch and does not change intent",
+      "location": "notices-assignment.integration.test.cjs:46:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "unassigned compatibility linking records first handler without rewriting prior case or fee rules",
+      "location": "notices-assignment.integration.test.cjs:54:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "specific support assignment and handover preserve original cooperation and quote",
+      "location": "notices-assignment.integration.test.cjs:5:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "independent support links actual quote and creates the same unpaid order without membership",
+      "location": "notices-ordinary.integration.test.cjs:142:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "same notice order receives payment, scoped conversation and independently reviewed full refund",
+      "location": "notices-ordinary.integration.test.cjs:154:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "closing ordinary notice blocks new submissions while historical quote remains unchanged",
+      "location": "notices-ordinary.integration.test.cjs:242:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "ordinary publishing and same-notice cooperation in isolated MySQL",
+      "location": "notices-ordinary.integration.test.cjs:5:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "case-scoped independent quote options and submit-time rechecks",
+      "location": "notices-quote-options.integration.test.cjs:4:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "new applications capture exact original notice; old order and outstanding quote share the same notice",
+      "location": "notices-revisions.integration.test.cjs:36:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "confirmation cannot revive old quote; formed order is unchanged; new quote can be accepted",
+      "location": "notices-revisions.integration.test.cjs:100:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "reviewed notice revisions retain history and fence old offers in isolated MySQL",
+      "location": "notices-revisions.integration.test.cjs:5:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "notices and one-way submissions in isolated MySQL",
+      "location": "notices.integration.test.cjs:5:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "operations actual HTTP permissions, comments, notifications and report jobs",
+      "location": "operations.integration.test.cjs:8:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "organization merchandise batch isolated MySQL and HTTP",
+      "location": "organization-merchandise-batch.integration.test.cjs:5:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "all named parties confirm same version before a cash order; trial audition grants no rights",
+      "location": "participation-amendment.integration.test.cjs:34:10",
+      "observed": "INVALID_PAYMENT_CHANNEL"
+    },
+    {
+      "test": "later payment requires buyer milestone evidence and creates a separate fee journal",
+      "location": "participation-amendment.integration.test.cjs:43:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "proposed price change keeps old agreement effective until all parties approve",
+      "location": "participation-amendment.integration.test.cjs:51:10",
+      "observed": "PROJECT_CONFIRMATIONS_REQUIRED"
+    },
+    {
+      "test": "difference payment cannot rely on original credit while its payment needs review",
+      "location": "participation-amendment.integration.test.cjs:52:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "increase creates only difference order, never charges full fee twice",
+      "location": "participation-amendment.integration.test.cjs:61:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "decrease requires real refund result and never erases original paid records",
+      "location": "participation-amendment.integration.test.cjs:69:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "audit failure rolls back activation and old contract remains effective",
+      "location": "participation-amendment.integration.test.cjs:70:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "recast pays new artist independently and retains separately agreed old fee",
+      "location": "participation-amendment.integration.test.cjs:71:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "paid participation amendments: reviewed differences, refunds and separate replacement artist",
+      "location": "participation-amendment.integration.test.cjs:6:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "all named parties confirm same version before a cash order; trial audition grants no rights",
+      "location": "participation.integration.test.cjs:66:10",
+      "observed": "INVALID_PAYMENT_CHANNEL"
+    },
+    {
+      "test": "later payment requires buyer milestone evidence and creates a separate fee journal",
+      "location": "participation.integration.test.cjs:70:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "withdrawn rights block reuse; historical money stays unchanged",
+      "location": "participation.integration.test.cjs:71:10",
+      "observed": "INVALID_PAYMENT_CHANNEL"
+    },
+    {
+      "test": "stale version, private contract evidence, removed membership and audit rollback are enforced",
+      "location": "participation.integration.test.cjs:73:10",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "one same-version chain: production, all-party edition, real external evidence and future receipts",
+      "location": "participation.integration.test.cjs:79:10",
+      "observed": "PROJECT_CONFIRMATIONS_REQUIRED"
+    },
+    {
+      "test": "royalty-only contract creates no fake zero payment and a replacement needs new confirmations",
+      "location": "participation.integration.test.cjs:119:10",
+      "observed": "INVALID_PAYMENT_CHANNEL"
+    },
+    {
+      "test": "negotiated participation: actual HTTP, cash milestones and separate revenue promises",
+      "location": "participation.integration.test.cjs:6:1",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "isolated recharge and a different registered seller share custody funding, while the default provider stays off",
+      "location": "payment-simulator-isolation.integration.test.cjs:25:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "isolated simulator keeps real order state through unknown, duplicate and closed payment outcomes",
+      "location": "payment-simulator-isolation.integration.test.cjs:8:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "personal center uses original business permissions, real dates and independent source recovery",
+      "location": "personal-center.integration.test.cjs:5:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "prelaunch matching, ranking explanation and identity copy isolated MySQL and HTTP",
+      "location": "prelaunch-independent-20261109.integration.test.cjs:5:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "actual stock catalogue matches budget but cannot grant commercial rights to a personal license",
+      "location": "prelaunch-matching-catalogs.integration.test.cjs:18:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "actual audition catalogue removes private prices from budget matches and closed booking from results",
+      "location": "prelaunch-matching-catalogs.integration.test.cjs:36:1",
+      "observed": "AUDITION_CHECKOUT_CHANGED"
+    },
+    {
+      "test": "artist matching uses current invitation context then independent review and one support case",
+      "location": "prelaunch-matching-catalogs.integration.test.cjs:59:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "notice matching supplies actual authorized submission choices; closed notice blocks stale selection",
+      "location": "prelaunch-matching-catalogs.integration.test.cjs:76:1",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "only settled purchases influence opted-in recommendations; opt-out does not inspect transaction history",
+      "location": "privacy-account-copy.integration.test.cjs:26:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "privacy-account-copy isolated MySQL and HTTP",
+      "location": "privacy-account-copy.integration.test.cjs:5:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "personal support, invoice and collection copies isolated MySQL and HTTP",
+      "location": "privacy-activity-copy.integration.test.cjs:5:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "stock buyer must accept delivery and resolve aftercare; merchant obligations are never inferred complete",
+      "location": "privacy-execution.integration.test.cjs:143:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "reviewed privacy execution changes actual records and preserves unresolved boundaries",
+      "location": "privacy-execution.integration.test.cjs:5:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "notification read and guardian copies through isolated MySQL HTTP",
+      "location": "privacy-guardian-copy.integration.test.cjs:5:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "personal trade copies preserve receipts, refunds and historical contracts",
+      "location": "privacy-transaction-copy.integration.test.cjs:6:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "catalog item buys through original stock checkout; removing recommendation preserves paid order and licensed download",
+      "location": "product-catalog.integration.test.cjs:60:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "source unlisting immediately hides affected product without inventing replacement prices or changing old orders",
+      "location": "product-catalog.integration.test.cjs:82:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "actual source consent withdrawal immediately hides collection and placement and retains the paid contract",
+      "location": "product-catalog.integration.test.cjs:98:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "operator video categories, holiday collections and placements use reviewed stock through real HTTP",
+      "location": "product-catalog.integration.test.cjs:4:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "production actual HTTP: private versions, explicit acceptance and payment gates",
+      "location": "production.integration.test.cjs:10:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "projects actual HTTP: cast, version approval and external release evidence",
+      "location": "projects.integration.test.cjs:10:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "test/providers.test.cjs",
+      "location": "providers.test.cjs:1:1",
+      "observed": "LEGACY_SQLITE_DISABLED"
+    },
+    {
+      "test": "city rankings and championship: multi-person facts, Beijing midnight and independent tie review",
+      "location": "rank-boundaries.integration.test.cjs:6:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "HTTP independent approval, scheduling and retry join the real worker without public dispatch or receipt input",
+      "location": "recharge-refund-api.integration.test.cjs:83:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "recharge refund role-separated HTTP and personal guardian copies",
+      "location": "recharge-refund-api.integration.test.cjs:6:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "lost provider response persists UNKNOWN and worker restart only queries the original refund",
+      "location": "recharge-refund-recovery.integration.test.cjs:73:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "bad receipt blocks, never releases funds; current independent permission is required to resume",
+      "location": "recharge-refund-recovery.integration.test.cjs:92:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "consumed recharge case remains open; actual order refund restores its original lot then original-route refund completes",
+      "location": "recharge-refund-recovery.integration.test.cjs:124:11",
+      "observed": "INVALID_MONEY"
+    },
+    {
+      "test": "durable recharge refund recovery and guardian delegation in isolated MySQL",
+      "location": "recharge-refund-recovery.integration.test.cjs:6:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "same request key returns one case; foreign account and changed request are denied",
+      "location": "recharge-refunds.integration.test.cjs:30:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "only a separately granted independent reviewer can approve; approval atomically reserves the original lot",
+      "location": "recharge-refunds.integration.test.cjs:36:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "reserved refund blocks actual payment; insufficient available funds leave a new case open rather than rejecting its basis",
+      "location": "recharge-refunds.integration.test.cjs:45:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "one dispatch claim and unknown recovery keep funds reserved; wrong proofs cannot change the original recharge",
+      "location": "recharge-refunds.integration.test.cjs:50:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "trusted partial receipt and duplicate queries reduce recharge net once; membership recalculates without adding consumption growth",
+      "location": "recharge-refunds.integration.test.cjs:59:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "partial independent decision can reserve remaining funds and unsent cancellation releases exactly that reservation",
+      "location": "recharge-refunds.integration.test.cjs:66:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "two refund approvals and actual payment versus refund cannot reserve the same remaining money twice",
+      "location": "recharge-refunds.integration.test.cjs:72:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "verified close releases an unknown refund, terminal contradictions require review and revoked operators cannot dispatch",
+      "location": "recharge-refunds.integration.test.cjs:80:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "receipt replay across cases and failed audit cannot mutate money; final remainder receipt closes the original recharge net",
+      "location": "recharge-refunds.integration.test.cjs:85:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "owner wallet and requested personal copy expose refund facts without channel credentials or independent review notes",
+      "location": "recharge-refunds.integration.test.cjs:97:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "original recharge refund cases, reservations, trusted recovery and private copies in isolated MySQL",
+      "location": "recharge-refunds.integration.test.cjs:6:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "recommendations isolated MySQL and HTTP",
+      "location": "recommendations.integration.test.cjs:5:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "unpaid order does not rank; actual synthetic payment outranks browsing without changing rights or price",
+      "location": "recommended-matches.integration.test.cjs:31:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "approved refund is not repayment; completed refund removes purchase influence and invalidates prior cursor",
+      "location": "recommended-matches.integration.test.cjs:42:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "recommended matching combines actual stock rights and budget with consented purchases and browsing",
+      "location": "recommended-matches.integration.test.cjs:5:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "actual drawn credit keeps its original grant through unknown payment and refund without restoring the prize",
+      "location": "redemption-checkout.integration.test.cjs:51:11",
+      "observed": "NEW_LOTTERY_DISABLED"
+    },
+    {
+      "test": "full entitlement is not cash payment; cancel before start releases; start consumes once and cannot reuse",
+      "location": "redemption-checkout.integration.test.cjs:78:11",
+      "observed": "NEW_LOTTERY_DISABLED"
+    },
+    {
+      "test": "same actual drawn production credit completes all four stages and original refunds without restoring prize or draw stake",
+      "observed": "NEW_LOTTERY_DISABLED"
+    },
+    {
+      "test": "coupon checkout preserves original promises and real payment facts",
+      "location": "redemption-checkout.integration.test.cjs:4:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "creator cannot approve; rules and finance require separate reviewers; unpublished draw denied",
+      "location": "redemption-lottery.integration.test.cjs:27:11",
+      "observed": "NEW_LOTTERY_DISABLED"
+    },
+    {
+      "test": "newly reviewed pools publish seven-day notice before drawing; no points or stock deducted",
+      "location": "redemption-lottery.integration.test.cjs:32:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "pending refund reversal blocks single and ten draws without spending, issuing or reserving a command",
+      "location": "redemption-lottery.integration.test.cjs:40:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "reviewers can actually inspect linked evidence; owner, unrelated file and corruption are rejected",
+      "location": "redemption-lottery.integration.test.cjs:60:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "retry keeps same winners; concurrent last ten stock succeeds only once; no stock no charge",
+      "location": "redemption-lottery.integration.test.cjs:66:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "insufficient points rolls back draw, stock and command; retired version preserves old results",
+      "location": "redemption-lottery.integration.test.cjs:74:11",
+      "observed": "NEW_LOTTERY_DISABLED"
+    },
+    {
+      "test": "ten guarantee survives mostly no-win pool and records actual conditional draws",
+      "location": "redemption-lottery.integration.test.cjs:83:11",
+      "observed": "NEW_LOTTERY_DISABLED"
+    },
+    {
+      "test": "new-contract pool cannot draw before a consumer policy is independently reviewed",
+      "location": "redemption-lottery.integration.test.cjs:86:11",
+      "observed": "NEW_LOTTERY_DISABLED"
+    },
+    {
+      "test": "rational confirmation and participation limits precede point deduction; recovery returns original winners",
+      "location": "redemption-lottery.integration.test.cjs:93:11",
+      "observed": "NEW_LOTTERY_DISABLED"
+    },
+    {
+      "test": "same actual winning interview cancels pending schedule on extension and fallback without redrawing",
+      "location": "redemption-lottery.integration.test.cjs:105:11",
+      "observed": "NEW_LOTTERY_DISABLED"
+    },
+    {
+      "test": "same drawn interview expires then receives one reviewed fallback; retired-pool replay preserves original winners and stake",
+      "location": "redemption-lottery.integration.test.cjs:132:11",
+      "observed": "NEW_LOTTERY_DISABLED"
+    },
+    {
+      "test": "actual winning interview not selected can receive one reviewed fallback without redrawing or cancelling the completed appointment",
+      "observed": "NEW_LOTTERY_DISABLED"
+    },
+    {
+      "test": "not-selected interview can extend once, preserve the first attempt, and resolve a second unsuccessful attempt on the same grant",
+      "observed": "NEW_LOTTERY_DISABLED"
+    },
+    {
+      "test": "completed interview without an explicit not-selected result stays ineligible for this remedy",
+      "observed": "NEW_LOTTERY_DISABLED"
+    },
+    {
+      "test": "verified winner without any avatar cannot bind invented material but can extend and receive the original fallback on the same draw",
+      "observed": "NEW_LOTTERY_DISABLED"
+    },
+    {
+      "test": "unbound winning remedy can finish after prize expiry but revoked reviewer cannot execute or replay its result",
+      "observed": "NEW_LOTTERY_DISABLED"
+    },
+    {
+      "test": "same drawn interview with withdrawn production consent blocks use but keeps the independently reviewed remedy available",
+      "observed": "NEW_LOTTERY_DISABLED"
+    },
+    {
+      "test": "lottery actual HTTP: immutable odds, independent review, stock and atomic points",
+      "location": "redemption-lottery.integration.test.cjs:4:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "AVATAR_CREATION cannot be approved as coupon stock or consume an otherwise valid coupon",
+      "location": "redemption-original-scope.integration.test.cjs:33:82",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "AVATAR_HOSTING cannot be approved as coupon stock or consume an otherwise valid coupon",
+      "location": "redemption-original-scope.integration.test.cjs:33:82",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "original coupon scope: manual drama eligible, samples and avatar services excluded",
+      "location": "redemption-original-scope.integration.test.cjs:4:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "contract pool retains disabled source item and historical snapshots",
+      "location": "redemption-source-catalog.integration.test.cjs:4:1",
+      "observed": "NEW_LOTTERY_DISABLED"
+    },
+    {
+      "test": "verified production credit gets correct price; unrelated existing stock video cannot authorize template",
+      "location": "redemption.integration.test.cjs:84:11",
+      "observed": "REWARD_SPEC_NOT_AVAILABLE"
+    },
+    {
+      "test": "same actual winning exposure reaches reviewed delivery or one original fallback without redrawing",
+      "observed": "NEW_LOTTERY_DISABLED"
+    },
+    {
+      "test": "fixed redemption through actual HTTP and isolated MySQL transactions",
+      "location": "redemption.integration.test.cjs:4:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "original referral and agency are captured by an independently reviewed paid booking",
+      "location": "referral-audition-fulfilled.integration.test.cjs:29:11",
+      "observed": "NEW_REFERRAL_DISABLED"
+    },
+    {
+      "test": "agency replacement and later referral click cannot claim the original booking",
+      "location": "referral-audition-fulfilled.integration.test.cjs:36:11",
+      "observed": "NEW_REFERRAL_DISABLED"
+    },
+    {
+      "test": "artist acceptance, arrival, reviewed six photos and one video precede actual buyer receipt",
+      "location": "referral-audition-fulfilled.integration.test.cjs:51:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "T plus one permits audition gate but does not bypass original seven-day referral aftercare",
+      "location": "referral-audition-fulfilled.integration.test.cjs:63:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "matured normal delivery accrues original referral and agency shares, independent settlement does not pay",
+      "location": "referral-audition-fulfilled.integration.test.cjs:69:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "repeated reconciliation preserves original attribution, exact settlement and own-only balances",
+      "location": "referral-audition-fulfilled.integration.test.cjs:76:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "same fulfilled audition original agency dashboard and independent partial refund",
+      "location": "referral-audition-fulfilled.integration.test.cjs:82:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "fulfilled audition keeps original referral and MCN across aftercare and independent settlement",
+      "location": "referral-audition-fulfilled.integration.test.cjs:5:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "original referral and agency are captured by an independently reviewed paid booking",
+      "location": "referral-audition-refund.integration.test.cjs:29:11",
+      "observed": "NEW_REFERRAL_DISABLED"
+    },
+    {
+      "test": "agency replacement and later referral click cannot claim the original booking",
+      "location": "referral-audition-refund.integration.test.cjs:36:11",
+      "observed": "NEW_REFERRAL_DISABLED"
+    },
+    {
+      "test": "decline and reviewed refund request keep commission pending until money is verified returned",
+      "location": "referral-audition-refund.integration.test.cjs:41:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "verified full refund closes zero referral without inventing fulfillment or changing attribution",
+      "location": "referral-audition-refund.integration.test.cjs:46:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "a payment-review hold does not become a completed refund merely because the journal net is zero",
+      "location": "referral-audition-refund.integration.test.cjs:52:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "original parties can reconcile zero old-order balance after verified refund",
+      "location": "referral-audition-refund.integration.test.cjs:59:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "declined audition after MCN replacement closes original referral only after verified full refund",
+      "location": "referral-audition-refund.integration.test.cjs:5:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "original referral and agency are frozen at accepted production quote and remain pending before delivery",
+      "location": "referral-commercial-fulfillment.integration.test.cjs:27:11",
+      "observed": "NEW_REFERRAL_DISABLED"
+    },
+    {
+      "test": "agency replacement and new click do not change old commercial contract or referral",
+      "location": "referral-commercial-fulfillment.integration.test.cjs:34:11",
+      "observed": "NEW_REFERRAL_DISABLED"
+    },
+    {
+      "test": "same order completes actual independently reviewed four-stage production and still waits for aftercare",
+      "location": "referral-commercial-fulfillment.integration.test.cjs:38:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "matured final acceptance accrues exact original referral and agency with conserved rounding",
+      "location": "referral-commercial-fulfillment.integration.test.cjs:46:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "fully confirmed settlement archives accepted cooperation without payout or rewritten history",
+      "location": "referral-commercial-fulfillment.integration.test.cjs:52:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "same fulfilled commercial original agency dashboard and independent partial refund",
+      "location": "referral-commercial-fulfillment.integration.test.cjs:58:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "fulfilled commercial referral retains original agency, independent settlement and archive",
+      "location": "referral-commercial-fulfillment.integration.test.cjs:4:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "original referral is frozen in accepted customization order; unpaid commission is pending",
+      "location": "referral-customization-fulfillment.integration.test.cjs:31:11",
+      "observed": "NEW_REFERRAL_DISABLED"
+    },
+    {
+      "test": "actual four-stage manual delivery and full receipt still wait for aftercare",
+      "location": "referral-customization-fulfillment.integration.test.cjs:37:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "matured original delivery accrues commission once from platform budget before settlement exists",
+      "location": "referral-customization-fulfillment.integration.test.cjs:43:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "original parties approve exact settlement and only verified evidence records paid referral",
+      "location": "referral-customization-fulfillment.integration.test.cjs:48:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "later referral clicks do not rewrite old payout or original contract; own income uses ledger",
+      "location": "referral-customization-fulfillment.integration.test.cjs:53:11",
+      "observed": "NEW_REFERRAL_DISABLED"
+    },
+    {
+      "test": "same paid referral is reduced only after independently allowed original refund actually succeeds",
+      "location": "referral-customization-fulfillment.integration.test.cjs:64:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "original referrer debt is independently claimed; approval does not count as receipt",
+      "location": "referral-customization-fulfillment.integration.test.cjs:79:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "partial and final verified returns recover same commission exactly once without rewriting old paid evidence",
+      "location": "referral-customization-fulfillment.integration.test.cjs:88:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "customization referral: actual delivery, aftercare, independent settlement and original payout",
+      "location": "referral-customization-fulfillment.integration.test.cjs:4:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "same order keeps original referrer and agency through replacement, partial refund and final reversal",
+      "location": "referral-mcn-history.integration.test.cjs:7:1",
+      "observed": "NEW_REFERRAL_DISABLED"
+    },
+    {
+      "test": "seven-day referral survives unrelated clicks and exact timestamp page boundaries",
+      "location": "referral-window.integration.test.cjs:8:1",
+      "observed": "HTTP_OR_VALUE_409_EXPECTED_200"
+    },
+    {
+      "test": "definitive CLOSED releases only the original hold and cannot later be overwritten by success",
+      "location": "refund-restore-authority.integration.test.cjs:123:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "restored refund rechecks current authority, provider binding and receipt facts",
+      "location": "refund-restore-authority.integration.test.cjs:5:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "unknown original send is frozen with reserved funds and the same durable task",
+      "location": "refund-restore.integration.test.cjs:48:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "restored case, task, operation keys and wallet facts match while external bytes are explicitly absent",
+      "location": "refund-restore.integration.test.cjs:58:11",
+      "observed": "BACKUP_AUTHENTICATION_FAILED"
+    },
+    {
+      "test": "restored quarantine blocks HTTP bootstrap and worker without changing money or sending again",
+      "location": "refund-restore.integration.test.cjs:73:11",
+      "observed": "WORKER_SCHEMA_NOT_READY"
+    },
+    {
+      "test": "the original process cannot settle the restored refund using its copied lease",
+      "location": "refund-restore.integration.test.cjs:110:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "unknown recharge refund survives encrypted restore without enabling dispatch",
+      "location": "refund-restore.integration.test.cjs:6:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "release rehearsal with isolated MySQL, encrypted restore and bounded real HTTP load",
+      "location": "release.integration.test.cjs:8:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "restricted finance evidence cannot approve money or create new drafts",
+      "location": "settlement-evidence-restriction.integration.test.cjs:10:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "finance actual HTTP: separately verified receipts, accrual, payouts and corrections",
+      "location": "settlement.integration.test.cjs:10:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "organization needs reviewed buyer capability and an authorized real adult operator",
+      "location": "stock-commercial.integration.test.cjs:31:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "payment activates the original business license; actual controlled bytes match and strangers cannot read",
+      "location": "stock-commercial.integration.test.cjs:41:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "commercial stock independent product, scoped personal rights, business buyer and original order in isolated MySQL",
+      "location": "stock-commercial.integration.test.cjs:4:1",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "verified personal buyer needs neither own avatar nor company; unverified account blocked",
+      "location": "stock.integration.test.cjs:49:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "losing manual approval hides existing offers and blocks new checkout and new-order payment",
+      "location": "stock.integration.test.cjs:50:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "unpaid and another buyer cannot download source",
+      "location": "stock.integration.test.cjs:58:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "trusted payment grants once and leaves clock stopped until actual receipt",
+      "location": "stock.integration.test.cjs:59:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "paid purchase keeps contract and access after new-sale qualification is withdrawn",
+      "location": "stock.integration.test.cjs:60:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "ordinary unlisting leaves purchased license and contract unchanged",
+      "location": "stock.integration.test.cjs:65:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "rights hold remains during re-review; two approvals restore purchased access",
+      "location": "stock.integration.test.cjs:66:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "notification read plus actual content access permits explicit receipt clock",
+      "location": "stock.integration.test.cjs:67:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "issue stops clock and prevents download until independent resolution",
+      "location": "stock.integration.test.cjs:68:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "refund approval is not refund success; actual full refund revokes license",
+      "location": "stock.integration.test.cjs:69:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "one stock order survives lost response and refund review without duplicate money or licenses",
+      "location": "stock.integration.test.cjs:71:10",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "expired download session recovers the same purchased bytes but fresh login never bypasses revoked membership",
+      "location": "stock.integration.test.cjs:144:10",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "concurrent clicks with different keys cannot create duplicate purchase",
+      "location": "stock.integration.test.cjs:169:10",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "changed reviewed offer requires buyer to confirm again; Apple needs reviewed product mapping",
+      "location": "stock.integration.test.cjs:170:10",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "unlisting after preparing payment blocks dispatch; late cancelled receipt grants no access",
+      "location": "stock.integration.test.cjs:171:10",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "stored full-file hash change cannot silently replace sold file",
+      "location": "stock.integration.test.cjs:172:10",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "automatic acceptance checks actual private bytes and a current worker lease",
+      "location": "stock.integration.test.cjs:176:10",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "missing private file stops the clock rather than falsely completing order",
+      "location": "stock.integration.test.cjs:177:10",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "rights suspension invalidates old receipt even when review finishes before timer runs",
+      "location": "stock.integration.test.cjs:178:10",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "explicit acceptance needs actual source access and cannot be done for another buyer",
+      "location": "stock.integration.test.cjs:179:10",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "failed purchase audit rolls back order and purchase together",
+      "location": "stock.integration.test.cjs:180:10",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "seller and reviewer browse private files; buyer lists remain personal",
+      "location": "stock.integration.test.cjs:181:10",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "MCN listing binds the actual L1 artist and stops new sales when delegation is withdrawn",
+      "location": "stock.integration.test.cjs:183:10",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "first seller reads published rules and scoped consents without past listings",
+      "location": "stock.integration.test.cjs:197:10",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "rejected listing resubmits a separate version with replay and review protection",
+      "location": "stock.integration.test.cjs:208:10",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "replacement publication leaves bought file and licence intact and prevents old reactivation",
+      "location": "stock.integration.test.cjs:217:10",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "publication routes require operator rights, independent review and exact version",
+      "location": "stock.integration.test.cjs:226:10",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "two rejected revisions and later replacements keep one active sale and original purchases",
+      "location": "stock.integration.test.cjs:242:10",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "stopped sales publication blocks new listings and checkout but preserves old purchase",
+      "location": "stock.integration.test.cjs:254:10",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "reviewed stock refund 40 independently KEEP licence, old contract and cash journal unchanged by retries",
+      "location": "stock.integration.test.cjs:264:77",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "reviewed stock refund 40 independently REVOKE licence, old contract and cash journal unchanged by retries",
+      "location": "stock.integration.test.cjs:264:77",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "reviewed stock refund 100 independently KEEP licence, old contract and cash journal unchanged by retries",
+      "location": "stock.integration.test.cjs:264:77",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "reviewed stock refund 100 independently REVOKE licence, old contract and cash journal unchanged by retries",
+      "location": "stock.integration.test.cjs:264:77",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "payment review after 40 refund preserves independent KEEP licence decision while blocking access",
+      "location": "stock.integration.test.cjs:313:77",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "payment review after 40 refund preserves independent REVOKE licence decision while blocking access",
+      "location": "stock.integration.test.cjs:313:77",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "payment review after 100 refund preserves independent KEEP licence decision while blocking access",
+      "location": "stock.integration.test.cjs:313:77",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "payment review after 100 refund preserves independent REVOKE licence decision while blocking access",
+      "location": "stock.integration.test.cjs:313:77",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "new consent withdrawal hides catalog and stops another download without rewriting sold history",
+      "location": "stock.integration.test.cjs:332:10",
+      "observed": "STOCK_HALO_REVIEW_REQUIRED"
+    },
+    {
+      "test": "historical unpaid order retains original admission policy without admitting new purchases",
+      "location": "stock.integration.test.cjs:333:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "stock video commerce in isolated MySQL",
+      "location": "stock.integration.test.cjs:5:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "same account buys and supplies with distinct parties; new avatar preserves person wallet and paid cast; MCN consent selection is exact",
+      "location": "subject-avatar-stock-boundaries.integration.test.cjs:6:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "formal support actual HTTP submission, supplement, history and restricted evidence",
+      "location": "support.integration.test.cjs:5:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "trade-supplier current identity on submission replay and review",
+      "location": "trade-supplier-identity.integration.test.cjs:4:1",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "independent review and immutable explicitly priced specification",
+      "location": "trade.integration.test.cjs:31:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "unconfigured provider makes no payment attempt and cannot report success",
+      "location": "trade.integration.test.cjs:32:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "payment creation is idempotent and ownership enforced",
+      "location": "trade.integration.test.cjs:33:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "unsigned notifications and client paid fields never mark paid",
+      "location": "trade.integration.test.cjs:34:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "wrong amount currency merchant or environment rejected before receipt",
+      "location": "trade.integration.test.cjs:35:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "concurrent verified observations credit once; out of order pending cannot erase receipt",
+      "location": "trade.integration.test.cjs:36:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "refund reservations prevent concurrent excessive refunds and require separate review",
+      "location": "trade.integration.test.cjs:37:10",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "unknown dispatch cannot be blindly submitted again",
+      "location": "trade.integration.test.cjs:38:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "production acceptance cannot be claimed by client to unlock final payment",
+      "location": "trade.integration.test.cjs:39:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "verified late payments are retained for manual review",
+      "location": "trade.integration.test.cjs:40:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "Apple purchase and full refund retain gross receipt and refund facts separately",
+      "location": "trade.integration.test.cjs:41:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "cancelled order preserves later verified cash and requires review",
+      "location": "trade.integration.test.cjs:42:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "two actual charges on one installment are retained without pretending order is normally paid",
+      "location": "trade.integration.test.cjs:43:10",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "trade actual HTTP and isolated MySQL money, ownership and concurrency",
+      "location": "trade.integration.test.cjs:8:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "verified buyer prepares the current-contract first payment",
+      "location": "transaction-identity.integration.test.cjs:40:11",
+      "observed": "PAYMENT_MERCHANT_MISMATCH"
+    },
+    {
+      "test": "current-contract customization buyer identity on acceptance and payment",
+      "location": "transaction-identity.integration.test.cjs:5:1",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "two fresh paid orders earn nothing before real content read and buyer acceptance",
+      "location": "wallet-refund-entitlement-journey.integration.test.cjs:10:32",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "mature original order issues once under its captured rule; concurrent sync does not duplicate",
+      "location": "wallet-refund-entitlement-journey.integration.test.cjs:10:32",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "a real reward exchange consumes four points once and retains original expiry",
+      "location": "wallet-refund-entitlement-journey.integration.test.cjs:10:32",
+      "observed": "WALLET_POINTS_INSUFFICIENT"
+    },
+    {
+      "test": "full cash refund succeeds despite spent points; debt prevents new exchange without using stock",
+      "location": "wallet-refund-entitlement-journey.integration.test.cjs:10:32",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "later order earnings clear earlier debt without erasing the new consumption growth",
+      "location": "wallet-refund-entitlement-journey.integration.test.cjs:10:32",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "refunding the replacement earning creates its own shortage; free check-in pays debt without adding growth",
+      "location": "wallet-refund-entitlement-journey.integration.test.cjs:10:32",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "independent reward remedy returns original spent points once, clears remaining debt and cannot resurrect growth",
+      "location": "wallet-refund-entitlement-journey.integration.test.cjs:10:32",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "same fulfilled stock partial KEEP then final REVOKE reverses points and referral finance exactly once",
+      "location": "wallet-refund-entitlement-journey.integration.test.cjs:10:32",
+      "observed": "NEW_REFERRAL_DISABLED"
+    },
+    {
+      "test": "received stock orders, refunds and returned rewards preserve original point debts",
+      "location": "wallet-refund-entitlement-journey.integration.test.cjs:5:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "two legitimate accepted orders issue on different dates with immutable source and rule snapshots",
+      "location": "wallet-source-expiry.integration.test.cjs:52:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "the first exact expiry excludes only its old batch; processing is idempotent and newer points remain spendable",
+      "location": "wallet-source-expiry.integration.test.cjs:61:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "the second batch keeps its own deadline and history survives expiry without erasing cumulative earnings",
+      "location": "wallet-source-expiry.integration.test.cjs:71:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "ownership, server-controlled dates and unavailable recharge channels remain enforced",
+      "location": "wallet-source-expiry.integration.test.cjs:77:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "wallet source batches expire independently at their own 365-day boundary",
+      "location": "wallet-source-expiry.integration.test.cjs:10:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "same personal account has a reviewed supplier payable and a separately opened consumer wallet",
+      "location": "wallet-source-separation.integration.test.cjs:18:28",
+      "observed": "NEW_SETTLEMENT_DISABLED"
+    },
+    {
+      "test": "reviewed 6000-point coupon and 12000-fen payable do not fund a 13500-fen cash payment",
+      "location": "wallet-source-separation.integration.test.cjs:18:28",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "one payment consumes exactly two original recharge lots and uses its coupon only on verified receipt",
+      "location": "wallet-source-separation.integration.test.cjs:18:28",
+      "observed": "WALLET_NOT_FOUND"
+    },
+    {
+      "test": "partial and remaining order refunds restore only original lots, never cash out the coupon or add supplier payable",
+      "location": "wallet-source-separation.integration.test.cjs:18:28",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "withdrawal stays disabled while an independently approved mistaken recharge refunds the restored original source",
+      "location": "wallet-source-separation.integration.test.cjs:18:28",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "another account cannot read any of the four private asset classes or forge balances",
+      "location": "wallet-source-separation.integration.test.cjs:18:28",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "one wallet separates supplier payables, original cash lots, points and used coupons",
+      "location": "wallet-source-separation.integration.test.cjs:11:1",
+      "observed": "SUBTESTS"
+    },
+    {
+      "test": "only matching verified custody receipt credits balance once; topup yields zero growth",
+      "location": "wallet.integration.test.cjs:38:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "new order captures original rule and payment without fulfillment earns nothing",
+      "location": "wallet.integration.test.cjs:62:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "aftercare deadline and unresolved case block points; mature order credits exactly once",
+      "location": "wallet.integration.test.cjs:68:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "concurrent point reservations cannot overspend; exact replay and release are safe",
+      "location": "wallet.integration.test.cjs:77:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "verified refund continues even when points spent; growth reversed and shortage explicit",
+      "location": "wallet.integration.test.cjs:83:11",
+      "observed": "MISSING_OBJECT"
+    },
+    {
+      "test": "future points first recover refund shortfall; recovered debt does not erase new consumption growth",
+      "location": "wallet.integration.test.cjs:93:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "expired adult verification preserves balance history but disables displayed membership",
+      "location": "wallet.integration.test.cjs:107:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "custody order reservation is atomic, unknown payments retain funds, refund restores original lots",
+      "location": "wallet.integration.test.cjs:121:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "refund assessment never treats imported refunds, unknown allocations or another lot as spendable money",
+      "location": "wallet.integration.test.cjs:160:11",
+      "observed": "ERR_ASSERTION"
+    },
+    {
+      "test": "automatic maintenance grants mature earnings; a lost lease cannot mutate points",
+      "location": "wallet.integration.test.cjs:186:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "each fulfillment adapter requires its own actual completion source, not a paid flag",
+      "location": "wallet.integration.test.cjs:198:11",
+      "observed": "SELF_SALE_NOT_APPROVED"
+    },
+    {
+      "test": "wallet ledger, custody boundary and order points in isolated MySQL",
+      "location": "wallet.integration.test.cjs:6:1",
+      "observed": "SUBTESTS"
+    }
+  ],
+  "skips": [
+    "ok 1 - generated public cover uses private JPEG derivatives only while display approval and rights are current # SKIP",
+    "ok 15 - standalone audio uses private bytes, bound asynchronous SDK tasks and independent review # SKIP",
+    "ok 88 - actual remuxed video with missing or wrong labels is refused before cover export # SKIP",
+    "ok 230 - actual video bytes receive visible text and embedded AI metadata # SKIP",
+    "ok 10 - actual processed private video retains separate AI and preview labels after save and download # SKIP",
+    "ok 238 - 等价性：001 初始迁移结构 == 改造前生产库（58表/列集合一致） # SKIP 未提供显式脱敏旧库样本，未执行结构等价比较",
+    "ok 241 - video coverage uses actual tracks, bound SDK results, persistent jobs and independent review # SKIP",
+    "ok 331 - manual production processes private files before version submission and preserves labels through paid HTTP delivery # SKIP",
+    "ok 436 - actual stock cover and full/preview durations with isolated authorization # SKIP",
+    "ok 493 - Volcengine trial keeps four modalities, seven quotas and same-id recovery in isolation # SKIP"
+  ]
+}

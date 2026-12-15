@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import java.util.Properties
 import java.io.FileInputStream
 
@@ -7,7 +8,7 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// 正式签名：读取 android/key.properties（已被 .gitignore 忽略）；缺失时回退 debug 签名，保证他人/CI 可构建
+// 正式包只使用正式证书；无证书时输出未签名包，绝不回退调试签名。
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 val hasReleaseKeystore = keystorePropertiesFile.exists()
@@ -15,7 +16,21 @@ if (hasReleaseKeystore) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
+val nativeIdentitySdk = providers.gradleProperty("pm04NativeIdentitySdk").orNull?.let(::file)
+nativeIdentitySdk?.let { aar ->
+    require(aar.isFile) { "pm04NativeIdentitySdk must point to the official Android 3.5.0 AAR" }
+    val digest = MessageDigest.getInstance("SHA-256").digest(aar.readBytes())
+        .joinToString("") { "%02x".format(it) }
+    require(digest == "00faecfd7733aa2456353361b9b93a1a76704bba3d5879c394d063385a69bc47") {
+        "Unexpected PM04 native identity AAR checksum"
+    }
+}
+
 android {
+    sourceSets["main"].java.srcDir(
+        if (nativeIdentitySdk == null) "src/noNativeIdentity/kotlin" else "src/nativeIdentity/kotlin"
+    )
+
     namespace = "com.jingjingshangri.jingjingshangri_app"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
@@ -47,12 +62,20 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Opt-in joint test package; keep existing installed/offline App intact.
+            if (nativeIdentitySdk != null) {
+                applicationIdSuffix = ".nativeidentity"
+            } else if (providers.gradleProperty("pm03Isolated").orNull == "true") {
+                applicationIdSuffix = ".pm03joint"
+            }
+        }
         release {
-            // 有正式证书用正式签名，否则回退 debug（开发/CI 环境）
+            // 本地模拟器使用 debug；release 无正式证书时保持未签名。
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
             } else {
-                signingConfigs.getByName("debug")
+                null
             }
         }
     }
@@ -67,4 +90,17 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    nativeIdentitySdk?.let { aar ->
+        implementation(files(aar))
+        implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+        implementation("androidx.window:window-java:1.1.0")
+        implementation("androidx.appcompat:appcompat:1.7.1")
+        implementation("com.squareup.okhttp3:okhttp:4.12.0")
+        implementation("com.amazonaws:aws-android-sdk-s3:2.12.7")
+        implementation("org.bouncycastle:bcprov-jdk15to18:1.70")
+        implementation("org.bouncycastle:bcpkix-jdk15to18:1.70")
+    }
 }

@@ -1,0 +1,151 @@
+import 'package:flutter/material.dart';
+import '../account/account_theme.dart';
+export 'invoices.dart' show InvoicePage, invoiceBusinessRoute;
+import '../trade/trade_widgets.dart';
+import 'collections.dart';
+
+class SavedHistoryPage extends StatelessWidget {
+  const SavedHistoryPage({super.key});
+  @override
+  Widget build(BuildContext context) => const PersonalCollectionsPage();
+}
+
+const helpTopics = <({
+  String title,
+  String summary,
+  String answer,
+  String route,
+  String action
+})>[
+  (
+    title: '付款后还没显示成功',
+    summary: '先查询原付款记录，再按原业务核对',
+    answer: '回到原订单查看付款状态。结果尚未确定时先重新读取原记录，沿用原请求核对，避免重复付款；页面提示已核实收款后再继续后续步骤。',
+    route: '/orders',
+    action: '查看订单与付款'
+  ),
+  (
+    title: '投稿后如何继续沟通',
+    summary: '按原投稿记录查看处理进度',
+    answer: '投稿是单向意向，不等于订单或合作承诺。对方感兴趣后按平台服务流程继续；陌生主体之间不提供自由私聊或私人联系方式。',
+    route: '/notices/records?kind=SUBMISSION',
+    action: '查看我的投稿'
+  ),
+  (
+    title: '视频下载保存在哪里',
+    summary: '回到原已购视频确认交付与下载',
+    answer: '查看已购视频和原交付记录。网页下载请核对浏览器下载记录，设备端请核对所选保存位置；正式下载需满足该订单约定的交付与付款条件。',
+    route: '/stock/purchases',
+    action: '查看已购视频'
+  ),
+  (
+    title: '认证付费后是否立即通过',
+    summary: '审核费用与审核结果分别核对',
+    answer: '支付认证审核费用不代表审核通过。请在原认证申请核对补件要求和审核结果；补件沿用同一申请，不重复支付审核费。',
+    route: '/artists/records?kind=HALO',
+    action: '查看认证申请'
+  ),
+  (
+    title: '试镜是否授予演出权利',
+    summary: '试镜服务与演出授权分别办理',
+    answer: '试镜订单仅约定试镜材料与服务，不授予演出、数字人生产或商业代言权利。后续使用需按相应业务另行取得有效授权。',
+    route: '/auditions/bookings',
+    action: '查看试镜记录'
+  ),
+  (
+    title: '制作预览后如何继续付款',
+    summary: '按原订单里程碑核对，不重复下单',
+    answer:
+        '采用新版规格的定制按签约30%、当前脚本确认40%、最终验收30%分期，制作金按服务器返回的抵扣后分期办理。旧版规格及历史订单继续使用原合同的金额和付款条件。独立人工样片采用各50%的流程。',
+    route: '/production',
+    action: '查看制作任务'
+  ),
+  (
+    title: '个人信息有误或受到侵害',
+    summary: '使用本人申请渠道，核对答复与实际处理',
+    answer:
+        '个人信息查询、更正、删除或投诉可在隐私与个人信息中提出本人申请。请选择本次具体资料范围并说明情况；提交申请不表示更正、删除、退款或内容限制已完成。',
+    route: '/privacy?view=complaint',
+    action: '提出个人信息投诉与保护申请'
+  ),
+];
+
+class HelpFeedbackPage extends StatefulWidget {
+  const HelpFeedbackPage({super.key});
+  @override
+  State<HelpFeedbackPage> createState() => _HelpFeedbackPageState();
+}
+
+class _HelpFeedbackPageState extends State<HelpFeedbackPage> {
+  final query = TextEditingController();
+  @override
+  void dispose() {
+    query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final keyword = query.text.trim().toLowerCase();
+    final topics = helpTopics.where((t) =>
+        '${t.title} ${t.summary} ${t.answer}'.toLowerCase().contains(keyword));
+    return tradeScaffold(context, '帮助与反馈', [
+      tradeHeading('我们来帮你', eyebrow: '平台帮助 / 有事在这里说', fontSize: 28),
+      TextField(
+          controller: query,
+          maxLength: 80,
+          decoration: const InputDecoration(
+              labelText: '查找帮助', hintText: '付款、下载、投稿、认证或试镜',
+              counterText: '', prefixIcon: Icon(Icons.search)),
+          onChanged: (_) => setState(() {})),
+      const SizedBox(height: 24),
+      if (topics.isEmpty)
+        const Padding(
+            padding: EdgeInsets.symmetric(vertical: 20),
+            child: Text('没有找到相关帮助。可清空条件，查看现行流程说明。')),
+      for (final topic in topics)
+        Container(
+            decoration: const BoxDecoration(
+                border: Border(bottom: BorderSide(color: AccountTheme.border))),
+            child: ExpansionTile(
+                tilePadding: const EdgeInsets.symmetric(vertical: 12),
+                childrenPadding: const EdgeInsets.only(bottom: 16),
+                trailing: const Text('阅读',
+                    style: TextStyle(fontSize: 12, color: AccountTheme.muted)),
+                title: Text(topic.title,
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w600)),
+                subtitle: Text(topic.summary,
+                    style: const TextStyle(
+                        fontSize: 12, color: AccountTheme.muted, height: 1.6)),
+                children: [
+                  Text(topic.answer, style: const TextStyle(height: 1.7)),
+                  const SizedBox(height: 16),
+                  tradeButton(topic.action,
+                      () => Navigator.pushNamed(context, topic.route),
+                      outline: true),
+                ])),
+      const SizedBox(height: 24),
+      tradeSection('反馈提交', [
+        const Text('以当前办事身份提交问题，查看客服答复和补件进度。'),
+      ]),
+      tradeSection('需要业务协助时', [
+        const Text('请先查看对应订单、投稿或制作记录中的处理进度和已开放的服务入口。不同业务的沟通、售后和材料核对保留在原业务中。',
+            style: TextStyle(color: AccountTheme.muted, height: 1.6)),
+        const SizedBox(height: 16),
+        tradeButton('查看我的业务', () => Navigator.pushNamed(context, '/my'),
+            outline: true),
+        tradeButton('个人信息投诉与保护',
+            () => Navigator.pushNamed(context, '/privacy?view=complaint'),
+            outline: true),
+      ]),
+    ], footer: Wrap(spacing: 12, runSpacing: 8, children: [
+      TextButton(
+          onPressed: () => Navigator.pushNamed(context, '/support'),
+          child: const Text('我的反馈记录')),
+      FilledButton(
+          onPressed: () => Navigator.pushNamed(context, '/support/new'),
+          child: const Text('向平台提交问题')),
+    ]));
+  }
+}

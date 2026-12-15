@@ -1,0 +1,21 @@
+CREATE TABLE artist_native_identity_sessions (
+  id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  trial_id VARCHAR(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  account_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  person_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  operation_key VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  consent_version VARCHAR(48) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  subject_mac CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  token_box TEXT NULL,
+  outcome ENUM('STARTING','READY','UNKNOWN','VERIFIED','REJECTED','EXPIRED') NOT NULL DEFAULT 'STARTING',
+  receipt_ref VARCHAR(96) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  artist_record_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  expires_ms BIGINT UNSIGNED NOT NULL,
+  next_query_ms BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  queries TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  UNIQUE KEY artist_native_session_operation(account_id,operation_key),
+  KEY artist_native_session_latest(trial_id,account_id,person_id,created_at,id),
+  FOREIGN KEY (trial_id) REFERENCES artist_native_identity_trials(id),
+  FOREIGN KEY (account_id) REFERENCES identity_accounts(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin

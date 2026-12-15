@@ -1,4 +1,6 @@
 import '../../widgets/app_network_image.dart';
+import '../../account/account_session.dart';
+import '../../account/account_page.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../theme/app_theme.dart';
@@ -82,6 +84,10 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final account = context.watch<AccountSession?>();
+    if ((account?.isLoggedIn ?? false) || account?.authNotice != null) {
+      return const AccountPage(embedded: true);
+    }
     final provider = context.watch<UserProvider>();
     final loggedIn = provider.isLoggedIn;
     return Scaffold(
@@ -114,6 +120,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     _MenuItem(Icons.video_library_rounded, '我的视频', () => _go('/video-lib')),
                     _MenuItem(Icons.forum, '我的消息', () => loggedIn ? _goTab(3) : _tapLogin()),
                     _MenuItem(Icons.account_balance_wallet_rounded, '我的钱包', () => _go('/wallet')),
+                    _MenuItem(Icons.tune, '个人月度限额', () => _go('/wallet/limits')),
                     _MenuItem(Icons.campaign, '品牌代言', () => _go('/endorsement')),
                     _MenuItem(Icons.theater_comedy_rounded, '晶晶日上', () => _go('/theater', requireAuth: false)),
                   ]),
@@ -136,12 +143,14 @@ class _ProfilePageState extends State<ProfilePage> {
                     }),
                     _MenuItem(Icons.analytics, '数字人使用报告', () => _go('/usage-report')),
                     _MenuItem(Icons.school, '艺人学院', () => _go('/talent-academy', requireAuth: false)),
-                    _MenuItem(Icons.verified_user_rounded, '身份认证', () => _go('/identity')),
+                    _MenuItem(Icons.verified_user_outlined, '账户实名认证', () => _go('/identity/ordinary')),
+                    _MenuItem(Icons.verified_user_rounded, '艺人身份认证', () => _go('/identity')),
                   ]),
                 ),
                 SliverToBoxAdapter(child: _groupLabel('机构服务')),
                 SliverToBoxAdapter(
                   child: _buildMenuGroup([
+                    _MenuItem(Icons.manage_accounts_outlined, '账号与机构', () => _go('/account', requireAuth: false)),
                     _MenuItem(Icons.business, 'MCN 管理后台（H5）', _mcnH5),
                     _MenuItem(Icons.settings, '设置', () => _go('/settings', requireAuth: false)),
                   ]),

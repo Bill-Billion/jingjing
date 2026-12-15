@@ -1,0 +1,582 @@
+# Preserve received originals byte-for-byte on Windows/Linux/macOS.
+docs/baselines/** -text -whitespace
+docs/sources/bootstrap-r02/** -text -whitespace
+docs/sources/v5-change/** -text -whitespace
+docs/history/README_20260918.md -text -whitespace
+
+# Current collaboration documents and tooling use portable line endings.
+README.md text eol=lf
+AGENTS.md text eol=lf
+.gitattributes text eol=lf
+.github/PULL_REQUEST_TEMPLATE.md text eol=lf
+contracts/*.md text eol=lf
+docs/START_HERE.md text eol=lf
+docs/architecture/** text eol=lf
+docs/collaboration/** text eol=lf
+docs/operations/** text eol=lf
+docs/requirements/** text eol=lf
+docs/sources/README.md text eol=lf
+docs/status/** text eol=lf
+docs/tasks/** text eol=lf
+scripts/collaboration_check.py text eol=lf
+scripts/local-mysql.cjs text eol=lf
+**/backend_server/src/infrastructure/database/** text eol=lf
+**/backend_server/migrations/mysql-runtime/** text eol=lf
+**/backend_server/scripts/mysql-*.js text eol=lf
+**/backend_server/scripts/test-mysql.js text eol=lf
+**/backend_server/test/mysql* text eol=lf
+scripts/validate_contract.py text eol=lf
+
+# Test evidence is hash-addressed; checkout must not rewrite its bytes.
+docs/reviews/pm01-private-objects-20261113/partial-operations-evidence.json -text
+docs/testing/evidence/mac-mini-pr39-rights-commercial-20261102/PARTIAL_ACCEPTANCE.json -text
+docs/testing/evidence/core-finance-closure-20261102/** -text
+docs/testing/evidence/core-finance-closure-20261102/*.log -whitespace
+
+docs/testing/evidence/consumer-controls-20261103/** -text
+docs/testing/evidence/consumer-controls-20261103/*.log -whitespace
+
+docs/testing/evidence/mac-mini-pr39-six-contract-20261102/PARTIAL_ACCEPTANCE.json -text
+docs/testing/evidence/usage-reminders-20261103/** -text
+docs/testing/evidence/usage-reminders-20261103/*.log -whitespace
+docs/testing/evidence/consumer-protection-20261103/** -text
+docs/testing/evidence/consumer-protection-20261103/*.log -whitespace
+docs/testing/evidence/backend-closure-20261103/** -text
+docs/testing/evidence/backend-closure-20261103/*.tap -whitespace
+docs/testing/evidence/backend-closure-20261103/*.log -whitespace
+
+docs/testing/evidence/mac-mini-pr39-four-pages-20261103/PARTIAL_ACCEPTANCE.json -text
+
+docs/testing/evidence/business-journeys-20261103/** -text
+docs/testing/evidence/business-journeys-20261103/*.log -whitespace
+docs/testing/evidence/business-journeys-20261103/combined-consumer/*.log -whitespace
+docs/testing/evidence/mac-mini-pr39-consumer-protection-20261103/** -text
+docs/testing/evidence/mac-mini-pr39-consumer-protection-20261103/*.log -whitespace
+
+docs/testing/evidence/demo-readiness-20261103/** -text whitespace=cr-at-eol
+
+docs/testing/evidence/demo-readiness-20261103/*.log -whitespace
+
+docs/testing/evidence/demo-readiness-20261103/*.tap -whitespace
+
+docs/testing/evidence/demo-independent-20261103/** -text whitespace=cr-at-eol
+
+docs/testing/evidence/demo-independent-20261103/*.log -whitespace
+
+docs/testing/evidence/demo-independent-20261103/*.tap -whitespace
+
+docs/testing/evidence/demo-day-closure-20261103/** -text whitespace=cr-at-eol
+docs/testing/evidence/demo-day-closure-20261103/**/*.log -whitespace
+docs/testing/evidence/demo-day-closure-20261103/*.log -whitespace
+
+docs/testing/evidence/demo-account-continuity-20261103/** -text whitespace=cr-at-eol
+docs/testing/evidence/demo-account-continuity-20261103/**/*.log -whitespace
+docs/testing/evidence/demo-account-continuity-20261103/*.log -whitespace
+
+docs/testing/evidence/demo-money-flows-20261103/** -text whitespace=cr-at-eol
+docs/testing/evidence/demo-money-flows-20261103/**/*.log -whitespace
+docs/testing/evidence/demo-money-flows-20261103/*.log -whitespace
+
+docs/testing/evidence/demo-flow-completion-20261103/** -text whitespace=cr-at-eol
+docs/testing/evidence/demo-flow-completion-20261103/**/*.log -whitespace
+docs/testing/evidence/demo-flow-completion-20261103/*.log -whitespace
+
+docs/testing/evidence/demo-audition-delivery-20261103/** -text whitespace=cr-at-eol
+docs/testing/evidence/demo-audition-delivery-20261103/**/*.log -whitespace
+docs/testing/evidence/demo-audition-delivery-20261103/*.log -whitespace
+
+docs/testing/evidence/demo-benefits-closure-20261103/** -text whitespace=cr-at-eol
+docs/testing/evidence/demo-benefits-closure-20261103/**/*.log -whitespace
+docs/testing/evidence/demo-benefits-closure-20261103/*.log -whitespace
+
+docs/testing/evidence/demo-benefits-independent-20261103/** -text whitespace=cr-at-eol
+docs/testing/evidence/demo-benefits-independent-20261103/**/*.log -whitespace
+docs/testing/evidence/demo-benefits-independent-20261103/*.log -whitespace
+
+docs/testing/evidence/demo-access-review-20261103/** -text whitespace=cr-at-eol
+docs/testing/evidence/demo-access-review-20261103/**/*.log -whitespace
+docs/testing/evidence/demo-access-review-20261103/*.log -whitespace
+
+docs/testing/evidence/demo-privacy-independent-20261103/** -text whitespace=cr-at-eol
+docs/testing/evidence/demo-privacy-independent-20261103/**/*.log -whitespace
+docs/testing/evidence/demo-privacy-independent-20261103/*.log -whitespace
+
+docs/testing/evidence/demo-combined-closure-20261103/** -text whitespace=cr-at-eol
+docs/testing/evidence/demo-combined-closure-20261103/**/*.log -whitespace
+docs/testing/evidence/demo-combined-closure-20261103/*.log -whitespace
+
+docs/testing/evidence/demo-frontend-combined-20261103/** -text whitespace=cr-at-eol
+docs/testing/evidence/demo-frontend-combined-20261103/**/*.log -whitespace
+docs/testing/evidence/demo-frontend-combined-20261103/*.log -whitespace
+
+docs/testing/evidence/mac-mini-pr39-audition-delivery-20261103/** -text whitespace=cr-at-eol
+
+docs/testing/evidence/mac-mini-pr39-cocreation-invite-20261103/** -text whitespace=cr-at-eol
+
+docs/testing/evidence/team-next-stage-20261104/** -text whitespace=cr-at-eol
+
+docs/testing/evidence/afternoon-review-20261104/** -text whitespace=cr-at-eol
+docs/testing/evidence/afternoon-review-20261104/*.log -whitespace
+docs/testing/evidence/demo-afternoon-independent-20261104/** -text whitespace=cr-at-eol
+docs/testing/evidence/demo-afternoon-independent-20261104/**/*.log -whitespace
+
+# Preserve new same-record evidence across Windows and macOS checkouts.
+docs/testing/evidence/afternoon-exposure-20261104/** -text whitespace=cr-at-eol
+docs/testing/evidence/afternoon-exposure-20261104/*.log -whitespace
+docs/testing/evidence/backend-cross-closure-20261104/** -text whitespace=cr-at-eol
+docs/testing/evidence/backend-cross-closure-20261104/*.log -whitespace
+docs/testing/evidence/backend-privacy-cross-check-20261104/** -text whitespace=cr-at-eol
+docs/testing/evidence/backend-privacy-cross-check-20261104/*.log -whitespace
+
+docs/testing/evidence/afternoon-audition-aftercare-20261104/** -text whitespace=cr-at-eol
+docs/testing/evidence/tonight-complete-20261104/** -text whitespace=cr-at-eol
+docs/testing/evidence/tonight-core-ui-20261104/** -text whitespace=cr-at-eol
+docs/testing/evidence/tonight-gigs-agency-20261104/** -text whitespace=cr-at-eol
+docs/testing/evidence/ci-selector-repair-20261104/** -text whitespace=cr-at-eol
+
+# Acceptance reports refer to exact bytes, including Windows-produced run metadata.
+docs/reviews/acceptance-reconciliation-20261109/** -text whitespace=cr-at-eol
+
+# Preserve current manual-production evidence bytes on every collaborator platform.
+docs/reviews/manual-production-acceptance-20261110/** -text whitespace=cr-at-eol
+docs/reviews/manual-production-acceptance-20261110/*http-fixtures.json linguist-generated=true
+
+# Preserve stock and finance evidence byte hashes across platforms.
+docs/reviews/stock-finance-acceptance-20261110/** -text whitespace=cr-at-eol
+docs/reviews/stock-finance-acceptance-20261110/*http-fixtures.json linguist-generated=true
+
+# Preserve recovery/refund evidence bytes across platforms.
+docs/reviews/recovery-refund-review-20261110/** -text whitespace=cr-at-eol
+docs/reviews/recovery-refund-review-20261110/*fixtures.json linguist-generated=true
+
+# Preserve personal-copy and matching journey evidence bytes.
+docs/reviews/privacy-matching-journey-20261110/** -text whitespace=cr-at-eol
+docs/reviews/matching-controlled-access-20261110/** -text whitespace=cr-at-eol
+
+# Preserve privacy business message and ranking evidence hashes.
+docs/reviews/privacy-business-ranking-20261110/** -text whitespace=cr-at-eol
+
+# Preserve field inventory and participation evidence bytes.
+docs/reviews/privacy-fields-participation-20261110/** -text whitespace=cr-at-eol
+
+# Preserve related personal-history evidence bytes.
+docs/reviews/privacy-related-history-20261110/** -text whitespace=cr-at-eol
+
+# Preserve material and trade copy evidence bytes.
+docs/reviews/privacy-material-trade-20261110/** -text whitespace=cr-at-eol
+
+docs/reviews/privacy-copy-fulfillment-20261111/** -text whitespace=cr-at-eol
+docs/reviews/pm01-business-reconciliation-20261113/** -text whitespace=cr-at-eol
+
+docs/reviews/pm01-notice-revisions-20261113/** -text whitespace=cr-at-eol
+# Raw TAP failure excerpts retain assertion whitespace verbatim.
+docs/reviews/pm01-notice-revisions-20261113/*_FAILURE.txt -whitespace
+docs/reviews/pm01-notice-revisions-20261113/RECHARGE_CLOCK_PROBE.txt -whitespace
+
+docs/reviews/pm01-benefit-wallet-lifecycle-20261113/** -text whitespace=cr-at-eol
+docs/reviews/pm01-benefit-wallet-lifecycle-20261113/*.txt -whitespace
+
+docs/reviews/pm01-enterprise-commission-prizes-20261113/** -text whitespace=cr-at-eol
+docs/reviews/pm01-enterprise-commission-prizes-20261113/*.txt -whitespace
+
+docs/reviews/pm01-certification-discovery-intent-20261113/** -text whitespace=cr-at-eol
+docs/reviews/pm01-certification-discovery-intent-20261113/*.txt -whitespace
+
+docs/reviews/pm01-support-assignment-20261113/** -text whitespace=cr-at-eol
+docs/reviews/pm01-support-assignment-20261113/*.txt -whitespace
+
+docs/reviews/pm01-audition-distance-20261113/** -text whitespace=cr-at-eol
+docs/reviews/pm01-audition-distance-20261113/*.txt -whitespace
+
+docs/reviews/pm01-conversation-risk-20261113/** -text whitespace=cr-at-eol
+docs/reviews/pm01-conversation-risk-20261113/*.txt -whitespace
+
+docs/reviews/pm01-existing-capabilities-20261113/** -text whitespace=cr-at-eol
+
+docs/reviews/pm01-conversation-archive-scope-20261113/** -text whitespace=cr-at-eol
+docs/reviews/pm01-conversation-archive-scope-20261113/*.txt -whitespace
+
+docs/reviews/pm01-mcn-income-controls-20261113/** -text whitespace=cr-at-eol
+docs/reviews/pm01-mcn-income-controls-20261113/*.txt -whitespace
+
+docs/reviews/pm01-video-catalog-20261113/** -text whitespace=cr-at-eol
+docs/reviews/pm01-video-catalog-20261113/*.txt -whitespace
+
+docs/reviews/pm01-mcn-cross-business-20261113/** -text whitespace=cr-at-eol
+docs/reviews/pm01-mcn-cross-business-20261113/FAILED_ATTEMPTS/*.txt -whitespace
+
+docs/reviews/pm01-mcn-stock-orders-20261113/** -text whitespace=cr-at-eol
+docs/reviews/pm01-mcn-stock-orders-20261113/FAILED_ATTEMPTS/*.txt -whitespace
+
+docs/reviews/pm01-championship-contract-20261113/** -text whitespace=cr-at-eol
+docs/reviews/pm01-championship-contract-20261113/FAILED_ATTEMPTS/*.txt -whitespace
+
+docs/reviews/pm01-buyer-rank-20261113/** -text whitespace=cr-at-eol
+docs/reviews/pm01-buyer-rank-20261113/FAILED_ATTEMPTS/*.txt -whitespace
+
+docs/reviews/pm01-cast-rights-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-cast-rights-20261114/FAILED_ATTEMPTS/*.tap -whitespace
+
+docs/reviews/pm01-story-scope-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-story-scope-20261114/FAILED_ATTEMPTS/*.tap -whitespace
+
+docs/reviews/pm01-rank-boundaries-20261114/** -text whitespace=cr-at-eol
+
+docs/reviews/pm01-mcn-supplier-income-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-mcn-supplier-income-20261114/FAILED_ATTEMPTS/*.tap -whitespace
+
+docs/reviews/pm01-backend-runner-isolation-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-backend-runner-isolation-20261114/*.tap -whitespace
+
+docs/reviews/pm01-recommended-matches-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-recommended-matches-20261114/*.tap -whitespace
+
+docs/reviews/pm01-buyer-scale-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-buyer-scale-20261114/*.tap -whitespace
+
+docs/reviews/pm01-media-labels-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-media-labels-20261114/*.tap -whitespace
+
+docs/reviews/pm01-cover-labels-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-cover-labels-20261114/*.tap -whitespace
+
+docs/reviews/pm01-moderation-coverage-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-moderation-coverage-20261114/*.tap -whitespace
+
+docs/reviews/pm01-audio-moderation-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-audio-moderation-20261114/*.tap -whitespace
+
+docs/reviews/pm01-production-media-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-production-media-20261114/*.tap -whitespace
+
+docs/reviews/pm01-stage-audit-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-stage-audit-20261114/*.tap -whitespace
+
+docs/reviews/pm01-revocation-release-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-revocation-release-20261114/*.tap -whitespace
+
+docs/reviews/pm01-provider-config-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-provider-config-20261114/*.tap -whitespace
+
+docs/reviews/pm01-governance-audit-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-governance-audit-20261114/*.tap -whitespace
+
+docs/reviews/pm01-material-isolation-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-material-isolation-20261114/*.tap -whitespace
+
+docs/reviews/pm01-release-recovery-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-release-recovery-20261114/*.tap -whitespace
+docs/reviews/pm01-release-recovery-20261114/BEFORE_CONFIG_FIX.txt -whitespace
+
+docs/reviews/pm01-referral-mcn-history-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-referral-mcn-history-20261114/*.tap -whitespace
+
+docs/reviews/pm01-unfulfilled-refund-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-unfulfilled-refund-20261114/*.tap -whitespace
+
+docs/reviews/pm01-enterprise-representatives-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-enterprise-representatives-20261114/*.tap -whitespace
+
+docs/reviews/pm01-representative-copy-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-representative-copy-20261114/*.tap -whitespace
+
+docs/reviews/pm01-audition-representative-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-audition-representative-20261114/*.tap -whitespace
+
+docs/reviews/pm01-notice-representative-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-notice-representative-20261114/*.tap -whitespace
+
+docs/reviews/pm01-invitation-representative-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-invitation-representative-20261114/*.tap -whitespace
+
+docs/reviews/pm01-partial-recovery-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-partial-recovery-20261114/*.tap -whitespace
+
+docs/reviews/pm01-referral-customization-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-referral-customization-20261114/*.tap -whitespace
+
+docs/reviews/pm01-referral-audition-fulfilled-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-referral-audition-fulfilled-20261114/*.tap -whitespace
+
+docs/reviews/pm01-referral-commercial-fulfilled-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-referral-commercial-fulfilled-20261114/*.tap -whitespace
+
+docs/reviews/pm01-recovery-case-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-recovery-case-20261114/*.tap -whitespace
+
+docs/reviews/pm01-recovery-copy-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-recovery-copy-20261114/*.tap -whitespace
+
+docs/reviews/pm01-customization-representative-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-customization-representative-20261114/*.tap -whitespace
+
+docs/reviews/pm01-delivery-handoff-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-delivery-handoff-20261114/*.tap -whitespace
+
+docs/reviews/pm01-production-copy-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-production-copy-20261114/*.tap -whitespace
+
+docs/reviews/pm01-mcn-fulfilled-income-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-mcn-fulfilled-income-20261114/*.tap -whitespace
+
+docs/reviews/pm01-feedback-text-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-feedback-text-20261114/*.tap -whitespace
+
+docs/reviews/pm01-scope-exit-audit-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-scope-exit-audit-20261114/*.tap -whitespace
+
+docs/reviews/pm01-six-domain-review-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-six-domain-review-20261114/*.tap -whitespace
+# Preserve the original failing probe stdout/stderr, including its final blank line.
+docs/reviews/pm01-six-domain-review-20261114/REFERRAL_WINDOW_INITIAL.txt -whitespace
+
+docs/reviews/pm01-referral-window-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-referral-window-20261114/*.tap -whitespace
+
+docs/reviews/pm01-interview-remedy-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-interview-remedy-20261114/*.tap -whitespace
+
+docs/reviews/pm01-avatar-remedy-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-avatar-remedy-20261114/*.tap -whitespace
+
+docs/reviews/pm01-w14-w16-review-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-w14-w16-review-20261114/*.tap -whitespace
+
+docs/reviews/pm01-w18-w20-review-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-w18-w20-review-20261114/*.tap -whitespace
+
+docs/reviews/pm01-w21-w22-review-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-w21-w22-review-20261114/*.tap -whitespace
+
+docs/reviews/pm01-trade-prize-terminal-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-trade-prize-terminal-20261114/*.tap -whitespace
+
+docs/reviews/pm01-text-moderation-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-text-moderation-20261114/*.tap -whitespace
+
+docs/reviews/pm01-production-text-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-production-text-20261114/*.tap -whitespace
+
+docs/reviews/pm01-current-backend-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-current-backend-20261114/*.tap -whitespace
+
+docs/reviews/pm01-minor-actor-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-minor-actor-20261114/*.tap -whitespace
+
+docs/reviews/pm01-identity-admission-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-identity-admission-20261114/*.tap -whitespace
+
+docs/reviews/pm01-identity-actor-fix-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-identity-actor-fix-20261114/**/*.tap -whitespace
+docs/reviews/pm01-identity-actor-fix-20261114/*.tap -whitespace
+
+docs/reviews/pm01-identity-adjacent-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-identity-adjacent-20261114/*.tap -whitespace
+
+docs/reviews/pm01-transaction-identity-audit-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-transaction-identity-audit-20261114/*.tap -whitespace
+
+docs/reviews/pm01-transaction-identity-fix-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-transaction-identity-fix-20261114/**/*.tap -whitespace
+docs/reviews/pm01-transaction-identity-fix-20261114/*.tap -whitespace
+
+docs/reviews/pm01-customization-fixtures-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-customization-fixtures-20261114/**/*.tap -whitespace
+docs/reviews/pm01-customization-fixtures-20261114/*.tap -whitespace
+
+docs/reviews/pm01-identity-candidate-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-identity-candidate-20261114/*.tap -whitespace
+
+docs/reviews/pm01-audition-publisher-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-audition-publisher-20261114/*.tap -whitespace
+docs/reviews/pm01-audition-publisher-20261114/PRIOR_WEB_FAILURE.log -whitespace
+
+docs/reviews/pm01-notice-publisher-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-notice-publisher-20261114/*.tap -whitespace
+
+docs/reviews/pm01-invitation-identity-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-invitation-identity-20261114/*.tap -whitespace
+
+docs/reviews/pm01-business-actor-fix-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-business-actor-fix-20261114/**/*.tap -whitespace
+docs/reviews/pm01-business-actor-fix-20261114/*.tap -whitespace
+
+docs/reviews/pm01-supplier-identity-audit-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-supplier-identity-audit-20261114/*.tap -whitespace
+
+docs/reviews/pm01-supplier-identity-audit-20261114/**/*.tap -whitespace
+
+docs/reviews/pm01-supplier-identity-fix-20261114/** -text whitespace=cr-at-eol
+docs/reviews/pm01-supplier-identity-fix-20261114/**/*.tap -whitespace
+docs/reviews/pm01-supplier-identity-fix-20261114/*.tap -whitespace
+
+docs/reviews/pm01-supplier-recovery-20261115/** -text whitespace=cr-at-eol
+docs/reviews/pm01-supplier-recovery-20261115/**/*.tap -whitespace
+
+docs/sources/pm03-20261115/** -text whitespace=cr-at-eol
+docs/sources/pm04-g1-20261125/** -text whitespace=cr-at-eol
+docs/pm04/qa18/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-discovery-20261125-01/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-discovery-20261125-01/**/*.tap -whitespace
+docs/reviews/pm04-qa18-20261125/** -text whitespace=cr-at-eol
+scripts/qa18_registry.py text eol=lf
+scripts/test_qa18_registry.py text eol=lf
+docs/testing/evidence/pm04-g1-continuous-20261125-02/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-continuous-20261125-02/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-frontend-batch-20261125-03/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-frontend-batch-20261125-03/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-authorization-20261125-04/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-authorization-20261125-04/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-authorization-20261125-04/**/*.tap -whitespace
+
+docs/testing/evidence/pm04-g1-consent-20261125-05/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-consent-20261125-05/**/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-display-20261125-06/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-display-20261125-06/**/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-search-collections-20261125-07/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-search-collections-20261125-07/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-search-collections-20261125-07/**/*.tap -whitespace
+docs/testing/evidence/pm04-g1-support-notifications-20261125-08/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-support-notifications-20261125-08/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-support-notifications-20261125-08/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-personal-invoices-20261125-09/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-personal-invoices-20261125-09/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-personal-invoices-20261125-09/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-account-wallet-20261125-10/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-account-wallet-20261125-10/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-account-wallet-20261125-10/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-story-cocreation-20261125-11/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-story-cocreation-20261125-11/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-story-cocreation-20261125-11/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-manual-journey-20261125-12/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-manual-journey-20261125-12/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-manual-journey-20261125-12/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-audition-journey-20261125-13/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-audition-journey-20261125-13/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-audition-journey-20261125-13/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-notice-journey-20261125-14/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-notice-journey-20261125-14/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-notice-journey-20261125-14/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-cocreation-journey-20261125-15/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-cocreation-journey-20261125-15/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-cocreation-journey-20261125-15/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-audition-delivery-20261125-16/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-audition-delivery-20261125-16/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-audition-delivery-20261125-16/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-cocreation-delivery-20261125-17/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-cocreation-delivery-20261125-17/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-cocreation-delivery-20261125-17/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-service-credit-20261125-18/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-service-credit-20261125-18/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-service-credit-20261125-18/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-earned-points-20261125-19/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-earned-points-20261125-19/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-earned-points-20261125-19/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-free-production-20261125-20/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-free-production-20261125-20/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-free-production-20261125-20/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-contract-lottery-20261125-21/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-contract-lottery-20261125-21/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-contract-lottery-20261125-21/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-wallet-membership-20261125-22/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-wallet-membership-20261125-22/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-wallet-membership-20261125-22/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-exposure-20261125-23/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-exposure-20261125-23/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-exposure-20261125-23/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-champion-20261125-24/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-champion-20261125-24/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-champion-20261125-24/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-mcn-commercial-20261125-25/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-mcn-commercial-20261125-25/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-mcn-commercial-20261125-25/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-backup-20261125-26/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-backup-20261125-26/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-backup-20261125-26/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-privacy-20261125-27/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-privacy-20261125-27/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-privacy-20261125-27/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-privacy-aftercare-20261126-28/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-privacy-aftercare-20261126-28/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-privacy-aftercare-20261126-28/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-participation-20261126-29/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-participation-20261126-29/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-participation-20261126-29/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-participation-delivery-20261126-30/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-participation-delivery-20261126-30/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-participation-delivery-20261126-30/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-participation-release-20261126-31/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-participation-release-20261126-31/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-participation-release-20261126-31/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-participation-amendment-20261126-32/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-participation-amendment-20261126-32/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-participation-amendment-20261126-32/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-participation-decrease-20261126-33/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-participation-decrease-20261126-33/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-participation-decrease-20261126-33/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-participation-recast-20261126-34/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-participation-recast-20261126-34/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-participation-recast-20261126-34/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-recast-context-20261126-35/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-recast-context-20261126-35/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-recast-context-20261126-35/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-recast-revision-20261126-36/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-recast-revision-20261126-36/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-recast-revision-20261126-36/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-guardian-current-20261126-37/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-guardian-current-20261126-37/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-guardian-current-20261126-37/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-guardian-refund-20261126-38/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-guardian-refund-20261126-38/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-guardian-refund-20261126-38/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-app-quality-20261126-39/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-app-quality-20261126-39/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-app-quality-20261126-39/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-privacy-copy-20261126-40/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-privacy-copy-20261126-40/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-privacy-copy-20261126-40/*.log -whitespace
+
+docs/testing/evidence/pm04-g1-rollback-build-20261126-41/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1-rollback-build-20261126-41/**/*.log -whitespace
+docs/testing/evidence/pm04-g1-rollback-build-20261126-41/*.log -whitespace
+
+# All PM04 hash-addressed evidence, including later closeout batches, is byte-stable.
+docs/testing/evidence/pm04-g1*/** -text whitespace=cr-at-eol
+docs/testing/evidence/pm04-g1*/**/*.log -whitespace
+docs/testing/evidence/pm04-g1*/**/*.tap -whitespace
+scripts/qa18_coverage.py text eol=lf
+scripts/test_qa18_coverage.py text eol=lf
