@@ -1,3 +1,11 @@
+# 主线进度 · 2026-12-15
+
+主线 `d7d0376c`，API `0.31.86-rc.1`，238 项迁移。主线 CI 四作业和隔离冒烟通过。 [#48](https://github.com/Bill-Billion/jingjing/pull/48) 合入 integration，[#49](https://github.com/Bill-Billion/jingjing/pull/49) 合入 main。两个合并提交与交付头 `179aea7e` 文件树相同。已进入 S5。正式验收 19 通过、124 部分、8 未运行，未上线。
+
+[合并回执](../pm04/PM04_V3_S4_MAIN_20261215.md) · [服务接续](../operations/EXTERNAL_READINESS.md) · [可核验数据](../testing/evidence/pm04-v3-s4-20261215/main.json)
+
+以下按原样保留各阶段记录，当前状态以上文为准。
+
 <!-- PM04-ENTRY-20261118 -->
 # PM04工作计划入口（不是已验收状态）
 
