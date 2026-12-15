@@ -111,7 +111,7 @@ void main() {
     data.dispose();
   });
 
-  test('三个目录分别读取，作品故障不遮住艺人和通告，查询保留真实城市值', () async {
+  test('目录分别读取，作品故障不遮住艺人、试镜和通告，保留真实城市值', () async {
     late FakeAccountAdapter adapter;
     adapter = FakeAccountAdapter(handler: (request) {
       if (request.path == '/api/v1/artists/catalog') {
@@ -119,6 +119,9 @@ void main() {
           'items': [plazaArtist()],
           'next_cursor': null
         });
+      }
+      if (request.path == '/api/v1/auditions/catalog') {
+        return envelope({'items': [], 'next_cursor': null});
       }
       if (request.path == '/api/v1/stock/catalog') {
         return envelope({'code': 'SERVICE_UNAVAILABLE'},
@@ -137,13 +140,16 @@ void main() {
     await data.load();
     expect(data.artists.items.single['display_name'], '真实公开姓名');
     expect(data.notices.items.single.id, noticeId);
+    expect(data.auditions.hasRead, isTrue);
     expect(data.works.items, isEmpty);
     expect(data.works.hasRead, isFalse);
     expect(data.works.failure?.status, 503);
     expect(data.works.error, isNotNull);
     final catalogues =
         adapter.requests.where((r) => r.path.endsWith('/catalog'));
-    expect(catalogues, hasLength(3));
+    expect(catalogues, hasLength(4));
+    expect(catalogues.singleWhere((r) => r.path.contains('/auditions/'))
+        .queryParameters['city'], '郑州');
     expect(
         catalogues.every((r) => r.headers['X-Acting-Party'] == null), isTrue);
     expect(

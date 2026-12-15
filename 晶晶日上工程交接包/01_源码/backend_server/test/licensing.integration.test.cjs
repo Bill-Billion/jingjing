@@ -10,11 +10,13 @@ test('licensing HTTP, conflict protection, conditions, binding and controlled re
  assert.equal(env.NODE_ENV,'test');assert.equal(env.DB_CLIENT,'mysql');assert.equal(env.MYSQL_HOST,'127.0.0.1');assert.equal(env.MYSQL_PORT,'33316');assert.equal(env.MYSQL_USER,'jx_local');assert.equal(env.MYSQL_DATABASE,'jx_dev');
  const name=`jx_test_${process.pid}_${randomBytes(6).toString('hex')}`,control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD,database:env.MYSQL_DATABASE});let db,server;
  try{
-  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
+  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});const priorHistory=await require('./helpers/v3-history.cjs').beginHistory(db,env);t.after(()=>priorHistory.stopApis());
   const principals=new Map(),resolvePrincipal=async ctx=>principals.get(ctx),parties=createPartyRepository(db,{resolvePrincipal}),secret=randomBytes(32).toString('base64'),auth=createAuthRepository(db,{secret}),repo=createSupplyRepository(db,{resolvePrincipal});
   const people=[];
   for(const label of ['author','rights','content','outsider','subject']){const ctx={};principals.set(ctx,{subject_ref:'synthetic:'+key()});const p={ctx,...await parties.registerAccount(ctx,{display_name:label}),token:randomBytes(32).toString('base64url')};people.push(p);await db.execute('INSERT INTO auth_sessions(token_hash,account_id,expires_ms) VALUES (?,?,ROUND(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000)+3600000)',[auth.secure.digest('token',p.token),p.account_id]);}
   const [author,rights,content,outsider,subject]=people;
+ await require('./helpers/trusted-identity.cjs').seedAdultIdentity(db,resolvePrincipal,outsider); // Normal buyer fixture only; no paid halo.
+ await require('./helpers/trusted-identity.cjs').seedAdultIdentity(db,resolvePrincipal,author); // Explicit normal copyright supplier, no paid halo.
   for(const [person,actions] of [[rights,['SUPPLY_REVIEW_PROFILE','SUPPLY_REVIEW_RIGHTS','SUPPLY_REVIEW_CONSENT','LICENSE_REVIEW']],[content,['SUPPLY_REVIEW_CONTENT']],[author,['SUPPLY_REVIEW_PROFILE','SUPPLY_REVIEW_RIGHTS','SUPPLY_REVIEW_CONSENT','LICENSE_REVIEW']]])for(const action of actions)await maintainOperatorGrant(db,{account_id:person.account_id,action,enabled:true,expires_at:null,expected_version:0,authority_ref:'synthetic:test',reason:'isolated tests only'});
   const files=new Map();let puts=0;
   const storageFactory=()=>({async put({key,body}){puts++;files.set(key,Buffer.from(body));return {key,size:body.length,sha256:createHash('sha256').update(body).digest('hex')};},async getBuffer(key){return files.get(key);}});
@@ -63,7 +65,7 @@ test('licensing HTTP, conflict protection, conditions, binding and controlled re
   let tradePayment,tradeRepo,productionOrder,productionSource,productionProject,productionRepo;
   await t.test('linked license order must actually receive its license fee before issuing the grant',async()=>{
    for(const action of ['TRADE_REVIEW','TRADE_REFUND'])await maintainOperatorGrant(db,{account_id:rights.account_id,action,enabled:true,expires_at:null,expected_version:0,authority_ref:'synthetic:test',reason:'isolated trade integration'});
-   tradeRepo=require('../src/modules/trade/repository').createTradeRepository(db,{resolvePrincipal});
+   tradeRepo=priorHistory.writer('trade/repository','createTradeRepository',{resolvePrincipal});
    const input={party_id:author.personal_party_id,previous_spec_id:null,title:'License fee',provider_party_id:author.personal_party_id,line_kind:'LICENSE',unit_minor:12345,currency:'CNY',specification:{version:'1',service_tier:'License only',sample_seconds:0,final_seconds:0,revision_limit:0,deliverables:['License'],terms:'Synthetic'},operation_key:key()};
    let s=await tradeRepo.createSpec(author.ctx,input);s=await tradeRepo.review(rights.ctx,{record_id:s.id,expected_version:1,decision:'APPROVED',reason:'synthetic',operation_key:key()});
    let productionSpec=await tradeRepo.createSpec(author.ctx,{...input,title:'Production fee',line_kind:'PRODUCTION',unit_minor:1,operation_key:key()});productionSpec=await tradeRepo.review(rights.ctx,{record_id:productionSpec.id,expected_version:1,decision:'APPROVED',reason:'synthetic',operation_key:key()});
@@ -73,6 +75,9 @@ test('licensing HTTP, conflict protection, conditions, binding and controlled re
    assert.equal((await api('POST','/reservations/'+reservation.id+'/activation',rights,{evidence_id:evidence.id,reason:'no payment'},null,{'If-Match':'"1"'})).body.error.code,'LICENSE_PAYMENT_NOT_READY');
    tradePayment=await tradeRepo.preparePayment(outsider.ctx,{party_id:outsider.personal_party_id,order_id:order.id,installment_key:'fee',operation_key:key()},{provider:'ALIPAY',environment:'SANDBOX',app_id:'synthetic.app',merchant_id:'synthetic.seller',merchant_party_id:author.personal_party_id,config_revision:'test'});
    await tradeRepo.applyPayment({...tradePayment.data,payment_id:tradePayment.id,transaction_id:'synthetic.license.tx',status:'SUCCEEDED',product_id:null,app_account_token:null});
+   assert.equal(await priorHistory.upgrade(),1);
+   tradeRepo=require('../src/modules/trade/repository').createTradeRepository(db,{resolvePrincipal});
+
   });
   await t.test('independent evidence approval permits one grant, not a fabricated payment transaction',async()=>{evidence=await review(evidence);const op=key();grant=take(await api('POST','/reservations/'+reservation.id+'/activation',rights,{evidence_id:evidence.id,reason:'verified external conditions'},null,{'If-Match':'"1"','Idempotency-Key':op}));assert.equal(grant.current_status,'ACTIVE');assert.equal(evidence.data.payment_channel_result,'NOT_REPORTED');assert.deepEqual(take(await api('POST','/reservations/'+reservation.id+'/activation',rights,{evidence_id:evidence.id,reason:'verified external conditions'},null,{'If-Match':'"1"','Idempotency-Key':op})),grant);});
   await t.test('the same external receipt cannot issue another license',async()=>{

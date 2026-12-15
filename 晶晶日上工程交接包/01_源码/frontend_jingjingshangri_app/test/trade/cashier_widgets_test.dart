@@ -6,7 +6,15 @@ import '../account/fake_account_api.dart';
 import '../navigation/app_navigation_test.dart' as nav;
 import 'trade_api_test.dart' show buyerSession;
 import 'trade_fixtures.dart';
+import '../stock/v5_test_host.dart' show reveal;
 
+Map<String,dynamic> approvedOrder({String? status}) {
+  final r=tradeData('ORDER',status:status);
+  r['data']['quote']['commerce']={'mode':'SELF_OPERATED','simulation':true,'funding':'DIRECT',
+    'responsible_party_id':r['merchant_party_id'],'payee_party_id':r['merchant_party_id']};
+  r['data']['contract']['commitments']['quote'] = r['data']['quote'];
+  return r;
+}
 const cashierRoute =
     '/trade/record?recordId=$orderId&section=cashier&installmentKey=';
 
@@ -15,7 +23,7 @@ FakeAccountAdapter readCashier(
     List<Map<String, dynamic>> payments = const []}) {
   late FakeAccountAdapter adapter;
   adapter = FakeAccountAdapter(handler: (r) {
-    if (r.path.endsWith(orderId)) return envelope(order ?? tradeData('ORDER'));
+    if (r.path.endsWith(orderId)) return envelope(order ?? approvedOrder());
     if (r.path.endsWith(paymentId)) return envelope(payments.single);
     if (r.path == '/api/v1/trade/records') {
       return envelope({
@@ -33,7 +41,7 @@ FilledButton cashierAction(WidgetTester tester) =>
 
 void main() {
   testWidgets('收银台选取原节点金额并保留固定渠道，未达节点不可办理', (tester) async {
-    final order = tradeData('ORDER', status: 'PARTIALLY_PAID');
+    final order = approvedOrder(status: 'PARTIALLY_PAID');
     order['data']['financial'] = {
       'received_minor': 38001,
       'refunded_minor': 0,
@@ -46,9 +54,11 @@ void main() {
     expect(
         tester.widget<Text>(find.byKey(const Key('trade-cashier-amount'))).data,
         '¥900.00');
-    expect(find.text('支付宝 · 原订单已固定'), findsOneWidget);
-    expect(find.text('当前已核实收款'), findsOneWidget);
+    await reveal(tester, find.text('当前订单记账收款'));
+    expect(find.text('当前订单记账收款'), findsOneWidget);
     expect(find.text('¥380.01'), findsNWidgets(2));
+    await reveal(tester, find.text('支付宝 · 原订单已固定'));
+    expect(find.text('支付宝 · 原订单已固定'), findsOneWidget);
     await tester.scrollUntilVisible(find.textContaining('当前付款节点尚未确认可办理'), 300,
         scrollable: find.byType(Scrollable).first);
     await nav.frames(tester);
@@ -77,7 +87,7 @@ void main() {
   testWidgets('金额核对后共用原付款函数，只提交原节点且不新增If-Match', (tester) async {
     late FakeAccountAdapter adapter;
     adapter = FakeAccountAdapter(handler: (r) {
-      if (r.path.endsWith(orderId)) return envelope(tradeData('ORDER'));
+      if (r.path.endsWith(orderId)) return envelope(approvedOrder());
       if (r.path == '/api/v1/trade/payments' || r.path.endsWith(paymentId)) {
         return envelope(tradeData('PAYMENT', status: 'PENDING'));
       }
@@ -140,7 +150,7 @@ void main() {
                 status: 503, error: true)
             : envelope(tradeData('PAYMENT', status: 'UNKNOWN'));
       }
-      if (r.path.endsWith(orderId)) return envelope(tradeData('ORDER'));
+      if (r.path.endsWith(orderId)) return envelope(approvedOrder());
       if (r.path.endsWith(paymentId)) {
         return envelope(tradeData('PAYMENT', status: 'UNKNOWN'));
       }
@@ -153,7 +163,7 @@ void main() {
     await tester.runAsync(() async {
       try {
         await TradeApi(session).payment(
-            TradeRecord.parse(tradeData('ORDER'), personId), 'deposit');
+            TradeRecord.parse(approvedOrder(), personId), 'deposit');
       } catch (_) {}
     });
     final originalKey = adapter.requests.last.headers['Idempotency-Key'];
@@ -185,7 +195,7 @@ void main() {
       if (r.path.endsWith(orderId)) {
         return denied
             ? envelope({'code': 'TRADE_NOT_FOUND'}, status: 404, error: true)
-            : envelope(tradeData('ORDER'));
+            : envelope(approvedOrder());
       }
       if (r.path == '/api/v1/trade/records') {
         return envelope({'items': [], 'next_cursor': null});
@@ -218,8 +228,11 @@ void main() {
     final adapter = readCashier(order: order);
     final session = (await tester.runAsync(() => buyerSession(adapter)))!;
     await nav.openApp(tester, session, route: '${cashierRoute}deposit');
+    await reveal(tester, find.text('资金托管账户 · 原订单已固定'));
     expect(find.text('资金托管账户 · 原订单已固定'), findsOneWidget);
     expect(find.text('托管消费尚未接通'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('托管消费余额尚未接通'), 300,
+        scrollable: find.byType(Scrollable).first);
     expect(find.textContaining('托管消费余额尚未接通'), findsOneWidget);
     expect(find.text('支付宝'), findsNothing);
     expect(find.text('¥320'), findsNothing);
@@ -230,6 +243,28 @@ void main() {
         isEmpty);
     expect(adapter.requests.where((r) => r.path.contains('/wallet/')), isEmpty);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('外部合同首次打开未提交凭证，允许上传签署件，不开放收银和平台开票', (tester) async {
+    final order = tradeData('ORDER');
+    final quote = order['data']['quote'];
+    quote['channel'] = 'EXTERNAL';
+    quote['transaction_model'] = 'DIRECT_SUPPLIER';
+    quote['commerce'] = {'mode': 'EXTERNAL_CONTRACT', 'simulation': false,
+      'responsible_party_id': order['merchant_party_id'], 'payee_party_id': order['merchant_party_id']};
+    order['data']['contract']['commitments']['quote'] = quote;
+    final adapter = readCashier(order: order);
+    final session = (await tester.runAsync(() => buyerSession(adapter)))!;
+    final afterLogin = adapter.requests.length;
+    await nav.openApp(tester, session, route: '/trade/record?recordId=$orderId');
+    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(find.text('提交已签合同'), 350, maxScrolls: 15,
+        scrollable: find.byType(Scrollable).first);
+    await nav.frames(tester);
+    expect(find.text('提交已签合同'), findsOneWidget);
+    expect(find.text('进入收银台'), findsNothing);
+    expect(find.text('按本订单申请开票'), findsNothing);
+    expect(adapter.requests.skip(afterLogin).where((r) => r.method == 'POST'), isEmpty);
   });
 
   testWidgets('原订单节点入口保留节点key并打开独立收银台', (tester) async {

@@ -176,7 +176,11 @@ class _ConversationState extends State<_Conversation>
 
   void go(String path) => Navigator.pushNamed(context, path);
   List<Widget> message(CommercialMessage m, CommercialConversation c) => [
-        tradeSection(
+        Padding(
+            padding: EdgeInsets.only(
+                left: m.raw['owner_party_id'] == widget.session.partyId ? 16 : 0,
+                right: m.raw['owner_party_id'] == widget.session.partyId ? 0 : 16),
+            child: tradeSection(
             m.hidden
                 ? '本条内容已隐藏'
                 : m.kind == 'ORDER_CARD'
@@ -218,14 +222,14 @@ class _ConversationState extends State<_Conversation>
                         onChanged: hidden, onSnapshot: snapshot)),
               tradeFact('发送时间', tradeDate(m.data['at'])),
               if (c.raw['read_until'] == m.id) appNotice('本人已读进度到此；不代表其他参与方已读。')
-            ])
+            ]))
       ];
   @override
   Widget build(BuildContext context) {
     final c = conversation;
     return V5Frame(api: api, title: '商业订单专属会话', children: [
       tradeHeading('只谈这一笔合作', eyebrow: '原商业订单 / 明确参与人 / 独立客服'),
-      appNotice('会话随原商业订单的核实收款和有效参与关系开放，不提供站外付款或自由私聊。'),
+      appNotice('双方互认后，获准参与人可按工单沟通。会话开放不代表已签约、付款或获准开工。历史订单仍按原权限办理。'),
       V5RecoveryPanel(
           api: api,
           label: api.recoveryLabel,
@@ -247,7 +251,7 @@ class _ConversationState extends State<_Conversation>
               : '已暂停继续写入和联系卡读取；保留本单历史。独立客服在网页办理冻结、恢复、归档或隐藏。')
         ]),
         for (final m in rows) ...message(m, c),
-        if (rows.isEmpty && !busy) appNotice('本单当前没有可读取的消息。'),
+        if (rows.isEmpty && !busy && error == null) appNotice('本单当前没有可读取的消息。'),
         if (cursor != null)
           tradeButton('继续读取后续本单消息', busy ? null : () => load(more: true),
               outline: true),

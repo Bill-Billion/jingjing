@@ -41,12 +41,16 @@ class SupplyFiles extends StatefulWidget {
       required this.ids,
       this.onChanged,
       this.single = false,
+      this.maxFiles,
+      this.acceptedPurposes,
       this.enabled = true});
   final SupplyApi api;
   final String purpose;
+  final Set<String>? acceptedPurposes;
   final List<String> ids;
   final ValueChanged<List<String>>? onChanged;
   final bool single, enabled;
+  final int? maxFiles;
   @override
   State<SupplyFiles> createState() => _SupplyFilesState();
 }
@@ -73,7 +77,11 @@ class _SupplyFilesState extends State<SupplyFiles> {
     _metadata.removeWhere((id, _) => !widget.ids.contains(id));
     try {
       for (final id in widget.ids) {
-        final meta = await widget.api.asset(id, purpose: widget.purpose);
+        final meta = await widget.api.asset(id);
+        if (!(widget.acceptedPurposes ?? {widget.purpose})
+            .contains(meta['purpose'])) {
+          throw const AccountError(502, 'INVALID_RESPONSE');
+        }
         if (!mounted || ticket != _ticket) return;
         setState(() => _metadata[id] = meta);
       }
@@ -88,6 +96,11 @@ class _SupplyFilesState extends State<SupplyFiles> {
   }
 
   Future<void> _upload({bool retry = false}) async {
+    if (!retry && !widget.single && widget.maxFiles != null &&
+        widget.ids.length >= widget.maxFiles!) {
+      setState(() => _notice = '本次最多选择 ${widget.maxFiles} 份材料，请先移除不需要的文件。');
+      return;
+    }
     final epoch = widget.api.session.epoch, party = widget.api.owner();
     setState(() {
       _busy = true;
@@ -235,6 +248,9 @@ class _SupplyFilesState extends State<SupplyFiles> {
                         onPressed: _busy ||
                                 !widget.enabled ||
                                 blocked ||
+                                (pending == null && !widget.single &&
+                                    widget.maxFiles != null &&
+                                    widget.ids.length >= widget.maxFiles!) ||
                                 (pending != null &&
                                     pending['query']['purpose'] !=
                                         widget.purpose)

@@ -1,0 +1,330 @@
+{
+  "candidate": "e361c201cdf518bccb1bc758a46ee8a8cca40fec",
+  "authorization_budget_cny": 5,
+  "started_at": "2026-12-08T04:33:47.980Z",
+  "finished_at": "2026-12-08T04:35:53.559Z",
+  "provider_requests": [
+    {
+      "modality": "text",
+      "action": "TextSliceRisk",
+      "method": "POST",
+      "at": "2026-12-08T04:33:48.040Z",
+      "request_id": "20261208123340B8CA2AC232F7BFB9C4EF",
+      "code": 0,
+      "message": "success",
+      "fields": [
+        "Decision",
+        "DecisionDetail",
+        "FinalLabel",
+        "DecisionLabel",
+        "TextCount",
+        "PassThrough",
+        "Results",
+        "DataId"
+      ],
+      "same_data_id": false,
+      "text_count": 18
+    },
+    {
+      "modality": "image",
+      "method": "POST",
+      "action": "ImageContentRiskV2",
+      "at": "2026-12-08T04:35:14.317Z",
+      "request_id": "20261208123506EDAB9B49622F6FAE1512",
+      "code": 0,
+      "message": "success",
+      "fields": [
+        "DataId",
+        "Decision",
+        "OcrText",
+        "DecisionDetail",
+        "FrameSize",
+        "Results",
+        "OcrDetails",
+        "QrcodeDetails",
+        "FinalLabel",
+        "DecisionLabel",
+        "PassThrough",
+        "ImageStorageUrl"
+      ],
+      "decision": "PASS",
+      "same_data_id": true,
+      "image_ocr_chars": 21
+    },
+    {
+      "modality": "audio",
+      "method": "POST",
+      "action": "AsyncAudioRisk",
+      "at": "2026-12-08T04:35:18.383Z",
+      "request_id": "20261208123508EDAB9B49622F6FAE164B",
+      "code": 0,
+      "message": "success",
+      "fields": [
+        "PassThrough"
+      ]
+    },
+    {
+      "modality": "audio",
+      "method": "GET",
+      "action": "GetAudioResult",
+      "at": "2026-12-08T04:35:34.649Z",
+      "request_id": "202612081235253B3E9ABF77726B6A3B3F",
+      "code": 0,
+      "message": "success",
+      "fields": [
+        "Decision",
+        "DecisionDetail",
+        "DataId",
+        "Details",
+        "AudioText",
+        "PassThrough",
+        "FinalLabel",
+        "DecisionLabel"
+      ],
+      "decision": "PASS",
+      "same_data_id": true,
+      "audio_text_chars": 0
+    },
+    {
+      "modality": "video",
+      "method": "POST",
+      "action": "AsyncVideoRisk",
+      "at": "2026-12-08T04:35:36.046Z",
+      "request_id": "202612081235253B3E9ABF77726B6A3B72",
+      "code": 0,
+      "message": "success",
+      "fields": [
+        "PassThrough"
+      ]
+    },
+    {
+      "modality": "video",
+      "method": "GET",
+      "action": "VideoResult",
+      "at": "2026-12-08T04:35:52.276Z",
+      "request_id": "202612081235432E556E9D8097FF59C581",
+      "code": 0,
+      "message": "success",
+      "fields": [
+        "VideoResults",
+        "AudioResults",
+        "DataId",
+        "PassThrough",
+        "FinalLabel",
+        "DecisionLabel",
+        "Decision"
+      ],
+      "decision": "PASS",
+      "same_data_id": true,
+      "video_frames": 6,
+      "video_ocr_nonempty_frames": 6,
+      "video_audio_slices": 1
+    }
+  ],
+  "results": [
+    {
+      "modality": "text",
+      "bytes": 54,
+      "sha256": "6cc3cf6b699ed0bf951f1d7cd2613c8327b587f3321bdc06edfb835af021d353",
+      "provider_data_id": "b1159f112580f7f8663447e06084af1d277012af27cae93a0c6d19c22f1c624c",
+      "status": "PROVIDER_SUCCESS_APPLICATION_RECEIPT_REJECTED",
+      "error": {
+        "code": "MODERATION_RESULT_MISMATCH"
+      },
+      "business_status": "PENDING_MANUAL_RECONCILIATION",
+      "provider_private_fetch": "NOT_APPLICABLE",
+      "original_decision_retained": false
+    },
+    {
+      "modality": "image",
+      "bytes": 7994,
+      "sha256": "f466347628befdc9adc498089ccad41d550d87338db5e9d71d7528aa1db4f6e6",
+      "provider_data_id": "577742cc52a5b14c88412f4434fffe0a5119b815f0b9d77a2d322ae400ae1e91",
+      "status": "COMPLETE",
+      "receipt": {
+        "automated": true,
+        "decision": "PASS",
+        "provider_request_id": "20261208123506EDAB9B49622F6FAE1512",
+        "provider_task_id": null,
+        "coverage": {
+          "version": "VOLC_CONTENT_V2",
+          "checks": {
+            "image": true,
+            "image_ocr": true
+          }
+        }
+      },
+      "business_status": "MANUAL_REVIEW_REQUIRED",
+      "provider_private_fetch": "PROVED_BY_MEDIA_RESULT"
+    },
+    {
+      "modality": "audio",
+      "bytes": 252294,
+      "sha256": "39bd3db4eb86c7078ba704a766b9edc3836428215a796e3bbcb1bdfeccf63735",
+      "provider_data_id": "f6693e595b64c9f3462f87e93b8af87fff272a57e00bd308d527dc10f4af333a",
+      "status": "COMPLETE",
+      "receipt": {
+        "automated": true,
+        "decision": "PASS",
+        "provider_request_id": "202612081235253B3E9ABF77726B6A3B3F",
+        "provider_task_id": "pm04-t2b-first-audio",
+        "coverage": {
+          "version": "VOLC_CONTENT_V2",
+          "checks": {
+            "audio": true
+          },
+          "duration_ms": 7882
+        }
+      },
+      "business_status": "MANUAL_REVIEW_REQUIRED",
+      "provider_private_fetch": "PROVED_BY_MEDIA_RESULT"
+    },
+    {
+      "modality": "video",
+      "bytes": 57357,
+      "sha256": "0e50861963f51ccd57aae520e0462a3c7a5b5cd322370da76b83d2a2d4025b89",
+      "provider_data_id": "a33315c8bb809a82989fb18a4bcc2ebf69add34422e5fa502b1a74d1e4590a1a",
+      "status": "COMPLETE",
+      "receipt": {
+        "automated": true,
+        "decision": "PASS",
+        "provider_request_id": "202612081235432E556E9D8097FF59C581",
+        "provider_task_id": "pm04-t2b-first-video",
+        "coverage": {
+          "version": "VOLC_CONTENT_V2",
+          "checks": {
+            "video_frames": true,
+            "video_ocr": true,
+            "video_audio": true
+          },
+          "video_has_audio": true,
+          "frame_count": 6,
+          "duration_ms": 7882
+        }
+      },
+      "business_status": "MANUAL_REVIEW_REQUIRED",
+      "provider_private_fetch": "PROVED_BY_MEDIA_RESULT"
+    }
+  ],
+  "storage": [
+    {
+      "modality": "image",
+      "method": "PUT",
+      "status": 200,
+      "request_id": "5de071788f7e2916b1788f7-b23596f-1xamut-PuO-cs-tos-front-3az-aza-1"
+    },
+    {
+      "modality": "image",
+      "method": "GET_VERIFY",
+      "bytes": 7994,
+      "status": 200,
+      "request_id": "5de071788f7e2e96b1788f7-b23596f-1xamut-GO-cs-tos-front-3az-aza-1",
+      "sha256_verified": true,
+      "encryption": "AES256"
+    },
+    {
+      "modality": "audio",
+      "method": "PUT",
+      "status": 200,
+      "request_id": "5de071788fbe7b16b1788fb-b23596f-1xamux-PuO-cs-tos-front-3az-aza-1"
+    },
+    {
+      "modality": "audio",
+      "method": "GET_VERIFY",
+      "bytes": 252294,
+      "status": 200,
+      "request_id": "5de071788fbe7e56b1788fb-b23596f-1xamux-GO-cs-tos-front-3az-aza-1",
+      "sha256_verified": true,
+      "encryption": "AES256"
+    },
+    {
+      "modality": "video",
+      "method": "PUT",
+      "status": 200,
+      "request_id": "5de0717890dfced6b17890d-b23596f-1xamvF-PuO-cs-tos-front-3az-aza-1"
+    },
+    {
+      "modality": "video",
+      "method": "GET_VERIFY",
+      "bytes": 57357,
+      "status": 200,
+      "request_id": "5de0717890dfd056b17890d-b23596f-1xamvF-GO-cs-tos-front-3az-aza-1",
+      "sha256_verified": true,
+      "encryption": "AES256"
+    }
+  ],
+  "cleanup": [
+    {
+      "modality": "image",
+      "status": 204,
+      "request_id": "5de0717891f11856b17891f-b23596f-1xamvX-DO-cs-tos-front-3az-aza-1"
+    },
+    {
+      "modality": "audio",
+      "status": 204,
+      "request_id": "5de0717891f118e6b17891f-b23596f-1xamvX-DO-cs-tos-front-3az-aza-1"
+    },
+    {
+      "modality": "video",
+      "status": 204,
+      "request_id": "5de0717891f11956b17891f-b23596f-1xamvX-DO-cs-tos-front-3az-aza-1"
+    }
+  ],
+  "ledger": [
+    {
+      "modality": "audio",
+      "queries": 1,
+      "completed": true
+    },
+    {
+      "modality": "image",
+      "queries": 0,
+      "completed": true
+    },
+    {
+      "modality": "text",
+      "queries": 0,
+      "completed": false
+    },
+    {
+      "modality": "video",
+      "queries": 1,
+      "completed": true
+    }
+  ],
+  "approval_closed": true,
+  "local_failures": [
+    {
+      "stage": "credential_lookup",
+      "provider_calls": 0,
+      "status": "MATCHED_PAIR_LOADED_IN_ISOLATED_PROCESS"
+    },
+    {
+      "stage": "initial_tos_transport",
+      "code": "ERR_INVALID_PROTOCOL",
+      "status": "RECOVERED_FOR_UNSENT_MEDIA"
+    }
+  ],
+  "metering": {
+    "status": "PENDING_CONSOLE_RECONCILIATION",
+    "actual_cny": null,
+    "actual_package_deduction": null,
+    "verified_client_read_bytes": 317645,
+    "local_ledger_reserved_units_not_actual_deductions": {
+      "text": 16,
+      "audio": 360,
+      "image": 1,
+      "image_ocr": 32,
+      "video_ocr": 1000,
+      "video_audio": 360,
+      "video_frames": 240
+    }
+  },
+  "scope": {
+    "isolated_synthetic_samples": true,
+    "business_release": false,
+    "seedream_calls": 0,
+    "identity_calls": 0,
+    "sms_calls": 0
+  }
+}

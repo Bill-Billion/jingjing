@@ -1,6 +1,9 @@
+import '../rights/rights_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../account/account_session.dart';
+import '../account/account_api.dart' show AccountApi;
 import '../account/account_theme.dart';
 import '../account/app_visual.dart';
 import '../pages/login/login_page.dart';
@@ -129,24 +132,26 @@ Widget tradeHeading(String title, {String? eyebrow, double fontSize = 32}) =>
               header: true,
               child: Text(title,
                   style: TextStyle(
-                      fontFamily: 'EditorialSerif',
+                      fontFamily: AccountTheme.sans,
                       fontSize: fontSize,
                       height: 1.25,
                       fontWeight: FontWeight.w900))),
         ]));
 
-/// Paper sections follow the ruled, card-free layout of the film editorial.
+/// V5 grouped information cards; callbacks and recovery flows stay unchanged.
 Widget tradeSection(String title, List<Widget> children) => Container(
-    margin: const EdgeInsets.only(bottom: 8),
-    padding: const EdgeInsets.symmetric(vertical: 18),
-    decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AccountTheme.border))),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    margin: const EdgeInsets.only(bottom: 16),
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+        color: AccountTheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AccountTheme.border)),
+    child: Material(type: MaterialType.transparency, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(title,
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
       const SizedBox(height: 12),
       ...children,
-    ]));
+    ])));
 
 Widget tradeFact(String label, Object? value, {bool accent = false}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
@@ -169,7 +174,9 @@ Widget tradeBanner(String title, String body,
         {IconData icon = Icons.hourglass_empty}) =>
     Container(
         margin: const EdgeInsets.only(bottom: 18),
-        color: AccountTheme.text,
+        decoration: BoxDecoration(
+            color: AccountTheme.selectedSurface,
+            borderRadius: BorderRadius.circular(16)),
         child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -181,7 +188,7 @@ Widget tradeBanner(String title, String body,
                       children: [
                     Text(title,
                         style: const TextStyle(
-                            color: AccountTheme.canvas,
+                            color: AccountTheme.text,
                             fontSize: 16,
                             fontWeight: FontWeight.w700)),
                     const SizedBox(height: 8),
@@ -189,7 +196,7 @@ Widget tradeBanner(String title, String body,
                         style: const TextStyle(
                             fontSize: 14,
                             height: 1.6,
-                            color: Color(0xFFD9D5CB)))
+                            color: AccountTheme.muted))
                   ]))
             ])));
 Widget tradeStatus(TradeRecord r) =>
@@ -201,8 +208,20 @@ Widget tradeButton(String label, VoidCallback? action,
         child: outline
             ? OutlinedButton(onPressed: action, child: Text(label))
             : FilledButton(onPressed: action, child: Text(label)));
+Widget tradeReference(String label, String id) => Row(
+      children: [
+        Expanded(child: tradeFact(label, shortSupplyId(id))),
+        IconButton(
+          tooltip: '复制$label',
+          icon: const Icon(Icons.copy_outlined, size: 18),
+          onPressed: () => Clipboard.setData(ClipboardData(text: id)),
+        ),
+      ],
+    );
+
 Future<bool> tradeConfirm(
-        BuildContext context, String title, List<Widget> facts) =>
+        BuildContext context, String title, List<Widget> facts,
+        {String backLabel = '返回核对', String confirmLabel = '确认办理'}) =>
     showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
@@ -215,24 +234,30 @@ Future<bool> tradeConfirm(
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c, false),
-                      child: const Text('返回核对')),
+                      child: Text(backLabel)),
                   FilledButton(
                       onPressed: () => Navigator.pop(c, true),
-                      child: const Text('确认办理'))
+                      child: Text(confirmLabel))
                 ])).then((v) => v == true);
+// The native joint package uses the explicit loopback gateway. Ordinary builds
+// keep the unconnected custody channel unavailable.
+const isolatedCustodyCheckout = AccountApi.jointCheckout;
+
 String tradeDate(dynamic v) =>
     DateTime.tryParse('$v')?.toLocal().toString().split('.').first ?? '$v';
 
+String zonedTradeDate(dynamic value) {
+  final local = DateTime.tryParse('$value')?.toLocal();
+  if (local == null) return '$value';
+  final offset = local.timeZoneOffset.inMinutes;
+  final hours = (offset.abs() ~/ 60).toString().padLeft(2, '0');
+  final minutes = (offset.abs() % 60).toString().padLeft(2, '0');
+  return "${tradeDate(local)} (UTC${offset < 0 ? '-' : '+'}$hours:$minutes)";
+}
+
 List<Widget> tradeSpecificationFacts(Map<String, dynamic> spec) {
   if (spec['stock_license'] is Map) {
-    final license = spec['stock_license'];
-    return [
-      tradeFact('许可用途', '仅买方本人非商业使用，可在个人社交账号分享'),
-      tradeFact('地区 / 期限', '全球 / 永久；非独家'),
-      tradeFact('确认期限', '${license['acceptance_hours']} 小时；从明确收讫后起算'),
-      tradeFact('售后约定', license['aftercare_terms']),
-      appNotice('商业广告、改编、发行、单独声音使用、再次AI生成、源文件及模型、新数字人内容和独家买断均须另行办理。'),
-    ];
+    return stockRightsFacts(tradeMap(spec['stock_license']));
   }
   if (spec['audition'] is Map) {
     final terms = spec['audition'];
@@ -254,6 +279,10 @@ List<Widget> tradeSpecificationFacts(Map<String, dynamic> spec) {
   final service = spec['service'];
   if (service is! Map) {
     return [
+      CopyrightFacts(
+          terms: spec['copyright_terms'] is Map
+              ? tradeMap(spec['copyright_terms'])
+              : null),
       tradeFact('样片 / 成片',
           '${spec['sample_seconds']} 秒 / ${spec['final_seconds']} 秒'),
       tradeFact('修改次数', spec['revision_limit']),
@@ -261,11 +290,16 @@ List<Widget> tradeSpecificationFacts(Map<String, dynamic> spec) {
         tradeFact(
             '预览与中间付款顺序',
             spec['customization_delivery']['preview_payment_order'] ==
-                    'PREVIEW_BEFORE_INTERIM'
-                ? '正式预览确认后，按原订单补款'
-                : '沿用本单先中间付款、再预览的历史约定'),
-        tradeFact('明确收讫后的原约定期限',
-            '${spec['customization_delivery']['acceptance_hours']} 小时'),
+                    'SCRIPT_BEFORE_INTERIM'
+                ? '脚本或图纸确认后支付中款40%，成片验收后支付尾款30%'
+                : spec['customization_delivery']['preview_payment_order'] ==
+                        'PREVIEW_BEFORE_INTERIM'
+                    ? '正式预览确认后，按原订单补款'
+                    : '沿用本单先中间付款、再预览的历史约定'),
+        tradeFact(
+            '明确收讫后的原约定期限',
+            customizationAcceptanceLabel(
+                tradeMap(spec['customization_delivery']))),
         tradeFact('取消约定', spec['customization_delivery']['cancellation_terms']),
       ]
     ];
@@ -279,7 +313,11 @@ List<Widget> tradeSpecificationFacts(Map<String, dynamic> spec) {
       tradeFact('认证审核', 'L${service['halo_level']}；付费不等于审核通过'),
     if (service['kind'] == 'AVATAR_CREATION')
       tradeFact('约定重试', '${service['retry_limit']} 次；档案交付不代表长期模型训练成功'),
-    tradeFact('未交付处理', '按原订单办理未交付退款，待退款与到账分别核对'),
+    tradeFact(
+        '费用处理',
+        service['failure_policy'] == 'REVIEW_FEE_NON_REFUNDABLE'
+            ? '本次人工审核费不支持常规退款；付款不代表通过，补件不重复收费。'
+            : '按原订单办理未交付退款，待退款与到账分别核对'),
     tradeFact(
         '服务规则 / 来源', '${service['rule_version']} / ${service['source_ref']}'),
   ];

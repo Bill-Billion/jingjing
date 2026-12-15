@@ -4,10 +4,26 @@ const {error}=require('../party/policy');
 const {digest}=require('../governance/content');
 const A=require('../artists/context'),C=require('./context'),P=require('./policy');
 const active=new Set(['HELD','UNKNOWN','SPENT']);
-function balances(topups,spends){
+function refundReservations(refunds){
+ const held=[];
+ for(const r of refunds){
+  if(!['IN_REVIEW','APPROVED','SUBMITTING','UNKNOWN','SUCCEEDED','REJECTED','CANCELLED','CLOSED'].includes(r.current_status))throw error('WALLET_CASH_INVARIANT',503);
+  if(['APPROVED','SUBMITTING','UNKNOWN'].includes(r.current_status)){
+   P.integer(r.data.amount_minor,1);if(r.parent_id!==r.data.recharge_id)throw error('WALLET_CASH_INVARIANT',503);
+   held.push(r);
+  }
+ }
+ return held;
+}
+function balances(topups,spends,refunds=[]){
  const used=new Map();
  for(const s of spends)if(active.has(s.current_status))for(const a of s.data.allocations){
   const n=a.amount_minor-(a.returned_minor||0);P.integer(n);used.set(a.recharge_id,P.sum([used.get(a.recharge_id)||0,n]));
+ }
+ for(const r of refundReservations(refunds)){
+  const topup=topups.find(t=>t.id===r.parent_id);
+  if(!topup||topup.current_status!=='SUCCEEDED'||digest(topup.data.binding)!==digest(r.data.binding))throw error('WALLET_CASH_INVARIANT',503);
+  used.set(r.parent_id,P.sum([used.get(r.parent_id)||0,r.data.amount_minor]));
  }
  return topups.filter(t=>t.current_status==='SUCCEEDED').map(t=>{
   const available=t.data.amount_minor-t.data.refunded_minor-(used.get(t.id)||0);
@@ -15,12 +31,28 @@ function balances(topups,spends){
   return {id:t.id,binding:t.data.binding,occurred_at:t.data.occurred_at,available_minor:available};
  });
 }
-async function snapshot(tx,party){return balances(await C.rows(tx,party,'RECHARGE'),await C.rows(tx,party,'CASH_SPEND'));}
-async function overview(tx,party){const spends=await C.rows(tx,party,'CASH_SPEND'),topups=await C.rows(tx,party,'RECHARGE'),available=P.sum(balances(topups,spends).map(l=>l.available_minor)),reserved=P.sum(spends.filter(s=>['HELD','UNKNOWN'].includes(s.current_status)).flatMap(s=>s.data.allocations.map(a=>a.amount_minor-a.returned_minor)));return {recorded_balance_minor:P.sum([available,reserved]),available_balance_minor:available,reserved_balance_minor:reserved};}
+async function snapshot(tx,party){return balances(await C.rows(tx,party,'RECHARGE'),await C.rows(tx,party,'CASH_SPEND'),await C.rows(tx,party,'RECHARGE_REFUND'));}
+async function overview(tx,party,merchant=null){
+ const spends=await C.rows(tx,party,'CASH_SPEND'),topups=await C.rows(tx,party,'RECHARGE'),refunds=await C.rows(tx,party,'RECHARGE_REFUND');
+ const lots=balances(topups,spends,refunds);
+ function group(predicate){
+  const keys=new Set(topups.filter(predicate).map(r=>r.id));
+  const available=P.sum(lots.filter(l=>keys.has(l.id)).map(l=>l.available_minor));
+  const reserved=P.sum([...spends.filter(s=>['HELD','UNKNOWN'].includes(s.current_status))
+   .flatMap(s=>s.data.allocations.filter(x=>keys.has(x.recharge_id)).map(a=>a.amount_minor-a.returned_minor)),
+   ...refundReservations(refunds).filter(r=>keys.has(r.parent_id)).map(r=>r.data.amount_minor)]);
+  return {recorded_balance_minor:P.sum([available,reserved]),available_balance_minor:available,reserved_balance_minor:reserved};
+ }
+ const legacy=group(t=>t.data.funding!=='SELF_PREPAID');
+
+ return {...group(t=>t.data.funding==='SELF_PREPAID'&&t.data.merchant_party_id===merchant),
+  historical_custody:legacy,other_prepaid:group(t=>t.data.funding==='SELF_PREPAID'&&t.data.merchant_party_id!==merchant)};
+}
 async function find(tx,payment){const r=await A.one(tx,"SELECT * FROM wallet_records WHERE kind='CASH_SPEND' AND source_key=? FOR UPDATE",[digest(['CASH_SPEND',payment])]);if(!r)throw error('WALLET_SPEND_MISSING',409);return C.checked(r);}
 // Runs inside trade.preparePayment: order lock precedes account lock. A trusted adapter supplies binding.
 async function reserve(tx,a,order,payment,config){
  if(payment.data.provider!=='CUSTODY')return;
+ if(order.data.quote.commerce&&(order.data.quote.commerce.funding!=='SELF_PREPAID'||config.custody_binding?.provider!=='SIMULATED_PREPAID'))throw error('PREPAID_NOT_APPROVED',409);
  if(!config.custody_binding)throw error('CUSTODY_PROVIDER_NOT_CONNECTED',503);
  const binding=require('./custody').config(config.custody_binding);
  if(binding.environment!==payment.data.environment||binding.merchant_id!==payment.data.merchant_id||binding.revision!==payment.data.config_revision)throw error('CUSTODY_CONFIG_INVALID',409);
@@ -29,7 +61,7 @@ async function reserve(tx,a,order,payment,config){
  let left=payment.data.amount_minor;const allocations=[];
  for(const lot of candidates){const n=Math.min(left,lot.available_minor);if(n)allocations.push({recharge_id:lot.id,amount_minor:n,returned_minor:0});left-=n;if(!left)break;}
  if(left)throw error('WALLET_BALANCE_INSUFFICIENT',409);
- return C.insert(tx,a,'CASH_SPEND',order.buyer_party_id,payment.id,'HELD',{account_id:account.id,order_id:order.id,payment_id:payment.id,binding,currency:'CNY',amount_minor:payment.data.amount_minor,allocations,transaction_id:null,refund_ids:[]},payment.id);
+ return C.insert(tx,a,'CASH_SPEND',order.buyer_party_id,payment.id,'HELD',{...(order.data.quote.commerce?{funding:'SELF_PREPAID',merchant_party_id:order.merchant_party_id}:{}),account_id:account.id,order_id:order.id,payment_id:payment.id,binding,currency:'CNY',amount_minor:payment.data.amount_minor,allocations,transaction_id:null,refund_ids:[]},payment.id);
 }
 // Called only after the ordinary trade verifier accepts provider proofs. Same transaction as its journal.
 async function payment(tx,p,proof){
@@ -66,4 +98,4 @@ function createCashReconciler(db){return {async observe(proof){
  return C.insert(tx,{id:account.created_by},'CASH_RECONCILIATION',proof.party_id,account.id,balance===proof.available_minor?'MATCHED':'DIFFERENCE',{binding,statement_id:proof.statement_id,observed_at:now,occurred_at:proof.occurred_at,local_available_minor:balance,provider_available_minor:proof.available_minor,proof_sha256:digest(proof),meaning:'OBSERVATION_ONLY_NO_BALANCE_ADJUSTMENT'},source);
  });
  }};}
-module.exports={balances,snapshot,overview,reserve,payment,refund,createCashReconciler};
+module.exports={balances,refundReservations,snapshot,overview,reserve,payment,refund,createCashReconciler};

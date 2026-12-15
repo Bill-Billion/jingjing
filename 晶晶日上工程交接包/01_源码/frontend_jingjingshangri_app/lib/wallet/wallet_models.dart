@@ -95,12 +95,22 @@ class WalletSummary {
         raw['withdrawal_enabled'] == false &&
         raw['transfer_enabled'] == false &&
         raw['custody']?['enabled'] == false &&
-        raw['spending']?['enabled'] == false &&
         raw['custody']?['reason'] == 'CUSTODY_PROVIDER_NOT_CONNECTED' &&
-        raw['spending']?['reason'] == 'CUSTODY_PROVIDER_NOT_CONNECTED');
+        (raw['prepaid']==null
+          ? (raw['spending']?['enabled']==false && raw['spending']?['reason']=='CUSTODY_PROVIDER_NOT_CONNECTED')
+          : raw['prepaid']['enabled'] is bool && raw['prepaid']['enabled']==raw['spending']?['enabled'] &&
+          (raw['prepaid']['enabled']==false || (raw['prepaid']['simulation']==true && v5Id(raw['prepaid']['merchant_party_id'])))));
+    if (raw['cumulative_points'] != null) {
+      final total = v5Map(raw['cumulative_points']);
+      v5Require(total['version'] == 'NET_ISSUED_V1' &&
+          v5Int(total['issued']) &&
+          v5Int(total['withdrawn']) &&
+          v5Int(total['net_issued']) &&
+          total['issued'] == total['withdrawn'] + total['net_issued']);
+    }
     final uses = v5Map(raw['point_uses']);
     v5Require(uses['vote_enabled'] is bool &&
-        uses['redemption_enabled'] == false &&
+        uses['redemption_enabled'] is bool &&
         uses['lottery_enabled'] == false);
     membership = v5Map(raw['membership']);
     v5Require(membership['active'] is bool &&
@@ -161,7 +171,12 @@ class WalletRecord {
       if (data['source_kind'] == 'CONSUMPTION') {
         v5Require(v5Id(data['order_id']));
       } else {
-        v5Require(['REGISTER', 'DAILY_CHECKIN', 'REVIEW', 'SHARE']
+        if (data['event_kind'] == 'REWARD') {
+          v5Require(v5Hash(data['source_ref']) &&
+              data['paid_minor'] == 0 &&
+              data['refunded_minor'] == 0);
+        }
+        v5Require(['REGISTER', 'DAILY_CHECKIN', 'REVIEW', 'SHARE', 'REWARD']
             .contains(data['event_kind']));
       }
     }

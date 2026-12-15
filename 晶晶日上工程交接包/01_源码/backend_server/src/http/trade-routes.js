@@ -5,7 +5,7 @@ const {createTradeProviders}=require('../modules/trade/providers');
 const {createTradeService}=require('../modules/trade/service');
 const {shape,id,ref,version,error}=require('../modules/party/policy');
 function createTradeRouters({db,resolvePrincipal,env={},providersFactory,storageFactory}){
- const router=express.Router(),callbacks=express.Router(),repo=createTradeRepository(db,{resolvePrincipal,fulfillmentGate:require('../modules/production/payment-gate').productionPaymentGate,customizationMerchantPartyId:env.CUSTOMIZATION_MERCHANT_PARTY_ID||null,requireV5Products:require('../modules/trade/product-policy').requirement(env.TRADE_REQUIRE_V5_PRODUCTS)});
+ const router=express.Router(),callbacks=express.Router(),repo=createTradeRepository(db,{resolvePrincipal,fulfillmentGate:require('../modules/production/payment-gate').productionPaymentGate,customizationMerchantPartyId:env.CUSTOMIZATION_MERCHANT_PARTY_ID||null,marketplaceContractPolicy:env.MARKETPLACE_CONTRACT_POLICY,copyrightContractPolicy:env.COPYRIGHT_CONTRACT_POLICY,customizationContractPolicy:require('../modules/customization/contract-policy').configuration(env.CUSTOMIZATION_CONTRACT_POLICY),requireV5Products:require('../modules/trade/product-policy').requirement(env.TRADE_REQUIRE_V5_PRODUCTS)});
  const caps=new WeakMap(),storage=storageFactory?storageFactory():require('../modules/providers/private-storage').createPrivateStorage({env,repository:require('../modules/providers/readiness').createReadinessRepository(db),authorize:async({operation,key,context})=>operation==='get'&&caps.get(context)===key});
  const service=createTradeService(repo,providersFactory?providersFactory(db,env):createTradeProviders(db,env));
  const wrap=fn=>(req,res,next)=>Promise.resolve().then(()=>fn(req,res)).catch(next);
@@ -19,6 +19,8 @@ function createTradeRouters({db,resolvePrincipal,env={},providersFactory,storage
  post('/records/:record_id/reviews','review',['decision','reason'],{existing:true});
  post('/quotes/:record_id/acceptance','accept',['quote_sha256','reward_selection'],{party:true,existing:true});
  post('/orders/:record_id/cancellation','cancel',['reason'],{party:true,existing:true});
+ post('/orders/:record_id/contract-facts','submitContractFact',['contract_sha256','installment_key','amount_minor','evidence_asset_id'],{party:true,existing:true});
+ post('/orders/:record_id/contract-facts/review','reviewContractFact',['fact_id','decision','reason'],{existing:true});
  post('/payments','startPayment',['order_id','installment_key'],{party:true,target:service});
  post('/payments/:record_id/reconciliation','reconcilePayment',['transaction_id'],{party:true,target:service});
  post('/refunds','requestRefund',['payment_id','allocations','reason'],{party:true});

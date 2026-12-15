@@ -3,17 +3,23 @@ import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:file_picker/src/platform/file_picker_platform_interface.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:jingjingshangri_app/account/account_session.dart';
 import 'package:jingjingshangri_app/account/read_failure_widgets.dart';
 import 'package:jingjingshangri_app/artists/artists_forms.dart';
+import 'package:jingjingshangri_app/artists/artists_files.dart';
 import 'package:jingjingshangri_app/artists/artists_pages.dart';
 import '../account/fake_account_api.dart';
 import '../navigation/app_navigation_test.dart' as nav;
 import 'artists_fixtures.dart';
 
 class Picker extends FilePickerPlatform {
+  Picker({this.name = 'consent.txt', this.ready});
+  final String name;
+  final Future<void>? ready;
+  int opens = 0;
   @override
   Future<FilePickerResult?> pickFiles(
           {String? dialogTitle,
@@ -27,13 +33,16 @@ class Picker extends FilePickerPlatform {
           bool withReadStream = false,
           bool lockParentWindow = false,
           bool readSequential = false,
-          bool cancelUploadOnWindowBlur = true}) async =>
-      FilePickerResult([
-        PlatformFile(
-            name: 'consent.txt',
-            size: artistBytes.length,
-            readStream: Stream.value(artistBytes))
-      ]);
+          bool cancelUploadOnWindowBlur = true}) async {
+    opens++;
+    await ready;
+    return FilePickerResult([
+      PlatformFile(
+          name: name,
+          size: artistBytes.length,
+          readStream: Stream.value(artistBytes))
+    ]);
+  }
 }
 
 Future<void> host(WidgetTester t, AccountSession s, Widget child) async {
@@ -99,6 +108,96 @@ Future<void> dateInput(WidgetTester t, String key, DateTime value) async {
 }
 
 void main() {
+  testWidgets('数字人原页重开后继续等待任务，未知回包先重读再以原键恢复', (t) async {
+    final path = '$artistRoot/people/$personKey/avatars/$avatarKey/portraits';
+    final requests = <String>[];
+    String? sentKey;
+    var writes = 0, supplements = 0;
+    final group = {
+      'id': recordKey,
+      'person_id': personKey,
+      'avatar_id': avatarKey,
+      'object_version': 7,
+      'source_version': 1,
+      'status': 'WAITING_SERVICE',
+      'slots': [
+        {'position': 'FRONT_HALF', 'state': 'WAITING_SERVICE', 'attempts': []},
+        {'position': 'FRONT_FULL', 'state': 'WAITING_SERVICE', 'attempts': []},
+        {'position': 'SIDE_HEAD', 'state': 'WAITING_SERVICE', 'attempts': []},
+      ],
+      'replaceable_positions': ['FRONT_HALF'],
+    };
+    final meta = {
+      'request_id': 'portrait-resume-test',
+      'actor': {'account_id': accountId},
+      'acting_party': personId,
+    };
+    final adapter = artistAdapter(override: (r) {
+      if (r.path == path) {
+        requests.add('GET');
+        return envelopeWithMeta(group, meta);
+      }
+      if (r.path == '$path/supplements') {
+        requests.add('SUPPLEMENT');
+        supplements++;
+        expect(r.headers['X-Acting-Party'], personId);
+        expect(r.headers['If-Match'], '"7"');
+        expect(r.data, {'reference_assets': {'FRONT_HALF': assetKey}});
+        return envelopeWithMeta(group, meta);
+      }
+      if (r.path == '$artistRoot/assets/$assetKey') {
+        return envelope(assetData(bytes: artistBytes, purpose: 'AVATAR_MATERIAL')
+          ..['media_type'] = 'image/jpeg');
+      }
+      if (r.path == '$path/resume') {
+        requests.add('POST');
+        expect(r.headers['X-Acting-Party'], personId);
+        expect(r.headers['If-Match'], '"7"');
+        expect(r.data, isEmpty);
+        final key = r.headers['Idempotency-Key'] as String;
+        if (++writes == 1) {
+          sentKey = key;
+          return envelope({'code': 'COMMIT_OUTCOME_UNKNOWN'}, status: 503, error: true);
+        }
+        expect(key, sentKey);
+        return envelopeWithMeta(group, meta);
+      }
+      if (r.path.endsWith('/foundation')) return envelopeWithMeta(null, meta);
+      if (r.path.endsWith('/card-imports')) {
+        return envelopeWithMeta({'items': [], 'next_cursor': null}, meta);
+      }
+      if (r.path.endsWith('/phase3/services')) {
+        return envelopeWithMeta({'image_generation': 'WAITING_APPROVAL'}, meta);
+      }
+      return null;
+    });
+    final session = (await t.runAsync(() => artistSession(adapter)))!;
+    const route = '/artists/avatar?personId=$personKey&avatarId=$avatarKey';
+    await nav.openApp(t, session, route: route);
+    await show(t, find.text('核对原任务并继续'));
+    expect(requests, ['GET']);
+    await t.pumpWidget(const SizedBox.shrink());
+    await nav.openApp(t, session, route: route);
+    await show(t, find.text('替换正面半身参考图'));
+    expect(find.text('替换正面全身参考图'), findsNothing);
+    await press(t, find.text('核对原任务并继续'));
+    await press(t, find.text('恢复原材料、请求编号及版本'));
+    expect(requests, ['GET', 'GET', 'GET', 'POST', 'GET', 'POST']);
+    expect(writes, 2);
+    await show(t, find.text('核对原任务并继续'));
+    expect(find.textContaining('等待服务条件'), findsWidgets);
+    expect(find.textContaining('整组已交付'), findsNothing);
+    final picker = t.widget<ArtistFiles>(find.byWidgetPredicate(
+        (widget) => widget is ArtistFiles && widget.portraitSlot == '$avatarKey:FRONT_HALF'));
+    // The JPEG bridge is exercised independently. Deliver its private asset ID here.
+    picker.onChanged!([assetKey]);
+    await t.pumpAndSettle();
+    await press(t, find.text('提交已选参考图补件'));
+    expect(requests.sublist(6), ['GET', 'SUPPLEMENT']);
+    expect(supplements, 1);
+    expect(writes, 2);
+    expect(t.takeException(), isNull);
+  });
   testWidgets('公开艺人目录503用C06且返回保留城市标签，重读不创建业务', (t) async {
     var failed = true;
     final a = artistAdapter(
@@ -178,6 +277,10 @@ void main() {
     expect(find.byType(CheckboxListTile), findsNothing);
     await input(t, 'reason', '按本次意见补充全身照。');
     await press(t, find.byKey(const ValueKey('artist-upload-REVIEW_EVIDENCE')));
+    final upload = a.requests.singleWhere(
+        (r) => r.method == 'POST' && r.path == '$artistRoot/people/$personKey/assets');
+    expect(upload.queryParameters['purpose'], 'REVIEW_EVIDENCE');
+    expect(upload.data, artistBytes);
     await press(t, find.byKey(const ValueKey('artist-submit')));
     await press(t, find.text('确认办理'));
     final write = a.requests.singleWhere((r) => r.path == path);
@@ -196,9 +299,16 @@ void main() {
   });
 
   testWidgets('窄屏完整显示授权对象长名称，展开选项也不省略或溢出', (t) async {
-    const name = '这是一份用于核对本人授权对象的较长数字人名称，保留结尾以区分不同授权对象';
+    const shared = '这是一份用于核对本人授权对象的较长数字人名称，保持原名以免误选相似授权对象，尾部编号为';
+    const name = '$shared甲一号';
+    const alternative = '$shared乙二号';
+    const alternativeId = 'a2222222-2222-4222-8222-222222222223';
     final detail = detailData();
     (detail['avatars'][0]['data'] as Map)['display_name'] = name;
+    final other = avatarData();
+    other['id'] = alternativeId;
+    other['data']['display_name'] = alternative;
+    detail['avatars'].add(other);
     final a = artistAdapter(
             override: (r) => r.path == '$artistRoot/people/$personKey'
                 ? envelope(detail)
@@ -211,13 +321,42 @@ void main() {
             mode: 'CONSENT', personId: personKey, avatarId: avatarKey));
     t.view.physicalSize = const Size(320, 844);
     await t.pumpAndSettle();
-    final selected = find.text(name);
-    await show(t, selected);
-    expect(t.widget<Text>(selected).overflow, isNot(TextOverflow.ellipsis));
-    expect(t.getSize(selected).height, greaterThan(48));
+    final dropdown = find.byWidgetPredicate((w) =>
+        w is DropdownButtonFormField<String> &&
+        w.decoration.labelText == '具体数字人');
+    Finder selected(String name) =>
+        find.descendant(of: dropdown, matching: find.text(name));
+    void expectFullyWrapped(Finder f) {
+      expect(f, findsOneWidget);
+      final text = t.widget<Text>(f);
+      expect(text.overflow, isNot(TextOverflow.ellipsis));
+      expect(text.maxLines, isNull);
+      final paragraph = t.renderObject<RenderParagraph>(f);
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(paragraph.size.height, greaterThan(48));
+      final name = text.data!;
+      final tail = paragraph.getBoxesForSelection(TextSelection(
+          baseOffset: name.length - 3, extentOffset: name.length));
+      expect(tail, isNotEmpty);
+      for (final box in tail) {
+        expect(box.left, greaterThanOrEqualTo(-1));
+        expect(box.right, lessThanOrEqualTo(paragraph.size.width + 1));
+        expect(box.bottom, lessThanOrEqualTo(paragraph.size.height + 1));
+      }
+    }
+
+    await show(t, dropdown);
+    expect(t.state<FormFieldState<String>>(dropdown).value, avatarKey);
+    expectFullyWrapped(selected(name));
     expect(t.takeException(), isNull);
-    await press(t, find.byKey(ValueKey('artist-select-具体数字人-$avatarKey')));
-    expect(find.text(name), findsWidgets);
+    await press(t, dropdown);
+    expectFullyWrapped(find.text(name).hitTestable());
+    final otherOption = find.text(alternative).hitTestable();
+    expectFullyWrapped(otherOption);
+    await t.tap(otherOption);
+    await t.pumpAndSettle();
+    expect(t.state<FormFieldState<String>>(dropdown).value, alternativeId);
+    expectFullyWrapped(selected(alternative));
     expect(t.takeException(), isNull);
     expect(
         a.requests.where(
@@ -250,6 +389,9 @@ void main() {
         if (r.path ==
             '$artistRoot/catalog/$listingKey/assets/$assetKey/content') {
           return envelope({'code': code}, status: 409, error: true);
+        }
+        if (r.path == '$artistRoot/catalog/$listingKey/media') {
+          return envelope(publicMediaData());
         }
         return null;
       });
@@ -349,7 +491,9 @@ void main() {
                       'review': null
                     }
                   })
-                : null),
+                : r.path == '/api/v1/directory/organizations/$orgId'
+                    ? envelope({'party_id': orgId, 'display_name': '经审合成机构'})
+                    : null),
         s = (await t.runAsync(() => artistSession(a)))!;
     await host(
         t,
@@ -363,24 +507,60 @@ void main() {
         isNull);
     await press(t, find.widgetWithText(CheckboxListTile, '形象 / 脸部'));
     await press(t, find.widgetWithText(CheckboxListTile, '仅私人档案'));
+    await input(t, 'grantee', orgId);
     await input(t, 'territories', 'CN');
     await dateInput(t, 'from', DateTime(2026, 1, 1, 9));
     await dateInput(t, 'until', DateTime(2030, 1, 1, 9));
     await input(t, 'terms', '本人仅同意用于这个私人档案。');
     await press(
         t, find.byKey(const ValueKey('artist-upload-CONSENT_EVIDENCE')));
+    final upload = a.requests.singleWhere(
+        (r) => r.method == 'POST' && r.path == '$artistRoot/people/$personKey/assets');
+    expect(upload.headers['X-Acting-Party'], personId);
+    expect(upload.queryParameters['purpose'], 'CONSENT_EVIDENCE');
+    expect(upload.data, artistBytes);
     await press(t, find.byKey(const ValueKey('artist-submit')));
-    await press(t, find.text('确认办理'));
+    final dialog = find.byType(AlertDialog);
+    expect(find.text('确认本次授权'), findsOneWidget);
+    for (final label in ['授权人', '授权形象', '使用方', '授权内容',
+        '使用用途', '使用地区', '开始时间', '截止时间', '中国', '经审合成机构']) {
+      expect(find.descendant(of: dialog, matching: find.text(label)), findsOneWidget);
+    }
+    expect(find.descendant(of: dialog, matching: find.text('PRIVATE_ARCHIVE')), findsNothing);
+    expect(a.requests.where((r) => r.method == 'POST' && r.path.endsWith('/consents')), isEmpty);
+    await press(t, find.text('确认并提交'));
     final r = a.requests.singleWhere((r) => r.path.endsWith('/consents'));
     expect(r.data['avatar_id'], avatarKey);
     expect(r.data['consent']['features'], ['FACE']);
     expect(r.data['consent']['purposes'], ['PRIVATE_ARCHIVE']);
     expect(r.data['consent']['evidence_asset_ids'], [assetKey]);
-    expect(r.data['consent']['grantee_party_id'], personId);
+    expect(r.data['consent']['grantee_party_id'], orgId);
     expect(r.data['consent']['valid_from'],
         DateTime(2026, 1, 1, 9).toUtc().toIso8601String());
     expect(r.data['consent']['valid_until'],
         DateTime(2030, 1, 1, 9).toUtc().toIso8601String());
+    expect(t.takeException(), isNull);
+  });
+  testWidgets('授权选择器打开时禁止重复选择，撤权后迟到文件不上传', (t) async {
+    final selection = Completer<void>();
+    final oldPicker = FilePickerPlatform.instance;
+    final picker = Picker(ready: selection.future);
+    FilePickerPlatform.instance = picker;
+    addTearDown(() => FilePickerPlatform.instance = oldPicker);
+    final adapter = artistAdapter();
+    final session = (await t.runAsync(() => artistSession(adapter)))!;
+    await nav.openApp(t, session,
+        route: '/artists/form?mode=CONSENT&personId=$personKey&avatarId=$avatarKey');
+    final button = find.byKey(const ValueKey('artist-upload-CONSENT_EVIDENCE'));
+    await press(t, button);
+    expect(picker.opens, 1);
+    expect(t.widget<OutlinedButton>(button).onPressed, isNull);
+    session.denyArtists();
+    selection.complete();
+    await nav.frames(t);
+    expect(adapter.requests.where((r) =>
+        r.method == 'POST' && r.path == '$artistRoot/people/$personKey/assets'),
+        isEmpty);
     expect(t.takeException(), isNull);
   });
   testWidgets('412保留原因，显式核对新版本后才按新版本再次提交', (t) async {
@@ -463,25 +643,74 @@ void main() {
     expect(t.takeException(), isNull);
   });
   testWidgets('记录重新读取失权后立即清理私有正文与原因', (t) async {
+    const path = '$artistRoot/people/$personKey/records/$recordKey';
+    const originalTerms = '本人私有同意原约定';
+    const originalReason = '这条私有审核原因不能在失权后保留';
+    const currentTerms = '重新授权后读取的新约定';
+    const currentReason = '重新授权后读取的新审核原因';
+    final denial = Completer<ResponseBody>();
     var reads = 0;
-    final a = artistAdapter(
-            override: (r) => r.path ==
-                    '$artistRoot/people/$personKey/records/$recordKey'
-                ? ++reads == 1
-                    ? envelope(artistRecord())
-                    : envelope({'code': 'FORBIDDEN'}, status: 403, error: true)
-                : null),
-        s = (await t.runAsync(() => artistSession(a)))!;
+    Map<String, dynamic> record(String terms, String reason) {
+      final result = artistRecord();
+      result['data']['terms'] = terms;
+      result['data']['review'] = {
+        'reason': reason,
+        'reviewed_at': '2026-10-21T00:00:00.000Z',
+      };
+      return result;
+    }
+
+    final a = artistAdapter(override: (r) {
+      if (r.path != path || r.method != 'GET') return null;
+      reads++;
+      if (reads == 2) return denial.future;
+      return envelope(reads == 1
+          ? record(originalTerms, originalReason)
+          : record(currentTerms, currentReason));
+    });
+    final s = (await t.runAsync(() => artistSession(a)))!;
     await host(
         t, s, const ArtistRecordPage(personId: personKey, recordId: recordKey));
-    expect(find.text('本人私有同意原约定'), findsOneWidget);
-    await press(t, find.text('重新读取当前记录'));
-    expect(s.artistsAccessDenied, true);
-    expect(find.text('本人私有同意原约定'), findsNothing);
+    await show(t, find.text(originalTerms));
+    expect(find.text(originalTerms), findsOneWidget);
+    await show(t, find.text(originalReason));
+    expect(find.text(originalReason), findsOneWidget);
+    final refresh = find.widgetWithText(OutlinedButton, '重新读取当前记录');
+    await show(t, refresh);
+    await t.tap(refresh.hitTestable());
+    await nav.frames(t);
+    expect(reads, 2);
+    expect(find.text(originalTerms), findsNothing);
+    expect(find.text(originalReason), findsNothing);
+    denial.complete(envelope({'code': 'FORBIDDEN'}, status: 403, error: true));
+    await t.pumpAndSettle();
+    expect(s.artistsAccessDenied, isTrue);
+    expect(find.text(originalTerms), findsNothing);
+    expect(find.text(originalReason), findsNothing);
+    final denied = find.byType(ReadAccessDeniedPage);
+    expect(find.descendant(of: denied, matching: find.text('当前无法查看')),
+        findsOneWidget);
+    expect(find.descendant(of: denied, matching: find.text('当前无法读取')),
+        findsOneWidget);
     expect(find.textContaining('私有内容已清空'), findsOneWidget);
-    expect(find.byType(ReadAccessDeniedPage), findsOneWidget);
-    expect(find.text('当前无法\n读取这页'), findsOneWidget);
-    expect(find.byKey(const ValueKey('read-denied-retry')), findsOneWidget);
+    await press(t, find.byKey(const ValueKey('read-denied-retry')));
+    expect(s.artistsAccessDenied, isFalse);
+    expect(denied, findsNothing);
+    expect(reads, 3);
+    await show(t, find.text(currentTerms));
+    expect(find.text(currentTerms), findsOneWidget);
+    await show(t, find.text(currentReason));
+    expect(find.text(currentReason), findsOneWidget);
+    expect(find.text(originalTerms), findsNothing);
+    expect(find.text(originalReason), findsNothing);
+    expect(
+        a.requests.where((r) => r.path == path).every((r) =>
+            r.method == 'GET' && r.headers['X-Acting-Party'] == personId),
+        isTrue);
+    expect(
+        a.requests.where(
+            (r) => r.path.startsWith('$artistRoot/') && r.method != 'GET'),
+        isEmpty);
     expect(t.takeException(), isNull);
   });
   testWidgets('未知提交锁定输入和返回，只恢复原body与请求key', (t) async {

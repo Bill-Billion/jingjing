@@ -1,9 +1,10 @@
+import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:file_picker/src/platform/file_picker_platform_interface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jingjingshangri_app/account/editorial_widgets.dart';
 import '../account/fake_account_api.dart';
 import '../navigation/app_navigation_test.dart' as nav;
 import '../trade/trade_api_test.dart' show buyerSession;
@@ -13,6 +14,10 @@ import 'production_fixtures.dart';
 import 'fulfillment_fixtures.dart';
 
 class _SavingPicker extends FilePickerPlatform {
+  _SavingPicker(this.destination);
+  final File destination;
+  final result = Completer<String>();
+  Uint8List? payload;
   int saves = 0;
   @override
   Future<String?> saveFile(
@@ -23,12 +28,46 @@ class _SavingPicker extends FilePickerPlatform {
       List<String>? allowedExtensions,
       Uint8List? bytes,
       bool lockParentWindow = false}) async {
+    expect(fileName, '$productionVersionId.mp4');
+    expect(bytes, productionBytes());
+    payload = bytes;
     saves++;
-    return 'synthetic-final.mp4';
+    return result.future;
+  }
+
+  Future<Uint8List> confirmSave() async {
+    await destination.writeAsBytes(payload!);
+    result.complete(destination.path);
+    return destination.readAsBytes();
   }
 }
 
 void main() {
+  testWidgets('新脚本已收讫仍待明确验收，不显示重复收到按钮或null小时', (t) async {
+    final a = fulfillmentAdapter(override: (r) {
+      if (r.path.endsWith('/fulfillment')) {
+        final data = fulfillmentData(viewed: true, received: true)
+          ..['terms'] = workingFulfillmentTerms();
+        data['receipt'].addAll({
+          'started_at': null,
+          'deadline_at': null,
+          'job_id': null,
+          'deadline_basis': {'mode': 'EXPLICIT_CONFIRMATION'}
+        });
+        return envelope(data);
+      }
+      return null;
+    });
+    final s = (await t.runAsync(() => buyerSession(a)))!;
+    await nav.openApp(t, s,
+        route: '/production/version?versionId=$productionVersionId');
+    await reveal(t, find.text('本阶段须明确确认成果，不自动倒计时'));
+    expect(find.text('明确确认本次交付已收到'), findsNothing);
+    expect(find.textContaining('null 小时'), findsNothing);
+    expect(
+        a.requests.where((r) => r.path.endsWith('/delivery-receipt')), isEmpty);
+    expect(t.takeException(), isNull);
+  });
   for (final state in ['STARTED', 'PAUSED', 'REFUND_REQUIRED']) {
     testWidgets('项目组合待办区分验收、已付清、正式收讫与暂停取消：$state', (t) async {
       final a = productionAdapter(
@@ -56,7 +95,7 @@ void main() {
           findsOneWidget);
       expect(find.text('已确认 0/4 个阶段'), findsOneWidget);
       await reveal(t, find.text('该正式版本已明确收讫；版本验收仍另行核对。'));
-      await reveal(t, find.textContaining('约定款项已收齐；已核实收款'));
+      await reveal(t, find.textContaining('约定款项已收齐；订单记账收款'));
       if (state != 'STARTED') {
         expect(find.text('当前待办：审阅并确认当前最终成片'), findsNothing);
       }
@@ -71,7 +110,11 @@ void main() {
 
   for (final refreshFails in [false, true]) {
     testWidgets('最终原片读取保存后刷新履约，刷新失败=$refreshFails 不误报下载失败', (t) async {
-      final oldPicker = FilePickerPlatform.instance, picker = _SavingPicker();
+      final folder = (await t.runAsync(
+          () => Directory.systemTemp.createTemp('jingjing-final-save-test-')))!;
+      addTearDown(() => folder.deleteSync(recursive: true));
+      final oldPicker = FilePickerPlatform.instance;
+      final picker = _SavingPicker(File('${folder.path}/$productionVersionId.mp4'));
       FilePickerPlatform.instance = picker;
       addTearDown(() => FilePickerPlatform.instance = oldPicker);
       var finalRead = false;
@@ -114,6 +157,11 @@ void main() {
       final finalIndex =
           a.requests.indexWhere((r) => r.path.endsWith('/content'));
       expect(finalIndex, greaterThanOrEqualTo(0));
+      expect(picker.saves, 1);
+      expect(a.requests.skip(finalIndex + 1).where((r) =>
+          r.path.endsWith('/fulfillment')), isEmpty);
+      expect(await t.runAsync(picker.confirmSave), productionBytes());
+      await nav.frames(t);
       expect(
           a.requests
               .skip(finalIndex + 1)
@@ -139,9 +187,14 @@ void main() {
         s = (await t.runAsync(() => buyerSession(a)))!;
     await nav.openApp(t, s,
         route: '/production/project?projectId=$productionProjectId');
-    expect(find.byType(EditorialFeature), findsOneWidget);
-    expect(t.widget<EditorialFeature>(find.byType(EditorialFeature)).title,
-        '私人短片制作');
+    expect(find.text('私人短片制作'), findsOneWidget);
+    expect(
+        a.requests.any((r) =>
+            r.method == 'GET' &&
+            r.path == '/api/v1/production/records/$productionProjectId'),
+        isTrue);
+    await reveal(t, find.text('订单记账收款'));
+    await reveal(t, find.text('测试渠道的记账不代表真实资金到账；请核对原付款和退款记录的渠道、环境及回执。'));
     await reveal(t, find.text('这笔制作不使用可识别人物，普通买家无需先建立或购买自己的数字人。'));
     await reveal(t, find.text('查看订单固定的原故事'));
     await t.tap(find.text('查看订单固定的原故事'));

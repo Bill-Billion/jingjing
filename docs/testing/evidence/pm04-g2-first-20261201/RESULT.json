@@ -1,0 +1,150 @@
+{
+  "calendar_date": "2026-12-01",
+  "stage": "G2_FIRST_BATCH_BACKEND_DELIVERED_PENDING_JOINT",
+  "candidate": "b4bdc92e39259a47df84aa393a4f16911c23fd7e",
+  "shared_baseline": "5b539a564cd52d0137f3882901925e7d728b5494",
+  "api_version": "0.31.82-rc.1",
+  "migrations": {
+    "count": 225,
+    "last": "0225"
+  },
+  "environment": "isolated local loopback MySQL and synthetic HTTP; each test migrates and drops own temporary database",
+  "real_children_or_provider_calls": false,
+  "changes": [
+    {
+      "description": "revoked guardian private child records absent from personal list and cursor; link and independent review retained",
+      "before": {
+        "counts": {
+          "tests": 7,
+          "pass": 5,
+          "fail": 2,
+          "skipped": 0
+        },
+        "exit_code": 1,
+        "local_log": "before-revocation.tap",
+        "sha256": "4ef2fbcf32c02a5ddaace8ab2aab14e3e5f609ab1d333b92e4fef635a3af8a4f"
+      }
+    },
+    {
+      "description": "ordinary catalogue denied for known minor with no guardian; authorized history, privacy and public city options retained",
+      "before": {
+        "counts": {
+          "tests": 10,
+          "pass": 8,
+          "fail": 2,
+          "skipped": 0
+        },
+        "exit_code": 1,
+        "local_log": "before-catalogue.tap",
+        "sha256": "04d6e75d35296766691e4bd1a4f38a6d99762240ebac06538152fb05136d1f6f"
+      }
+    }
+  ],
+  "earlier_setup_result": "core test connection denied before tests; switched to the active isolated test environment, no product result",
+  "same_guardian_case": {
+    "LINK": {
+      "short_id": "7b4b8c7d",
+      "final_state": "REVOKED"
+    },
+    "INFORMATION": {
+      "short_id": "f2fce8c3",
+      "final_state": "SUBMITTED"
+    },
+    "REFUND": {
+      "short_id": "a3712f27",
+      "final_state": "REFUND_REQUESTED",
+      "actual_refund_status": "SUCCEEDED"
+    }
+  },
+  "targeted_backend": {
+    "files": 8,
+    "counts": {
+      "tests": 73,
+      "pass": 73,
+      "fail": 0,
+      "skipped": 0
+    },
+    "exit_code": 0,
+    "local_log": "final-targeted.tap",
+    "sha256": "7fb7b8915a7d9ee100b5c5687e010d9f008af15abc0c12a76d9e516ed0ab00a9"
+  },
+  "live_http_response_shapes": {
+    "scope": [
+      {
+        "fixture": "audition-distance-http-fixtures.json",
+        "passed": 67
+      },
+      {
+        "fixture": "contract-six-http-fixtures.json",
+        "passed": 86
+      },
+      {
+        "fixture": "minor-business-actor-http.json",
+        "passed": 22
+      },
+      {
+        "fixture": "recharge-refund-api-http.json",
+        "passed": 86
+      }
+    ],
+    "passed": 261
+  },
+  "ci_runs": [
+    {
+      "conclusion": "success",
+      "headSha": "b4bdc92e39259a47df84aa393a4f16911c23fd7e",
+      "jobs": [
+        {
+          "name": "数据库、后台任务和服务器功能",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Bill-Billion/jingjing/actions/runs/46596363118/job/142466369753"
+        },
+        {
+          "name": "无需数据库的接口格式与权限规则检查",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Bill-Billion/jingjing/actions/runs/46596363118/job/142466370305"
+        }
+      ],
+      "status": "completed",
+      "url": "https://github.com/Bill-Billion/jingjing/actions/runs/46596363118",
+      "workflowName": "服务器自动检查"
+    },
+    {
+      "conclusion": "success",
+      "headSha": "b4bdc92e39259a47df84aa393a4f16911c23fd7e",
+      "jobs": [
+        {
+          "name": "网页构建与真实接口浏览器检查",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Bill-Billion/jingjing/actions/runs/46596363040/job/142466369349"
+        },
+        {
+          "name": "App 账号合同作品许可交易商单测试与网页构建",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Bill-Billion/jingjing/actions/runs/46596363040/job/142466369799"
+        }
+      ],
+      "status": "completed",
+      "url": "https://github.com/Bill-Billion/jingjing/actions/runs/46596363040",
+      "workflowName": "App 与网页账号页面检查"
+    }
+  ],
+  "front_end_delivery_status": "HANDOFF_SENT_AWAITING_OWNER",
+  "front_end_handoff": "https://github.com/Bill-Billion/jingjing/pull/44#issuecomment-7303753195",
+  "usability_items": 11,
+  "remaining_obligation_classification": {
+    "正式签收": 4,
+    "人工验证": 12,
+    "外部依赖": 25,
+    "内部开发": 2
+  },
+  "formal_acceptance": {
+    "pass": 19,
+    "partial": 124,
+    "not_run": 8
+  }
+}

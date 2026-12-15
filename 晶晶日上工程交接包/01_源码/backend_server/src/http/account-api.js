@@ -10,7 +10,7 @@ const {createSupplyRouter}=require('./supply-routes');
 const {createLicensingRouter}=require('./licensing-routes');
 const {createOperationsRouter,mysqlReady}=require('./operations');
 const {error,shape,ref,id,version}=require('../modules/party/policy');
-function createAccountApi({db,secret,sms,authSettings={},allowedOrigins=[],governanceEnvironment='SANDBOX',governanceBindings={},supplyEnv={},supplyStorageFactory,tradeEnv=supplyEnv,tradeProvidersFactory,productionProviderFactory,artistIdentityProviderFactory}) {
+function createAccountApi({db,secret,sms,authSettings={},allowedOrigins=[],governanceEnvironment='SANDBOX',governanceBindings={},supplyEnv={},supplyStorageFactory,tradeEnv=supplyEnv,tradeProvidersFactory,productionProviderFactory,artistIdentityProviderFactory,nativeIdentityProviderFactory,ordinaryIdentityTransport,ordinaryIdentityNow,sandboxSigning}) {
  const auth=createAuthRepository(db,{secret,sms,settings:authSettings});
  const principals=new WeakMap();
  const party=createPartyRepository(db,{resolvePrincipal:async req=>principals.get(req)||null});
@@ -25,13 +25,15 @@ function createAccountApi({db,secret,sms,authSettings={},allowedOrigins=[],gover
  });
  app.use((req,res,next)=>{
   const origin=req.get('Origin');
-  if(origin&&allowedOrigins.includes(origin)){res.set('Access-Control-Allow-Origin',origin);res.vary('Origin');res.set('Access-Control-Allow-Headers','Authorization, Content-Type, X-Request-Id, X-Acting-Party, Idempotency-Key, If-Match');res.set('Access-Control-Allow-Methods','GET,POST,PATCH,DELETE,OPTIONS');res.set('Access-Control-Expose-Headers','X-Request-Id, ETag, Retry-After');}
+  if(origin&&allowedOrigins.includes(origin)){res.set('Access-Control-Allow-Origin',origin);res.vary('Origin');res.set('Access-Control-Allow-Headers','Authorization, Content-Type, X-Request-Id, X-Acting-Party, Idempotency-Key, If-Match, Range');res.set('Access-Control-Allow-Methods','GET,POST,PUT,PATCH,DELETE,OPTIONS');res.set('Access-Control-Expose-Headers','X-Request-Id, ETag, Retry-After, Content-Range, Accept-Ranges, Content-Length, Content-Disposition');}
   if(req.method==='OPTIONS'){if(!origin||!allowedOrigins.includes(origin))return next(error('ORIGIN_NOT_ALLOWED',403));return res.status(204).end();}next();
  });
  const trade=require('./trade-routes').createTradeRouters({db,resolvePrincipal:async req=>principals.get(req)||null,env:tradeEnv,providersFactory:tradeProvidersFactory,storageFactory:supplyStorageFactory});
  app.use('/api/v1/trade/notifications',trade.callbacks);
  app.use('/api/v1/trade',express.json({limit:'64kb',strict:true}));
  app.use('/api/v1/licensing',express.json({limit:'64kb',strict:true}));
+ app.use('/api/v1/directory',express.json({limit:'64kb',strict:true}));
+ app.use('/api/v1/product-catalog',express.json({limit:'64kb',strict:true}));
  app.use('/api/v1/notices',express.json({limit:'64kb',strict:true}));
  app.use('/api/v1/stock',express.json({limit:'64kb',strict:true}));
  app.use('/api/v1/redemption',express.json({limit:'128kb',strict:true}));
@@ -75,11 +77,33 @@ function createAccountApi({db,secret,sms,authSettings={},allowedOrigins=[],gover
    req.token=header.slice(7);req.account=await auth.resolve(req.token,{allowRevoked:req.method==='DELETE'&&req.path==='/auth/sessions/current',allowInactiveStatus:req.method==='GET'&&req.path==='/me'});principals.set(req,{subject_ref:req.account.subject_ref,request_id:req.requestId});
   }).then(()=>next(),next);
  });
+ app.use('/api/v1/me/phone-changes',require('./phone-change-routes').createPhoneChangeRouter({phoneChanges:auth.phoneChanges}));
+ app.use('/api/v1',(req,res,next)=>require('../modules/guardians/gate').enforce(db,req.account,req.path,req.method).then(()=>next(),next));
+ const ordinaryIdentity=require('../modules/auth/ordinary-identity').createOrdinaryIdentity({
+  db,secure:auth.secure,env:supplyEnv,transport:ordinaryIdentityTransport,now:ordinaryIdentityNow,
+ });
+ app.get('/api/v1/me/identity-verification',wrap(async(req,res)=>{
+  shape(req.query,[]);if(req.get('X-Acting-Party'))throw error('ACTING_PARTY_NOT_ALLOWED',400);
+  reply(req,res,await ordinaryIdentity.read(req.account.id));
+ }));
+ app.post('/api/v1/me/identity-verification',wrap(async(req,res)=>{
+  shape(req.query,[]);if(req.get('X-Acting-Party'))throw error('ACTING_PARTY_NOT_ALLOWED',400);
+  reply(req,res,await ordinaryIdentity.submit(req.account.id,req.body,key(req)));
+ }));
+ app.use('/api/v1',require('./phase3-routes').createPhase3Router({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
+ app.use('/api/v1/guardians',require('./guardian-routes').createGuardianRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
+ app.use('/api/v1/me/business',require('./personal-center-routes').createPersonalCenterRouter({db,resolvePrincipal:async req=>principals.get(req)||null,secret}));
+ app.use('/api/v1/me/collections',require('./collections-routes').createCollectionsRouter({db,resolvePrincipal:async req=>principals.get(req)||null,secret,env:supplyEnv}));
  app.get('/api/v1/me',wrap(async(req,res)=>{res.set('ETag','"'+req.account.object_version+'"');reply(req,res,auth.accountData(req.account));}));
  app.delete('/api/v1/auth/sessions/current',wrap(async(req,res)=>{shape(req.body||{},[]);key(req);reply(req,res,await auth.revoke(req.token));}));
  app.get('/api/v1/me/parties',wrap(async(req,res)=>{
   const scope='parties',p=page(req,scope),rows=await party.listParties(req,{after:p.after,limit:p.limit+1});
   reply(req,res,pageData(req,scope,rows,p.limit,x=>x.party_id,x=>({party:partyData(x),membership:membershipData(x,req.account.id)})));
+ }));
+ app.get('/api/v1/me/parties/:party_id',wrap(async(req,res)=>{
+  shape(req.query,[]);if(req.get('X-Acting-Party'))throw error('ACTING_PARTY_NOT_ALLOWED',400);
+  const row=await party.getMembership(req,req.params.party_id);
+  reply(req,res,{party:partyData(row),membership:membershipData(row,req.account.id)});
  }));
  app.post('/api/v1/organizations',wrap(async(req,res)=>{shape(req.body,['display_name']);reply(req,res,await party.createOrganization(req,{display_name:req.body.display_name,operation_key:key(req)}));}));
  app.get('/api/v1/parties/:party_id',wrap(async(req,res)=>{
@@ -101,6 +125,15 @@ function createAccountApi({db,secret,sms,authSettings={},allowedOrigins=[],gover
  }));
  app.get('/api/v1/parties/:party_id/members',wrap(async(req,res)=>{
   const partyId=acting(req),scope='members:'+partyId,p=page(req,scope),rows=await party.listMembers(req,partyId,{after:p.after,limit:p.limit+1});reply(req,res,pageData(req,scope,rows,p.limit,x=>x.id));
+ }));
+ app.get('/api/v1/parties/:party_id/representatives',wrap(async(req,res)=>{
+  const partyId=acting(req),scope='representatives:'+partyId,p=page(req,scope),rows=await party.listRepresentations(req,partyId,{after:p.after,limit:p.limit+1});reply(req,res,pageData(req,scope,rows,p.limit,x=>x.id));
+ }));
+ app.post('/api/v1/parties/:party_id/representatives',wrap(async(req,res)=>{
+  const partyId=acting(req);shape(req.body,['account_id','scope','expires_at']);reply(req,res,await party.offerRepresentation(req,{party_id:partyId,...req.body,operation_key:key(req)}));
+ }));
+ app.post('/api/v1/parties/:party_id/representatives/:representation_id/actions',wrap(async(req,res)=>{
+  const partyId=acting(req);shape(req.body,['action']);reply(req,res,await party.actRepresentation(req,{party_id:partyId,representation_id:id(req.params.representation_id),action:req.body.action,expected_version:expected(req),operation_key:key(req)}));
  }));
  app.post('/api/v1/parties/:party_id/invitations',wrap(async(req,res)=>{
   const partyId=acting(req);shape(req.body,['invitee_account_id','expires_at']);reply(req,res,await party.inviteMember(req,{party_id:partyId,...req.body,operation_key:key(req)}));
@@ -137,24 +170,56 @@ function createAccountApi({db,secret,sms,authSettings={},allowedOrigins=[],gover
   if(!data)throw error('RULE_NOT_FOUND',404);
   contentReply(req,res,data);
  }));
- app.use('/api/v1',require('./customization-routes').createCustomizationRouter({db,resolvePrincipal:async req=>principals.get(req)||null,secret}));
+ if(governanceEnvironment==='SANDBOX' && sandboxSigning?.belongsTo(db)) {
+  const signingPath='/api/v1/testing/esign/:snapshot_id';
+  const signingScope=req=>{
+   if(!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress))throw error('NOT_FOUND',404);
+   return {snapshot_id:id(req.params.snapshot_id),party_id:contentParty(req)};
+  };
+  app.get(signingPath,wrap(async(req,res)=>{
+   shape(req.query,[]);
+   reply(req,res,await sandboxSigning.read(governance,req,signingScope(req)));
+  }));
+  app.post(signingPath,wrap(async(req,res)=>{
+   shape(req.query,[]);shape(req.body,['snapshot_sha256']);
+   try {
+    reply(req,res,await sandboxSigning.start(governance,req,signingScope(req),req.body.snapshot_sha256,key(req)));
+   } catch(e) {
+    if(e.code!=='PROVIDER_OUTCOME_UNKNOWN')throw e;
+    res.status(503).json({meta:meta(req),error:{code:e.code,message:'模拟回执结果未知，请读取原记录再核对',retryable:true,details:[]}});
+   }
+  }));
+  app.post(signingPath+'/reconcile',wrap(async(req,res)=>{
+   shape(req.query,[]);shape(req.body||{},[]);
+   reply(req,res,await sandboxSigning.reconcile(governance,req,signingScope(req)));
+  }));
+ }
+ app.use('/api/v1',require('./customization-routes').createCustomizationRouter({db,resolvePrincipal:async req=>principals.get(req)||null,secret,env:supplyEnv,storageFactory:supplyStorageFactory}));
  app.use('/api/v1/media',require('./media-routes').createMediaRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
  app.use('/api/v1/privacy',require('./privacy-routes').createPrivacyRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
+ app.use('/api/v1/invoices',require('./invoice-routes').createInvoiceRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
+ app.use('/api/v1/infringement',require('./infringement-routes').createInfringementRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
+ app.use('/api/v1/support',require('./support-routes').createSupportRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
  app.use('/api/v1/operations',require('./business-operations-routes').createBusinessOperationsRouter({db,resolvePrincipal:async req=>principals.get(req)||null}));
+ app.use('/api/v1/finance/daily-reconciliations',require('./reconciliation-routes').createReconciliationRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
  app.use('/api/v1/finance',require('./settlement-routes').createSettlementRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
  app.use('/api/v1/projects',require('./projects-routes').createProjectsRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
  app.use('/api/v1/production',require('./production-routes').createProductionRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory,providerFactory:productionProviderFactory,artistIdentityProviderFactory}));
  app.use('/api/v1/gigs',require('./gigs-routes').createGigsRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
  app.use('/api/v1/trade',trade.router);
+ app.use('/api/v1/discovery',require('./discovery-routes').createDiscoveryRouter({db,resolvePrincipal:async req=>principals.get(req)||null,secret}));
+ app.use('/api/v1/directory',require('./directory-routes').createDirectoryRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
+ app.use('/api/v1/product-catalog',require('./product-catalog-routes').createProductCatalogRouter({db,resolvePrincipal:async req=>principals.get(req)||null}));
  app.use('/api/v1/notices',require('./notices-routes').createNoticesRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
  app.use('/api/v1/stock',require('./stock-routes').createStockRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
  app.use('/api/v1/engagement',require('./engagement-routes').createEngagementRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
  app.use('/api/v1/redemption',require('./redemption-routes').createRedemptionRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
- app.use('/api/v1/cocreation',require('./cocreation-routes').createCocreationRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
+ app.use('/api/v1/cocreation',require('./cocreation-routes').createCocreationRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory,customizationMerchantPartyId:tradeEnv.CUSTOMIZATION_MERCHANT_PARTY_ID||null}));
+ app.use('/api/v1/wallet',require('./recharge-refund-routes').createRechargeRefundRouter({db,env:supplyEnv,storageFactory:supplyStorageFactory,resolvePrincipal:async req=>principals.get(req)||null}));
  app.use('/api/v1/wallet',require('./wallet-routes').createWalletRouter({db,resolvePrincipal:async req=>principals.get(req)||null}));
  app.use('/api/v1/auditions',require('./auditions-routes').createAuditionsRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
  app.use('/api/v1/licensing',createLicensingRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
- app.use('/api/v1/artists',require('./artist-routes').createArtistRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory,identityProviderFactory:artistIdentityProviderFactory}));
+ app.use('/api/v1/artists',require('./artist-routes').createArtistRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory,identityProviderFactory:artistIdentityProviderFactory,nativeIdentityProviderFactory,secure:auth.secure}));
  app.use('/api/v1/supply',createSupplyRouter({db,resolvePrincipal:async req=>principals.get(req)||null,env:supplyEnv,storageFactory:supplyStorageFactory}));
  app.use((req,res,next)=>next(error('NOT_FOUND',404)));
  app.use((e,req,res,next)=>{
@@ -171,7 +236,8 @@ function createAccountApi({db,secret,sms,authSettings={},allowedOrigins=[],gover
   // Never reflect a story answer, SQL, provider response or arbitrary thrown details.
   const formReasons=['REQUIRED','INVALID_CHOICE','TOO_LONG','INVALID_TYPE','ATTACHMENT_NOT_SUPPORTED','ATTACHMENT_SUBMISSION_NOT_READY','UNKNOWN_FIELD','TOO_LARGE'];
   const details=code==='CUSTOMIZATION_VALIDATION_FAILED'&&Array.isArray(e.details)
-   ?e.details.slice(0,40).filter(d=>d&&typeof d.field==='string'&&/^(answers|responses)(?:\.[a-z][a-z0-9_]{0,63})?$/.test(d.field)&&formReasons.includes(d.reason)).map(d=>({field:d.field,reason:d.reason})):[];
+   ?e.details.slice(0,40).filter(d=>d&&typeof d.field==='string'&&/^(answers|responses)(?:\.[a-z][a-z0-9_]{0,63})?$/.test(d.field)&&formReasons.includes(d.reason)).map(d=>({field:d.field,reason:d.reason}))
+   :code==='NOTICE_NOT_OPEN'&&e.noticeWithdrawn===true?[{field:'notice',reason:'WITHDRAWN'}]:[];
   res.status(status).json({meta:meta(req),error:{code,message,retryable,details}});
  });
  return app;

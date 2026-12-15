@@ -54,9 +54,7 @@ void main() {
       late FakeAccountAdapter adapter;
       var unavailable = true;
       adapter = FakeAccountAdapter(handler: (r) {
-        if (unavailable &&
-            (r.path == '/api/v1/parties/$orgId' ||
-                r.path == '/api/v1/parties/$personId')) {
+        if (unavailable && r.path.startsWith('/api/v1/me/parties/')) {
           return envelope({'code': 'TEST_ACCESS_RESTRICTED'},
               status: status, error: true);
         }
@@ -75,7 +73,7 @@ void main() {
           reason: '失败身份不能被列表再次自动选中并重复请求');
       expect(
           adapter.requests
-              .where((r) => r.path == '/api/v1/parties/$orgId')
+              .where((r) => r.path == '/api/v1/me/parties/$orgId')
               .length,
           1);
       expect(session.isLoggedIn, isTrue);
@@ -228,9 +226,9 @@ void main() {
         ModalRoute.of(tester.element(find.byType(MainScaffold)))?.settings.name,
         '/my');
     expect(find.text('旧业务入口'), findsNothing); // Old private routes are removed.
-    await tester.scrollUntilVisible(find.text('认证与成长'), 300,
+    await tester.scrollUntilVisible(find.text('信用与成长'), 300,
         scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.text('认证与成长'));
+    await tester.tap(find.text('信用与成长'));
     await frames(tester);
     await tester.scrollUntilVisible(find.text('账号与机构'), 300,
         scrollable: find.byType(Scrollable).first);
@@ -247,7 +245,9 @@ void main() {
     await tester
         .runAsync(() => session.login('13800000000', invitationId, '123456'));
     await pump(tester, session, const ProfilePage());
-    expect(find.text('账号与机构'), findsOneWidget);
+    final embedded = find.descendant(
+        of: find.byType(ProfilePage), matching: find.byType(AccountPage));
+    expect(tester.widget<AccountPage>(embedded).embedded, isTrue);
     expect(find.text(accountId), findsOneWidget);
     expect(find.text('测试账号'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('角色').first, 200,
@@ -426,6 +426,35 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('列表旧权限与详情新权限不一致时刷新有界且保留最新降权', (tester) async {
+    late FakeAccountAdapter adapter;
+    adapter = FakeAccountAdapter(handler: (r) {
+      if (r.path == '/api/v1/me/parties/$orgId') {
+        final row = identity(orgId, owner: false);
+        row['party']['allowed_actions'] = ['READ_PARTY'];
+        return envelope(row);
+      }
+      // The list intentionally remains stale across every refresh.
+      return adapter.defaultReply(r);
+    });
+    final session = AccountSession(api: adapter.createApi());
+    await tester
+        .runAsync(() => session.login('13800000000', invitationId, '123456'));
+    session.select(identity(orgId));
+    await pump(tester, session, const AccountPage());
+    await frames(tester);
+    final before = adapter.requests.length;
+    await frames(tester);
+    expect(adapter.requests.length, before,
+        reason:
+            'same identity permission changes must not recursively refresh');
+    expect(session.isOwner, isFalse);
+    expect(session.allows('MANAGE_MEMBERS'), isFalse);
+    expect(adapter.requests.where((r) => r.path == '/api/v1/me/parties').length,
+        lessThanOrEqualTo(2));
+    await close(tester);
+  });
+
   testWidgets('能力申请未知后刷新出现待审，仍可重试原申请再开放其他能力', (tester) async {
     var writes = 0;
     late FakeAccountAdapter adapter;
@@ -441,13 +470,19 @@ void main() {
                 'allowed_actions': []
               });
       }
-      if (r.path == '/api/v1/parties/$orgId' && writes > 0) {
-        return envelope({
-          ...identity(orgId)['party'] as Map<String, dynamic>,
-          'capabilities': [
-            {'code': 'AUTHOR', 'current_status': 'PENDING_REVIEW'}
-          ]
-        });
+      if ((r.path == '/api/v1/me/parties/$orgId' ||
+              r.path == '/api/v1/me/parties') &&
+          writes > 0) {
+        final row = identity(orgId);
+        row['party']['capabilities'] = [
+          {'code': 'AUTHOR', 'current_status': 'PENDING_REVIEW'}
+        ];
+        return envelope(r.path.endsWith('/$orgId')
+            ? row
+            : {
+                'items': [row, identity(personId)],
+                'next_cursor': null
+              });
       }
       return adapter.defaultReply(r);
     });
@@ -507,22 +542,22 @@ void main() {
     await pump(tester, session, const MainScaffold(initialTab: 4));
     await tester.tap(find.byKey(const Key('app-tab-0')));
     await frames(tester);
-    final story = find.widgetWithText(FilledButton, '写下故事');
+    final story = find.widgetWithText(InkWell, '把你的故事拍成电影');
     await tester.scrollUntilVisible(story, 250,
         scrollable: find.byType(Scrollable).first);
     await Scrollable.ensureVisible(tester.element(story), alignment: .5);
     await tester.pump();
     expect(story.hitTestable(), findsOneWidget);
-    expect(tester.widget<FilledButton>(story).onPressed, isNotNull);
+    expect(tester.widget<InkWell>(story).onTap, isNotNull);
     expect(
         find.descendant(
             of: find.byType(NavigationBar), matching: find.text('试镜')),
         findsOneWidget);
     await tester.tap(find.byKey(const Key('app-tab-4')));
     await frames(tester);
-    await tester.scrollUntilVisible(find.text('认证与成长'), 300,
+    await tester.scrollUntilVisible(find.text('信用与成长'), 300,
         scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.text('认证与成长'));
+    await tester.tap(find.text('信用与成长'));
     await frames(tester);
     await tester.scrollUntilVisible(find.text('账号与机构'), 300,
         scrollable: find.byType(Scrollable).first);

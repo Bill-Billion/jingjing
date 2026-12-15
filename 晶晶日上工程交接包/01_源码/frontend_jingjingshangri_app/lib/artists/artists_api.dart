@@ -16,7 +16,7 @@ class ArtistsApi {
     }
     if (session.artistsAccessDenied ||
         session.partyId == null ||
-        !session.isOwner ||
+        (!session.isOwner && session.party?['kind'] != 'ORGANIZATION') ||
         session.selected?['membership']?['current_status'] != 'ACTIVE' ||
         ['SUSPENDED', 'CLOSED'].contains(session.party?['current_status'])) {
       throw const AccountError(403, 'ARTIST_PARTY_FORBIDDEN');
@@ -93,6 +93,9 @@ class ArtistsApi {
 
   Future<Set<String>> actions(ArtistDetail detail) async {
     final party = owner();
+    if (detail.allowedActions != null) return detail.allowedActions!;
+    // A legacy organization-wide mandate cannot stand in for a staff grant.
+    if (!session.isOwner) return <String>{};
     if (detail.person.owner == party) return artistActions.keys.toSet();
     final epoch = session.epoch, now = DateTime.now();
     final delegations = await allRecords(detail.person.id, 'DELEGATION');
@@ -163,8 +166,16 @@ class ArtistsApi {
     final party = owner(), epoch = session.epoch;
     final d = await session.read('$base/assets/$id', actingParty: party);
     check(epoch, party);
-    SupplyDto.asset(d, person.owner, purpose: purpose);
-    artistRequire(d['id'] == id && artistMedia.containsValue(d['media_type']));
+    final limit = artistMultipartLimit('${d['media_type']}');
+    if (d['purpose'] == 'AVATAR_MATERIAL' && limit != null &&
+        (purpose == null || purpose == 'AVATAR_MATERIAL')) {
+      artistRequire(d['id'] == id && d['owner_party_id'] == person.owner &&
+          d['current_status'] == 'READY' && artistHash(d['content_sha256']) &&
+          d['byte_size'] is int && d['byte_size'] > 0 && d['byte_size'] <= limit);
+    } else {
+      SupplyDto.asset(d, person.owner, purpose: purpose);
+    }
+    artistRequire(d['id'] == id);
     return d;
   }
 
@@ -198,8 +209,11 @@ class ArtistsApi {
   Future<Uint8List> download(ArtistPerson person, String id) async {
     final party = owner(), epoch = session.epoch;
     final meta = await asset(id, person);
-    final bytes =
-        await session.readBytes('$base/assets/$id/content', actingParty: party);
+    if (meta['byte_size'] > 25 * 1024 * 1024) {
+      throw const AccountError(413, 'PRIVATE_MATERIAL_TOO_LARGE_FOR_PREVIEW');
+    }
+    final bytes = await session.readBytes('$base/assets/$id/content', actingParty: party,
+        query: {'artist_checked_type': meta['media_type']});
     check(epoch, party);
     if (bytes.length != meta['byte_size'] ||
         sha256.convert(bytes).toString() != meta['content_sha256']) {
@@ -231,15 +245,68 @@ class ArtistsApi {
         if (tag?.trim().isNotEmpty == true) 'tag': tag!.trim(),
         if (audition) 'audition': 'true'
       });
-  Future<Uint8List> publicPreview(String listingId, String assetId) async {
+  Future<Map<String, dynamic>> publicDetail(String id) async {
+    if (!artistId(id)) throw const AccountError(400, 'INVALID_ID');
+    final epoch = session.epoch;
+    final d = await session.read('$base/catalog/$id');
+    check(epoch, null);
+    artistRequire(d['listing_id'] == id &&
+        artistId(d['person_id']) &&
+        artistId(d['avatar_id']) &&
+        d['display_name'] is String &&
+        d['city'] is String &&
+        d['introduction'] is String &&
+        d['audition_public'] is bool &&
+        d['halo_level'] is int &&
+        d['halo_level'] >= 0 &&
+        d['halo_level'] <= 3);
+    artistStrings(d['tags'], max: 15);
+    artistStrings(d['preview_asset_ids'], ids: true, max: 6);
+    return d;
+  }
+
+  Future<ArtistPublicMedia> publicMedia(String listingId,
+      {List<String>? previewIds}) async {
+    if (!artistId(listingId)) throw const AccountError(400, 'INVALID_ID');
+    final epoch = session.epoch;
+    final data = await session.read('$base/catalog/$listingId/media');
+    check(epoch, null);
+    return ArtistPublicMedia.parse(data, listingId, previewIds: previewIds);
+  }
+
+  Future<Uint8List> publicPortraitPreview(
+      String listingId, ArtistPublicMediaItem item, int edge) async {
+    if (!item.hasPortraitPreviews) {
+      return publicPreview(listingId, item.id, metadata: item);
+    }
+    artistRequire(artistId(listingId) && const [640, 1280].contains(edge));
+    final epoch = session.epoch;
+    final bytes = await session.readBytes(
+        '$base/catalog/$listingId/assets/${item.id}/content',
+        query: {'preview_edge': edge});
+    check(epoch, null);
+    return bytes;
+  }
+
+  Future<Uint8List> publicPreview(String listingId, String assetId,
+      {ArtistPublicMediaItem? metadata}) async {
     if (!artistId(listingId) || !artistId(assetId)) {
       throw const AccountError(400, 'INVALID_ID');
     }
     final epoch = session.epoch;
+    final item = metadata ??
+        (await publicMedia(listingId))
+            .items
+            .where((item) => item.id == assetId)
+            .firstOrNull;
+    artistRequire(item != null && item.id == assetId);
     final bytes = await session
         .readBytes('$base/catalog/$listingId/assets/$assetId/content');
     check(epoch, null);
-    artistRequire(bytes.isNotEmpty && bytes.length <= maxArtistBytes);
+    if (bytes.length != item!.size ||
+        sha256.convert(bytes).toString() != item.hash) {
+      throw const AccountError(502, 'PUBLIC_CONTENT_MISMATCH');
+    }
     return bytes;
   }
 }

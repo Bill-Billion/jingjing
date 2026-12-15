@@ -7,6 +7,8 @@ import '../../account/account_api.dart';
 import '../../account/account_session.dart';
 import '../../services/user_provider.dart';
 import '../../widgets/primary_button.dart';
+import '../../privacy/closure_reference.dart';
+import 'login_destination.dart';
 
 /// 手机号 + 验证码登录。
 /// - 登录成功清除旧业务路由，进入新版“我的”；
@@ -204,88 +206,7 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _enterAfterLogin() async {
     // Resume only an explicit current read/form route with fresh session reads.
     // No old private route or pending action survives login.
-    final route = Uri.tryParse(widget.returnRoute ?? '');
-    final destination = route != null &&
-            !route.hasAuthority &&
-            !route.hasScheme &&
-            (RegExp(r'^/customization/[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$')
-                    .hasMatch(route.path) ||
-                [
-                  '/supply',
-                  '/supply/profile',
-                  '/supply/work/new',
-                  '/supply/record',
-                  '/enter',
-                  '/square',
-                  '/audition',
-                  '/notices',
-                  '/notices/catalog',
-                  '/notices/records',
-                  '/stock/catalog',
-                  '/artists/catalog',
-                  '/customization',
-                  '/customization/new',
-                  '/customization/request',
-                  '/licensing',
-                  '/licensing/catalog',
-                  '/licensing/record',
-                  '/licensing/reading',
-                  '/licensing/evidence',
-                  '/licensing/project/new',
-                  '/licensing/bind',
-                  '/orders',
-                  '/trade',
-                  '/trade/record',
-                  '/trade/refund',
-                  '/my-projects',
-                  '/cultivate',
-                  '/mcn',
-                  '/messages',
-                  '/chat',
-                  '/operations/notifications',
-                  '/operations/notification',
-                  '/operations/comments',
-                  '/gigs',
-                  '/gigs/request',
-                  '/gigs/requests/new',
-                  '/gigs/offers/new',
-                  '/gigs/relations/new',
-                  '/gigs/records',
-                  '/gigs/record',
-                  '/gigs/notifications',
-                  '/gigs/ranking',
-                  '/rankings',
-                  '/ranking',
-                  '/leaderboard',
-                  '/projects',
-                  '/roles',
-                  '/projects/list',
-                  '/projects/role',
-                  '/projects/project',
-                  '/projects/record',
-                  '/projects/apply',
-                  '/projects/invitation',
-                  '/projects/release/new',
-                  '/projects/external/new',
-                  '/my-works',
-                  '/production',
-                  '/production/project',
-                  '/production/version',
-                  '/production/feedback',
-                  '/production/works',
-                  '/finance',
-                  '/wallet',
-                  '/finance/agreement',
-                  '/finance/records',
-                  '/finance/record',
-                  '/finance/entries',
-                  '/finance/payout/new',
-                  '/finance/dispute/new',
-                  '/finance/notifications',
-                  '/production/work'
-                ].contains(route.path))
-        ? route.toString()
-        : '/my';
+    final destination = loginDestination(widget.returnRoute);
     if (destination != '/my') {
       try {
         await context.read<AccountSession>().loadParties();
@@ -321,24 +242,25 @@ class _LoginPageState extends State<LoginPage> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 40, 20, 24),
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
                 children: [
                   const Text('返回你的片场',
                       style:
-                          TextStyle(fontSize: 12, color: AccountTheme.accent)),
-                  const SizedBox(height: 24),
+                          TextStyle(fontSize: 12, color: AccountTheme.muted)),
+                  const SizedBox(height: 20),
                   const Text('登录晶晶日上',
                       style: TextStyle(
-                          fontFamily: AccountTheme.serif,
-                          fontSize: 32,
+                          fontFamily: AccountTheme.sans,
+                          fontSize: 24,
                           fontWeight: FontWeight.w900,
                           height: 1.25)),
                   const SizedBox(height: 20),
-                  Text(widget.reason ?? '新的角色，新的故事。从这里开始。',
+                  Text(widget.reason ?? '登录后返回刚才的业务；仅恢复页面，不自动继续提交。',
                       style: const TextStyle(
                           fontSize: 14,
                           color: AccountTheme.muted,
                           height: 1.6)),
+                  const ClosureReferenceNotice(),
                   const SizedBox(height: 20),
                   const Text('手机号',
                       style:
@@ -350,6 +272,8 @@ class _LoginPageState extends State<LoginPage> {
                       enabled:
                           !_sending && !busy && !_pendingSms && !_pendingLogin,
                       controller: _phoneCtrl,
+                      style: const TextStyle(color: Colors.white),
+                      cursorColor: Colors.white,
                       focusNode: _phoneFocus,
                       keyboardType: TextInputType.phone,
                       autofillHints: const [
@@ -358,7 +282,10 @@ class _LoginPageState extends State<LoginPage> {
                       maxLength: 11,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: const InputDecoration(
-                          hintText: '请输入11位手机号', counterText: ''),
+                          hintText: '请输入11位手机号', counterText: '',
+                          filled: true, fillColor: Color(0xFF202320),
+                          hintStyle: TextStyle(color: Color(0xFFBCC3BA)),
+                          contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 18)),
                       onChanged: (_) => setState(() {
                         if (_challengePhone != _phoneCtrl.text.trim()) {
                           _challengeId = null;
@@ -369,7 +296,7 @@ class _LoginPageState extends State<LoginPage> {
                       }),
                     ),
                   ),
-                  const Divider(height: 14),
+                  const SizedBox(height: 10),
                   const Text('用于接收登录验证码',
                       style:
                           TextStyle(fontSize: 12, color: AccountTheme.muted)),
@@ -383,6 +310,8 @@ class _LoginPageState extends State<LoginPage> {
                     child: TextField(
                       enabled: !_sending && !busy && !_pendingLogin,
                       controller: _codeCtrl,
+                      style: const TextStyle(color: Colors.white),
+                      cursorColor: Colors.white,
                       focusNode: _codeFocus,
                       keyboardType: TextInputType.number,
                       autofillHints: const [AutofillHints.oneTimeCode],
@@ -390,10 +319,13 @@ class _LoginPageState extends State<LoginPage> {
                       maxLength: 6,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: const InputDecoration(
-                          hintText: '输入6位验证码', counterText: ''),
+                          hintText: '输入6位验证码', counterText: '',
+                          filled: true, fillColor: Color(0xFF202320),
+                          hintStyle: TextStyle(color: Color(0xFFBCC3BA)),
+                          contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 18)),
                     ),
                   ),
-                  const Divider(height: 14),
+                  const SizedBox(height: 10),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton(

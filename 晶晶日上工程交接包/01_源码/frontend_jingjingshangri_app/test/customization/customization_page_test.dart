@@ -1,11 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:jingjingshangri_app/account/account_session.dart';
-import 'package:jingjingshangri_app/account/account_theme.dart';
 import 'package:jingjingshangri_app/customization/customization_api.dart';
 import 'package:jingjingshangri_app/customization/customization_page.dart';
 
@@ -17,6 +18,7 @@ Future<void> host(
   AccountSession session, {
   String? id,
   bool create = false,
+  String? initialCategory,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -26,27 +28,68 @@ Future<void> host(
     ChangeNotifierProvider.value(
       value: session,
       child: MaterialApp(
-        home: CustomizationPage(requestId: id, createNew: create),
+        home: CustomizationPage(
+            requestId: id, createNew: create, initialCategory: initialCategory),
       ),
     ),
   );
   await tester.pumpAndSettle();
 }
 
-Future<void> tapKey(WidgetTester tester, String key) async {
-  final finder = find.byKey(ValueKey(key));
+Future<void> exposeStoryControl(WidgetTester tester, Finder finder) async {
   if (finder.evaluate().isEmpty) {
-    await tester.scrollUntilVisible(finder, 180,
-        scrollable: find.byType(Scrollable).first);
+    final editor = find
+        .descendant(of: find.byType(Scaffold), matching: find.byType(ListView))
+        .first;
+    final scroll =
+        find.descendant(of: editor, matching: find.byType(Scrollable)).first;
+    tester.state<ScrollableState>(scroll).position.jumpTo(0);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(finder, 180, scrollable: scroll);
   }
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
-  expect(finder.hitTestable(), findsOneWidget);
-  await tester.tap(finder);
+}
+
+Future<void> tapKey(WidgetTester tester, String key) async {
+  final finder = find.byKey(ValueKey(key));
+  await exposeStoryControl(tester, finder);
+  await tester.tap(finder.hitTestable());
   await tester.pumpAndSettle();
 }
 
 void main() {
+  testWidgets('人工视频入口读取已发布采集表且不自动生成或创建订单', (tester) async {
+    final manual = jsonDecode(File.fromUri(
+            Directory(Directory.current.resolveSymbolicLinksSync()).uri.resolve(
+                '../backend_server/src/modules/customization/blessing-template.json'))
+        .readAsStringSync());
+    late FakeAccountAdapter adapter;
+    adapter = FakeAccountAdapter(handler: (r) {
+      if (r.path == '/api/v1/customization-categories') {
+        return envelope({
+          'items': [
+            {
+              ...category(),
+              'category_code': 'blessing_manual',
+              'template_snapshot': manual
+            }
+          ]
+        });
+      }
+      return adapter.defaultReply(r);
+    });
+    final session = (await tester.runAsync(() => storySession(adapter)))!;
+    await host(tester, session,
+        create: true, initialCategory: 'blessing_manual');
+    expect(find.text('祝福短视频（人工制作）'), findsWidgets);
+    expect(find.textContaining('人工受理'), findsWidgets);
+    expect(
+        adapter.requests.where(
+            (r) => r.method == 'POST' && !r.path.startsWith('/api/v1/auth/')),
+        isEmpty);
+    expect(adapter.requests.where((r) => r.path.contains('/ai/')), isEmpty);
+  });
   testWidgets('选择品类真的更换问题；新故事保存完整文字答案', (tester) async {
     late FakeAccountAdapter adapter;
     adapter = FakeAccountAdapter(
@@ -105,12 +148,13 @@ void main() {
     await host(tester, (await tester.runAsync(() => storySession(adapter)))!,
         id: requestId);
     final field = find.byKey(const ValueKey('story-field-story'));
+    await exposeStoryControl(tester, field);
     expect(tester.widget<TextField>(field).controller!.text, '保存过的文字');
     expect(
       adapter.requests.any((r) => r.path == '/api/v1/customization-categories'),
       false,
     );
-    await tester.ensureVisible(field);
+    await exposeStoryControl(tester, field);
     await tester.enterText(field, '');
     await tapKey(tester, 'story-save');
     expect(adapter.requests.last.data, {
@@ -154,9 +198,10 @@ void main() {
     await host(tester, (await tester.runAsync(() => storySession(adapter)))!,
         id: requestId);
     final field = find.byKey(const ValueKey('story-field-story'));
-    await tester.ensureVisible(field);
+    await exposeStoryControl(tester, field);
     await tester.enterText(field, '本页未丢失的内容');
     await tapKey(tester, 'story-save');
+    await exposeStoryControl(tester, field);
     expect(tester.widget<TextField>(field).controller!.text, '本页未丢失的内容');
     expect(
       tester
@@ -166,6 +211,7 @@ void main() {
     );
     await tapKey(tester, 'story-read-current');
     expect(find.textContaining('服务器新内容'), findsOneWidget);
+    await exposeStoryControl(tester, field);
     expect(tester.widget<TextField>(field).controller!.text, '本页未丢失的内容');
     await tapKey(tester, 'story-keep-local');
     await tapKey(tester, 'story-save');
@@ -175,27 +221,31 @@ void main() {
     });
     expect(tester.takeException(), null);
   });
-  testWidgets('必填附件模板可保存文字，但没有附件伪上传或正式提交', (tester) async {
+  testWidgets('必填附件未选择可保存文字，提交会定位缺失而不发起正式提交', (tester) async {
     late FakeAccountAdapter adapter;
     adapter = FakeAccountAdapter(
       handler: (r) => r.path == '$storyCollection/$requestId'
           ? envelope(story(attachment: true))
-          : adapter.defaultReply(r),
+          : r.path == '$storyCollection/$requestId/attachments'
+              ? envelope({'items': [], 'next_cursor': null})
+              : adapter.defaultReply(r),
     );
     await host(tester, (await tester.runAsync(() => storySession(adapter)))!,
         id: requestId);
     final submit = tester.widget<FilledButton>(
       find.byKey(const ValueKey('story-submit')),
     );
-    expect(submit.onPressed, null);
+    expect(submit.onPressed, isNotNull);
     expect(
       tester
           .widget<OutlinedButton>(find.byKey(const ValueKey('story-save')))
           .onPressed,
       isNotNull,
     );
-    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
-    expect(find.textContaining('附件提交尚未开放'), findsWidgets);
+    await tapKey(tester, 'story-submit');
+    await tester.scrollUntilVisible(find.text('这一项尚未填写。'), 180,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('这一项尚未填写。'), findsOneWidget);
     expect(
       adapter.requests.any(
         (r) => r.method == 'POST' && r.path.endsWith('/submissions'),
@@ -224,7 +274,7 @@ void main() {
     await host(tester, (await tester.runAsync(() => storySession(adapter)))!,
         id: requestId);
     final field = find.byKey(const ValueKey('story-field-story'));
-    await tester.ensureVisible(field);
+    await exposeStoryControl(tester, field);
     await tester.enterText(field, '保留这段输入');
     await tapKey(tester, 'story-save');
     expect(find.text('内容超过该项字数上限，请精简后保存。'), findsOneWidget);
@@ -255,17 +305,26 @@ void main() {
     await host(tester, (await tester.runAsync(() => storySession(adapter)))!,
         id: requestId);
     final field = find.byKey(const ValueKey('story-field-story'));
-    await tester.ensureVisible(field);
+    await exposeStoryControl(tester, field);
     await tester.enterText(field, '等待确认的内容');
     await tapKey(tester, 'story-save');
     final original = adapter.requests.last;
+    await exposeStoryControl(tester, field);
     expect(tester.widget<TextField>(field).enabled, false);
     await tapKey(tester, 'story-retry-original');
     expect(
       adapter.requests.last.headers['Idempotency-Key'],
       original.headers['Idempotency-Key'],
     );
-    expect(adapter.requests.last.data, original.data);
+    final commands = adapter.requests
+        .where((r) =>
+            r.method == 'PATCH' && r.path == '$storyCollection/$requestId')
+        .toList();
+    expect(commands, hasLength(2));
+    expect(commands.last.data, original.data);
+    expect(commands.last.headers['If-Match'], original.headers['If-Match']);
+    expect(commands.first.headers['Idempotency-Key'], isNotEmpty);
+    await exposeStoryControl(tester, field);
     expect(tester.widget<TextField>(field).enabled, true);
     expect(tester.takeException(), null);
   });
@@ -294,7 +353,7 @@ void main() {
     await host(tester, (await tester.runAsync(() => storySession(adapter)))!,
         id: requestId);
     final field = find.byKey(const ValueKey('story-field-story'));
-    await tester.ensureVisible(field);
+    await exposeStoryControl(tester, field);
     await tester.enterText(field, '保存并正式提交');
     await tapKey(tester, 'story-submit');
     expect(find.text('正式把故事交给平台？'), findsOneWidget);
@@ -310,14 +369,16 @@ void main() {
     expect(writes.map((r) => r.method), ['PATCH', 'POST']);
     expect(writes.last.headers['If-Match'], '"2"');
     expect(writes.last.data, {});
-    expect(find.text('平台待查看'), findsOneWidget);
+    final submitted = find.widgetWithText(Chip, '平台待查看');
+    await exposeStoryControl(tester, submitted);
+    expect(submitted, findsOneWidget);
     expect(find.byKey(const ValueKey('story-submit')), findsNothing);
     final answer = find.byKey(const ValueKey('story-answer-story'));
-    await tester.ensureVisible(answer);
+    await exposeStoryControl(tester, answer);
     await tester.pumpAndSettle();
     expect(tester.widget<SelectableText>(answer).data, '保存并正式提交');
-    expect(
-        tester.widget<SelectableText>(answer).style?.color, AccountTheme.text);
+    expect(tester.widget<SelectableText>(answer).style?.color,
+        const Color(0xFFF2F5EF));
     expect(
         tester
             .widget<SelectableText>(
@@ -376,7 +437,10 @@ void main() {
     );
     final session = (await tester.runAsync(() => storySession(adapter)))!;
     await host(tester, session, id: requestId);
-    expect(find.byKey(const ValueKey('story-field-story')), findsOneWidget);
+    final private = find.byKey(const ValueKey('story-field-story'));
+    await exposeStoryControl(tester, private);
+    expect(private.hitTestable(), findsOneWidget);
+    expect(tester.widget<TextField>(private).controller!.text, '保存过的文字');
     final logout = session.logout();
     await tester.pump();
     expect(find.byKey(const ValueKey('story-field-story')), findsNothing);

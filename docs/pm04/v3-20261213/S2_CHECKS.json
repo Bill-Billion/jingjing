@@ -1,0 +1,334 @@
+{
+  "source": "e719f971f2c863a9dec7e460be8a540c8fca2cd9",
+  "g1": "8189f5ced22d3e3d2b92d8e75c40b378c089fbb9",
+  "base": "cb0cf0a9d6ae070fb1bbbc1b803591f32c1f3db3",
+  "scope": "S2 local, synthetic data only",
+  "contract": {
+    "contract_version": "0.31.86-rc.1",
+    "contract_sha256": "8ef0203b3f236fd2293efdba51d6579214d3eef89f075a0effdf3a4d2ac044ab",
+    "operations": 721,
+    "schemas": 911,
+    "checks": 22308,
+    "runtime_response_cases": 35,
+    "result": "PASS"
+  },
+  "mysql_migrations": 238,
+  "runtime": [
+    {
+      "file": "v3-audition-http.json",
+      "sha256": "8f27a2e9f911899062c17c5b5bc8a8528d19f96a80f73300479eef9448dcef2d",
+      "responses": [
+        {
+          "method": "POST",
+          "path": "/api/v1/auditions/offers",
+          "schema": "ErrorResponse",
+          "error": "ARTIST_NOT_FOUND"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/auditions/offers",
+          "schema": "AuditionResponse",
+          "error": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/auditions/catalog",
+          "schema": "AuditionResponse",
+          "error": null
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/auditions/offers/{id}/reviews",
+          "schema": "AuditionResponse",
+          "error": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/auditions/catalog",
+          "schema": "AuditionResponse",
+          "error": null
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/auditions/bookings",
+          "schema": "AuditionResponse",
+          "error": null
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/auditions/bookings/{id}/reviews",
+          "schema": "AuditionResponse",
+          "error": null
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/auditions/checkout",
+          "schema": "ErrorResponse",
+          "error": "AUDITION_CHECKOUT_CHANGED"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/auditions/bookings/{id}/decision",
+          "schema": "AuditionResponse",
+          "error": null
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/auditions/bookings/{id}/decision",
+          "schema": "AuditionResponse",
+          "error": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/auditions/records/{id}",
+          "schema": "ErrorResponse",
+          "error": "ARTIST_NOT_FOUND"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/auditions/bookings/{id}/messages",
+          "schema": "AuditionResponse",
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "v3-http.json",
+      "sha256": "ff947929922d66ad33792a0f124a7dbf1930680244994e56b444300b7e721674",
+      "responses": [
+        {
+          "method": "POST",
+          "path": "/api/v1/wallet/recharges",
+          "schema": "WalletResponse",
+          "error": null
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/wallet/recharges",
+          "schema": "WalletResponse",
+          "error": null
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/wallet/recharges",
+          "schema": "WalletResponse",
+          "error": null
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/trade/orders/{id}/contract-facts",
+          "schema": "TradeRecordResponse",
+          "error": null
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/trade/orders/{id}/contract-facts/review",
+          "schema": "ErrorResponse",
+          "error": "TRADE_REVIEW_FORBIDDEN"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/trade/orders/{id}/contract-facts/review",
+          "schema": "TradeRecordResponse",
+          "error": null
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/trade/orders/{id}/contract-facts/review",
+          "schema": "TradeRecordResponse",
+          "error": null
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/trade/orders/{id}/contract-facts",
+          "schema": "TradeRecordResponse",
+          "error": null
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/trade/orders/{id}/contract-facts/review",
+          "schema": "ErrorResponse",
+          "error": "TRADE_REVIEW_FORBIDDEN"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/trade/orders/{id}/contract-facts/review",
+          "schema": "TradeRecordResponse",
+          "error": null
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/trade/orders/{id}/contract-facts/review",
+          "schema": "TradeRecordResponse",
+          "error": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/wallet/summary",
+          "schema": "WalletResponse",
+          "error": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/trade/records/{id}",
+          "schema": "TradeRecordResponse",
+          "error": null
+        }
+      ]
+    },
+    {
+      "file": "v3-notice-http.json",
+      "sha256": "95b2ee3054df085d3a00a6f1bd96f194214420f5e7b10f931e358fccc6f00614",
+      "responses": [
+        {
+          "method": "POST",
+          "path": "/api/v1/notices/submissions",
+          "schema": "NoticeResponse",
+          "error": null
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/notices/records/{id}/reviews",
+          "schema": "NoticeResponse",
+          "error": null
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/notices/submissions/{id}/decision",
+          "schema": "NoticeResponse",
+          "error": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/notices/records/{id}",
+          "schema": "NoticeResponse",
+          "error": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/notices/records/{id}",
+          "schema": "NoticeResponse",
+          "error": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/gigs/orders/{id}/conversation/messages",
+          "schema": "CommercialConversationResponse",
+          "error": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/gigs/orders/{id}/conversation/messages",
+          "schema": "CommercialConversationResponse",
+          "error": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/gigs/orders/{id}/conversation/messages",
+          "schema": "ErrorResponse",
+          "error": "NOTICE_NOT_FOUND"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/gigs/orders/{id}/conversation/messages",
+          "schema": "CommercialConversationResponse",
+          "error": null
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/gigs/orders/{id}/conversation/messages",
+          "schema": "CommercialConversationResponse",
+          "error": null
+        }
+      ]
+    }
+  ],
+  "local_logs": {
+    "be11": {
+      "sha256": "93ec826ade59cdcaddca244dac6a7123450742d41f629f668943bcb5ba2e0c6e",
+      "tests": 105,
+      "pass": 105,
+      "fail": 0,
+      "skipped": 0
+    },
+    "direct": {
+      "sha256": "57f580360debac6376e37cf22b4ced8f803deb186c2bb73b88ffde73d80d9ddc",
+      "tests": 84,
+      "pass": 84,
+      "fail": 0,
+      "skipped": 0
+    },
+    "oldprov": {
+      "sha256": "01717457bc80874c99087e12ae566b3890ea6d5a4cfae4eb9d6102b3d0e42807",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0
+    },
+    "batch": {
+      "sha256": "2dde3a29711e14f8b8a3a68e9ace39b8e763881afdaa2a2812529ce90884cb91"
+    },
+    "ft8": {
+      "sha256": "c275bfa236f68d3c43fcc490f4d6eedaf84e1807b79a68a3cf7a5fc471b312a1"
+    },
+    "fa4": {
+      "sha256": "0592f639c2bf2e92487c2cbbdafd91cec5303d3a70e7a0bb783df535899d45da"
+    },
+    "apk8": {
+      "sha256": "a22aaf36f57c75dfeb04df1422c34196748fe723d85ae2b1907486f28afc00d2"
+    },
+    "vue6": {
+      "sha256": "3d3ba2b426d4960ce1f520520ba0edf4d3d1fcbcc6b728e5a23e4225e3b1c2f4"
+    },
+    "web4": {
+      "sha256": "fd2c587be848afc9d338799d24923deeba6c0287001c2d50b31fd1b14a834540"
+    },
+    "vw-business": {
+      "sha256": "9854f7976bc6a39ecc3179c2e6ac1eab52c77b64eeddfa036dc21c31565ba43c"
+    },
+    "vw-contracts": {
+      "sha256": "b02522735e63bb1a361a8c5d94658252dbdc7ca580eacf970660f52c27892313"
+    },
+    "vw-trade": {
+      "sha256": "281110397af12d5fba29c1dab214fc5ba3b3b7a14e8beb007095ca4bec301e96"
+    },
+    "vw-operations": {
+      "sha256": "82f986cff7ba6ce5f260aadd4c1f7f4f9f721b9f582c6b5161fe4de10177dec1"
+    },
+    "vw-finance": {
+      "sha256": "6ebf06582f62c6d139b9d9e9eb726a3a901bebf244138bafaea8fff64090289f"
+    },
+    "vw-production": {
+      "sha256": "c781fc487f767ba569228671d221e229c46a1b960b9fa38f3fc062e7515fc93d"
+    },
+    "vw-projects": {
+      "sha256": "d8f37290cd1ecaf3e2c0664ef47f733604bee6c46ad3394116e63d9e65d9b42d"
+    },
+    "vw-gigs": {
+      "sha256": "72164e785b345aa47c7090bf610aa05a1d8e74b8e803d64cb20322aed2341e06"
+    },
+    "vw-phase3": {
+      "sha256": "e272cf8cd05cff9194e619194b824e8a7662d20e99e3fd00a54daba099e9cd1d"
+    }
+  },
+  "artifacts": {
+    "apk": {
+      "file": "app-debug.apk",
+      "sha256": "87f41f968e722175e5248f7601ca1c3fd82229113829593d5103b2db51ad8642",
+      "bytes": 139076715,
+      "flutter_abis": [
+        "arm64-v8a"
+      ]
+    },
+    "vue": {
+      "count": 101,
+      "bytes": 22134843,
+      "manifest_sha256": "40ff1cca2b3f46d207e0930f859ef4579e546df1879c05fe785e08fcef1e4001"
+    },
+    "flutter_web": {
+      "count": 94,
+      "bytes": 104268733,
+      "manifest_sha256": "b8f9f17a7e2dfca87778b8cac76ce01b3ae79789e204bde4c556af5151ff7071"
+    }
+  }
+}

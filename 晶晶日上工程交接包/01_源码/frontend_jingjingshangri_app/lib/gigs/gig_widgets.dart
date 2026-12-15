@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../account/account_session.dart';
+import '../account/account_theme.dart';
 import '../pages/login/login_page.dart';
 import '../supply/supply_widgets.dart';
 import '../trade/trade_widgets.dart';
@@ -76,12 +77,29 @@ Widget gigStatus(GigRecord r) => tradeBanner(
             : r.kind == 'COMMISSION'
                 ? '仅佣金计提与待记账记录；没有出款、提现或税务办理接入。'
                 : '审核与业务状态以本次服务器读取为准。');
-Widget gigCommissionFacts(Map<String, dynamic> d) =>
-    Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      tradeFact('平台费用', gigPercent(d['platform_bps'])),
-      tradeFact('MCN 分成', gigPercent(d['mcn_bps'])),
-      supplyNote('MCN 分成从平台费用中计提，不额外向服务提供方扣取。')
+Widget gigCommissionFacts(Map<String, dynamic> d,
+    {dynamic marketplace, dynamic v5}) {
+  final terms = marketplace == null ? null : gigMarketplaceTerms(marketplace);
+  final supply = v5 == null ? null : gigSupplyTerms(v5);
+  if (terms != null || supply != null) {
+    final share = terms?['mcn_supply_bps'] ?? supply!['supply_share_bps'];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      tradeFact('商单平台费用', gigPercent(terms?['platform_bps'] ?? 2200)),
+      tradeFact('机构占供给收益', gigPercent(share)),
+      supplyNote('先按成交净额计平台费用，剩余供给收益再由艺人与机构分配。机构比例不是成交额比例，也不从平台费用中划分。'),
+      if (share == 2000)
+        supplyNote(
+            '100元且无退款时：平台22元，供给收益78元；机构15.60元，艺人62.40元。实际金额以原订单和财务记录为准。'),
+      if (supply != null) supplyNote('须艺人本人明确接受本版比例；旧协议和历史订单保持原快照。')
     ]);
+  }
+  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    tradeFact('平台费用', gigPercent(d['platform_bps'])),
+    tradeFact('MCN 分成', gigPercent(d['mcn_bps'])),
+    supplyNote('此历史约定的 MCN 分成从平台费用中计提，不额外向服务提供方扣取。')
+  ]);
+}
+
 Widget gigScopeFacts(Map<String, dynamic> d) =>
     Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       tradeFact('用途', '商业用途'),
@@ -104,3 +122,20 @@ Widget gigTextField(TextEditingController c, String label,
             onChanged: changed));
 String gigSignedMoney(int minor) =>
     '${minor < 0 ? '-' : '+'}¥${minor.abs() ~/ 100}.${(minor.abs() % 100).toString().padLeft(2, '0')}';
+
+Widget gigNextStep(GigRecord record) {
+  final message = switch (record.status) {
+    'IN_REVIEW' => '等待独立审核，提交材料不代表已经发布或成交。',
+    'REJECTED' => '先核对审核原因，再修正本次材料；不要把原记录当作有效商单或约定。',
+    'INVITED' => '等待受邀本人核对范围、期限与分配约定并明确回应，机构不能代替本人接受。',
+    'APPROVED' => '已审约定仍需买方确认；确认约定后，正式报价、订单和付款另行办理。',
+    'ACCEPTED' => '约定已获确认，请继续核对正式报价与对应订单；这里不是付款回执。',
+    'CALCULATED' => '核算仅为账目记录，实际出款、提现及税务结果不能从本状态推定。',
+    'SUSPENDED' || 'RETIRED' || 'ENDED' => '后续操作受当前状态限制，历史约定和订单保留；请按原记录办理交接与售后。',
+    _ => '按当前有效范围继续办理；授权、正式报价、付款与交付分别以原记录核实。',
+  };
+  return tradeSection('下一步办理', [
+    Text(message, style: const TextStyle(
+        fontSize: 14, height: 1.6, color: AccountTheme.text)),
+  ]);
+}

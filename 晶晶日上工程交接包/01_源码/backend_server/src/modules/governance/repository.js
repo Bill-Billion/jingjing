@@ -57,6 +57,20 @@ function createGovernanceRepository(db, {resolvePrincipal=async()=>null, authori
     if(value.id!==row.id)throw error('STORED_CONTENT_MISMATCH',503);
     return value;
   }
+  async function readPartySnapshot(tx,context,input) {
+    shape(input,['snapshot_id','party_id']);
+    id(input.snapshot_id);
+    id(input.party_id);
+    const a=await actor(tx,context);
+    const membership=await one(tx,`SELECT p.kind,p.personal_account_id,p.current_status AS party_status,
+      m.current_status AS membership_status,m.role_code
+      FROM parties p JOIN party_memberships m ON m.party_id=p.id
+      WHERE p.id=? AND m.account_id=? FOR SHARE`,[input.party_id,a.account_id]);
+    if(!membership||membership.membership_status!=='ACTIVE'||['SUSPENDED','CLOSED'].includes(membership.party_status))throw error('SNAPSHOT_NOT_FOUND',404);
+    const value=await snapshot(tx,a,input.snapshot_id);
+    if(!value.party_ids.includes(input.party_id))throw error('SNAPSHOT_NOT_FOUND',404);
+    return {value,a,membership};
+  }
   return Object.freeze({
     async createSource(context,input) {
       input=JSON.parse(content.canonical(input));shape(input,['content','operation_key']);
@@ -133,7 +147,7 @@ function createGovernanceRepository(db, {resolvePrincipal=async()=>null, authori
         return command(tx,a,'TRANSITION_RULE',input,async()=>{
           const row=await one(tx,'SELECT *,effective_at<=CURRENT_TIMESTAMP(3) AS due FROM governance_rules WHERE id=? FOR UPDATE',[input.rule_id]);
           if(!row)throw error('RULE_NOT_FOUND',404);
-          ruleData(row);
+          const reviewedRule=ruleData(row);if(['APPROVED','EFFECTIVE'].includes(input.target_status)){require('../settlement/rounding-policy').newRule(reviewedRule.content.terms);if(reviewedRule.content.terms.guardian_content_pool)require('../guardians/content').poolPolicy(reviewedRule.content.terms.guardian_content_pool);if(reviewedRule.content.terms.guardian_protection)require('../guardians/policy').rules(reviewedRule.content.terms.guardian_protection);if(reviewedRule.content.terms.audition)require('../trade/acceptance-policy').newSale(require('../auditions/policy').terms(reviewedRule.content.terms.audition));const finance=reviewedRule.content.terms.marketplace_finance;if(process.env.REFERRAL_CONTRACT_POLICY==='CONTRACT_20261029'&&finance&&finance.referral_bps!==0&&(!Number.isInteger(finance.referral_bps)||finance.referral_bps<1000||finance.referral_bps>1500))throw error('REFERRAL_CONTRACT_RATE_MISMATCH',409);}
           if(row.object_version!==input.expected_version)throw error('VERSION_CONFLICT',412);
           if(transitions[row.current_status]!==input.target_status)throw error('RULE_TRANSITION_FORBIDDEN',409);
           if(input.target_status==='EFFECTIVE'&&!Number(row.due))throw error('RULE_NOT_YET_EFFECTIVE',409);
@@ -201,18 +215,9 @@ function createGovernanceRepository(db, {resolvePrincipal=async()=>null, authori
     async readSnapshot(context,snapshotId) {
       return db.withTransaction(async tx=>snapshot(tx,await actor(tx,context),snapshotId));
     },
+    readPartySnapshot,
     async readSnapshotForParty(context,input) {
-      shape(input,['snapshot_id','party_id']);id(input.snapshot_id);id(input.party_id);
-      return db.withTransaction(async tx=>{
-        const a=await actor(tx,context);
-        const membership=await one(tx,`SELECT p.current_status AS party_status,m.current_status AS membership_status
-          FROM parties p JOIN party_memberships m ON m.party_id=p.id
-          WHERE p.id=? AND m.account_id=? FOR SHARE`,[input.party_id,a.account_id]);
-        if(!membership||membership.membership_status!=='ACTIVE'||['SUSPENDED','CLOSED'].includes(membership.party_status))throw error('SNAPSHOT_NOT_FOUND',404);
-        const value=await snapshot(tx,a,input.snapshot_id);
-        if(!value.party_ids.includes(input.party_id))throw error('SNAPSHOT_NOT_FOUND',404);
-        return value;
-      });
+      return db.withTransaction(async tx=>(await readPartySnapshot(tx,context,input)).value);
     },
   });
 }

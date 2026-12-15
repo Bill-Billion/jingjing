@@ -9,6 +9,7 @@ import '../account/fake_account_api.dart';
 import '../navigation/app_navigation_test.dart' as nav;
 import 'trade_api_test.dart' show buyerSession;
 import 'trade_fixtures.dart';
+import '../stock/v5_test_host.dart' show reveal;
 
 // Keep the recovery assertions within SnackBar's four-second lifetime. A
 // naturally expired warning would not exercise the successful-write cleanup.
@@ -19,6 +20,127 @@ Future<void> recoveryFrames(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('同页付款与退款恢复各自提示，重试保留原退款请求键', (tester) async {
+    const payment = '/api/v1/trade/payments';
+    const refund = '/api/v1/trade/refunds';
+    const refundCopy = '退款申请结果待核对。请点击下方「恢复原请求核对」，不要重新申请退款。';
+    const paymentCopy = '请恢复原请求核对，不要修改原内容或重复建立付款。';
+    const allocations = [
+      {'line_id': 'production', 'amount_minor': 38001}
+    ];
+    const reason = '按原约定申请退回';
+    var refundAttempts = 0;
+    late FakeAccountAdapter adapter;
+    adapter = FakeAccountAdapter(handler: (r) {
+      if (r.method == 'POST' && r.path == refund) {
+        return ++refundAttempts == 1
+            ? envelope({'code': 'SERVICE_UNAVAILABLE'}, status: 503, error: true)
+            : envelope(tradeData('REFUND'));
+      }
+      if (r.method == 'POST' && r.path == payment) {
+        return envelope({'code': 'SERVICE_UNAVAILABLE'}, status: 503, error: true);
+      }
+      if (r.path.endsWith(orderId)) return envelope(tradeData('ORDER'));
+      if (r.path.endsWith(paymentId)) return envelope(tradeData('PAYMENT'));
+      if (r.path.endsWith(refundId)) return envelope(tradeData('REFUND'));
+      if (r.path == '/api/v1/trade/records') {
+        return envelope({'items': [], 'next_cursor': null});
+      }
+      return adapter.defaultReply(r);
+    });
+    final s = (await tester.runAsync(() => buyerSession(adapter)))!;
+    await tester.runAsync(() async {
+      final api = TradeApi(s);
+      await expectLater(
+        api.refund(TradeRecord.parse(tradeData('PAYMENT'), personId),
+            allocations, reason, []),
+        throwsA(isA<Exception>()),
+      );
+      await expectLater(
+        api.payment(TradeRecord.parse(tradeData('ORDER'), personId), 'deposit'),
+        throwsA(isA<Exception>()),
+      );
+    });
+    expect(s.tradePending.map((op) => op['path']), [refund, payment]);
+    await nav.openApp(tester, s, route: '/trade/record?recordId=$orderId');
+    final refundHint = find.text(refundCopy);
+    await reveal(tester, refundHint);
+    expect(refundHint, findsOneWidget);
+    await reveal(tester, find.text(paymentCopy));
+    expect(find.text(paymentCopy), findsOneWidget);
+    await reveal(tester, refundHint);
+    final panel = tester
+        .element(refundHint)
+        .findAncestorWidgetOfExactType<Material>()!;
+    final retry = find.descendant(
+      of: find.byWidget(panel),
+      matching: find.text('恢复原请求核对'),
+    );
+    await reveal(tester, retry);
+    final requestCount = adapter.requests.length;
+    await tester.tap(retry.hitTestable());
+    await recoveryFrames(tester);
+    await tester.tap(find.text('确认办理').hitTestable());
+    await recoveryFrames(tester);
+    expect(
+      adapter.requests.skip(requestCount).map((r) => '${r.method} ${r.path}'),
+      containsAllInOrder([
+        'GET /api/v1/trade/records/$paymentId',
+        'POST $refund',
+      ]),
+    );
+    final writes = adapter.requests.where((r) => r.path == refund).toList();
+    expect(writes, hasLength(2));
+    expect(writes.first.data, {
+      'payment_id': paymentId,
+      'allocations': allocations,
+      'reason': reason,
+    });
+    expect(writes.last.data, writes.first.data);
+    expect(writes.first.headers['Idempotency-Key'], isNotNull);
+    expect(writes.last.headers['Idempotency-Key'],
+        writes.first.headers['Idempotency-Key']);
+    expect(s.tradePending.map((op) => op['path']), [payment]);
+    expect(adapter.requests.where((r) => r.path == payment), hasLength(1));
+  });
+  testWidgets('订单汇总不把测试渠道记账当成真实到账', (tester) async {
+    late FakeAccountAdapter adapter;
+    adapter = FakeAccountAdapter(handler: (r) {
+      if (r.path.endsWith(orderId)) return envelope(tradeData('ORDER'));
+      if (r.path == '/api/v1/trade/records') {
+        return envelope({'items': [], 'next_cursor': null});
+      }
+      return adapter.defaultReply(r);
+    });
+    final session = (await tester.runAsync(() => buyerSession(adapter)))!;
+    await nav.openApp(tester, session,
+        route: '/trade/record?recordId=$orderId');
+    await tester.scrollUntilVisible(find.text('订单已核销金额（含余额）'), 300,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('订单已核销金额（含余额）'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('测试渠道的记账不代表真实资金到账'), 300,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.textContaining('渠道、环境及回执'), findsOneWidget);
+  });
+  testWidgets('测试环境渠道回执不能显示成真实收款', (tester) async {
+    final payment = tradeData('PAYMENT', status: 'SUCCEEDED');
+    late FakeAccountAdapter adapter;
+    adapter = FakeAccountAdapter(handler: (r) {
+      if (r.path.endsWith(paymentId)) return envelope(payment);
+      if (r.path == '/api/v1/trade/records') {
+        return envelope({'items': [], 'next_cursor': null});
+      }
+      return adapter.defaultReply(r);
+    });
+    final session = (await tester.runAsync(() => buyerSession(adapter)))!;
+    await nav.openApp(tester, session,
+        route: '/trade/record?recordId=$paymentId');
+    await tester.scrollUntilVisible(find.textContaining('测试环境的渠道回执'), 300,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.textContaining('不代表真实资金到账'), findsOneWidget);
+    expect(find.textContaining('服务器已核实真实收款'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('已确认报价无需翻过长条款即可打开原订单，不重复确认', (tester) async {
     final quote = tradeData('QUOTE', status: 'ACCEPTED');
     quote['data']['order_id'] = orderId; // Actual accepted-quote HTTP shape.
@@ -295,8 +417,7 @@ void main() {
             : adapter.defaultReply(r));
     final s = (await tester.runAsync(() => buyerSession(adapter)))!;
     await nav.openApp(tester, s, route: '/trade/record?recordId=$paymentId');
-    await tester.drag(find.byType(ListView), const Offset(0, -550));
-    await nav.frames(tester);
+    await reveal(tester, find.text('结果待核实'));
     expect(find.text('结果待核实'), findsOneWidget);
     expect(find.text('must-never-display'), findsNothing);
     expect(find.text('申请逐项退款'), findsNothing);

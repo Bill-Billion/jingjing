@@ -1,0 +1,755 @@
+{
+  "mode": "approved small synthetic live TOS transfer, isolated adapter test harness",
+  "budget_cny": 5,
+  "account_bill_cny": null,
+  "provider_readiness_database_updated": false,
+  "attempts": [
+    {
+      "original": {
+        "batch": "t2a-live-20261207100528-1934caff",
+        "prefix": "private/phase3/t2a-live-20261207100528-1934caff/",
+        "bucket": "jingjing-private",
+        "region": "cn-shanghai",
+        "started_at": "2026-12-07T10:05:28.139Z",
+        "sha": "9415f96c7ba07c0be66f29cf7afbd550824da72f",
+        "limits": {
+          "cny": 5,
+          "network_attempts": 48,
+          "source_bytes": 9437184,
+          "max_response_bytes": 19922944
+        },
+        "checks": [],
+        "http": [
+          {
+            "phase": "private-object",
+            "method": "PUT",
+            "object": "private.txt",
+            "status": null
+          },
+          {
+            "phase": "cleanup",
+            "method": "DELETE",
+            "object": "private.txt",
+            "status": null
+          }
+        ],
+        "cleanup": [],
+        "errors": [
+          {
+            "name": "private-object",
+            "type": "Error",
+            "code": "PROVIDER_CALL_FAILED"
+          },
+          {
+            "name": "cleanup-object",
+            "type": "Error",
+            "code": "PROVIDER_CALL_FAILED"
+          }
+        ],
+        "fixture": {
+          "small_bytes": 55,
+          "small_sha256": "a00bf6eba1f43c67f3cb970c40dd7525a8651d96acaf65ef3e7833aec71ce46a",
+          "part_bytes": [
+            8388608,
+            2048
+          ],
+          "multipart_sha256": "c0d74568bdce8c3d3e092c69562fb40806c9a818b593559f4aa703cb43f45b8a",
+          "abort_part_bytes": 1024
+        },
+        "finished_at": "2026-12-07T10:05:28.158Z",
+        "budgeted_request_slots": 2,
+        "observed_http": 2,
+        "object_download_bytes": 0,
+        "remaining_objects": [
+          "private.txt"
+        ],
+        "remaining_uploads": [],
+        "result": "INCOMPLETE"
+      },
+      "diagnosis": "ERR_INVALID_PROTOCOL in SDK client before reaching TOS; scoped direct route for this hostname",
+      "verified_absent": {
+        "status": 404,
+        "provider_code": "NoSuchKey",
+        "request_id": "25bc0716851aabea6b16851a-b42de3e-1xaVbu-GO-cs-tos-front-aza-19"
+      }
+    },
+    {
+      "original": {
+        "batch": "t2a-live-20261207100640-b3f1c889",
+        "prefix": "private/phase3/t2a-live-20261207100640-b3f1c889/",
+        "bucket": "jingjing-private",
+        "region": "cn-shanghai",
+        "started_at": "2026-12-07T10:06:40.155Z",
+        "sha": "9415f96c7ba07c0be66f29cf7afbd550824da72f",
+        "limits": {
+          "cny": 5,
+          "network_attempts": 48,
+          "source_bytes": 9437184,
+          "max_response_bytes": 19922944
+        },
+        "checks": [
+          {
+            "name": "private single object, AES256, SHA-256, anonymous denial and same-key overwrite denial",
+            "request_id": "f08208168526bd5b6b168526-b8723b8-1xaVc6-PuO-cs-tos-front-aza-19"
+          }
+        ],
+        "http": [
+          {
+            "phase": "private-object",
+            "method": "PUT",
+            "object": "private.txt",
+            "status": 200,
+            "request_id": "f08208168526bd5b6b168526-b8723b8-1xaVc6-PuO-cs-tos-front-aza-19",
+            "encryption": "AES256",
+            "http_body_length": 0
+          },
+          {
+            "phase": "private-object",
+            "method": "GET",
+            "object": "private.txt",
+            "status": 200,
+            "request_id": "f08208168526bf206b168526-b8723b8-1xaVc6-GO-cs-tos-front-aza-19",
+            "encryption": "AES256",
+            "http_body_length": 55
+          },
+          {
+            "phase": "private-object",
+            "method": "GET",
+            "object": "private.txt",
+            "status": 403,
+            "request_id": "98b07168527e4596b168527-b32814c-1xaVc7-GO-cs-tos-front-aza-19",
+            "edge_code": "0003-00000015",
+            "http_body_length": 212,
+            "code": "AccessDenied"
+          },
+          {
+            "phase": "private-object",
+            "method": "PUT",
+            "object": "private.txt",
+            "status": 409,
+            "request_id": "f08208168527c1336b168527-b8723b8-1xaVc7-PuO-cs-tos-front-aza-19",
+            "edge_code": "0017-00000004",
+            "http_body_length": 249,
+            "code": "DuplicateObject"
+          },
+          {
+            "phase": "private-object",
+            "method": "GET",
+            "object": "private.txt",
+            "status": 200,
+            "request_id": "f08208168527c18c6b168527-b8723b8-1xaVc7-GO-cs-tos-front-aza-19",
+            "encryption": "AES256",
+            "http_body_length": 55
+          },
+          {
+            "phase": "revocation-and-expiry",
+            "method": "GET",
+            "object": "private.txt",
+            "status": 200,
+            "request_id": "98b07168527e57c6b168527-b32814c-1xaVc7-GO-cs-tos-front-aza-19",
+            "encryption": "AES256",
+            "http_body_length": 55
+          },
+          {
+            "phase": "revocation-and-expiry",
+            "method": "GET",
+            "object": "private.txt",
+            "status": 200,
+            "request_id": "4f850716852a0a906b16852a-b8799b7-1xaVcA-GO-cs-tos-front-aza-19",
+            "encryption": "AES256",
+            "http_body_length": 55
+          },
+          {
+            "phase": "revocation-and-expiry",
+            "method": "GET",
+            "object": "private.txt",
+            "status": 200,
+            "request_id": "aaf70716852fa0316b16852f-ac1917ae-1xaVcF-GO-cs-tos-front-k2-1",
+            "encryption": "AES256",
+            "http_body_length": 55
+          },
+          {
+            "phase": "cleanup",
+            "method": "GET",
+            "object": "private.txt",
+            "status": 200,
+            "request_id": "f0820816852fe6cc6b16852f-b8723b8-1xaVcF-GO-cs-tos-front-aza-19",
+            "encryption": "AES256",
+            "http_body_length": 55
+          },
+          {
+            "phase": "cleanup",
+            "method": "DELETE",
+            "object": "private.txt",
+            "status": 204,
+            "request_id": "f0820816852fe6ed6b16852f-b8723b8-1xaVcF-DO-cs-tos-front-aza-19"
+          },
+          {
+            "phase": "cleanup",
+            "method": "GET",
+            "object": "private.txt",
+            "status": 404,
+            "request_id": "f0820816852fe7146b16852f-b8723b8-1xaVcF-GO-cs-tos-front-aza-19",
+            "edge_code": "0017-00000003",
+            "http_body_length": 276
+          }
+        ],
+        "cleanup": [
+          {
+            "object": "private.txt",
+            "action": "delete and confirm NoSuchKey",
+            "success": true
+          }
+        ],
+        "errors": [
+          {
+            "name": "revocation-and-expiry",
+            "type": "AssertionError",
+            "code": "ERR_ASSERTION"
+          }
+        ],
+        "fixture": {
+          "small_bytes": 55,
+          "small_sha256": "3182dac228ecf9d5b85699cd02d7d06c97fc08bccfe986a7f0240826ab2e7e6e",
+          "part_bytes": [
+            8388608,
+            2048
+          ],
+          "multipart_sha256": "c0d74568bdce8c3d3e092c69562fb40806c9a818b593559f4aa703cb43f45b8a",
+          "abort_part_bytes": 1024
+        },
+        "finished_at": "2026-12-07T10:06:49.047Z",
+        "budgeted_request_slots": 11,
+        "observed_http": 11,
+        "object_download_bytes": 330,
+        "remaining_objects": [],
+        "remaining_uploads": [],
+        "result": "INCOMPLETE"
+      },
+      "diagnosis": "short link was rechecked before server-side expiry because local clock was about ten seconds ahead; object was deleted and absence rechecked"
+    },
+    {
+      "original": {
+        "batch": "t2a-live-20261207100740-2e262e42",
+        "prefix": "private/phase3/t2a-live-20261207100740-2e262e42/",
+        "bucket": "jingjing-private",
+        "region": "cn-shanghai",
+        "started_at": "2026-12-07T10:07:40.215Z",
+        "sha": "9415f96c7ba07c0be66f29cf7afbd550824da72f",
+        "limits": {
+          "cny": 5,
+          "network_attempts": 48,
+          "source_bytes": 9437184,
+          "max_response_bytes": 19922944
+        },
+        "checks": [
+          {
+            "name": "private single object, AES256, SHA-256, anonymous denial and same-key overwrite denial",
+            "request_id": "7e0407168562492c6b168562-b2712bf-1xaVd4-PuO-cs-tos-front-3az-azc-1"
+          },
+          {
+            "name": "revoked session cannot read or obtain a new signed link through the adapter"
+          },
+          {
+            "name": "issued temporary GET becomes unusable after expiry",
+            "observations": [
+              {
+                "requested_after_ms": 17389,
+                "status": 403,
+                "server_at": "2026-12-07T10:07:48.000Z",
+                "provider_code": "AccessDenied",
+                "edge_code": "0002-00000032"
+              }
+            ],
+            "server_clock_offset_ms": -9889,
+            "before_expiry_status": 200
+          },
+          {
+            "name": "both allowed origins pass OPTIONS; unlisted origin is not allowed"
+          },
+          {
+            "name": "wrong Content-Length rejected and no part persisted",
+            "status": 403,
+            "provider_code": "SignatureDoesNotMatch"
+          },
+          {
+            "name": "two browser origins upload to the same ID across two sessions",
+            "parts": [
+              {
+                "part": 1,
+                "bytes": 8388608
+              },
+              {
+                "part": 2,
+                "bytes": 2048
+              }
+            ]
+          },
+          {
+            "name": "multipart completion, SHA-256, size, SSE and HTTP Range",
+            "bytes": 8390656,
+            "sha256": "c0d74568bdce8c3d3e092c69562fb40806c9a818b593559f4aa703cb43f45b8a"
+          },
+          {
+            "name": "aborted multipart discards the uploaded part and invalidates its old PUT link",
+            "status": 404,
+            "provider_code": "NoSuchUpload"
+          }
+        ],
+        "http": [
+          {
+            "phase": "private-object",
+            "method": "PUT",
+            "object": "private.txt",
+            "status": 200,
+            "request_id": "7e0407168562492c6b168562-b2712bf-1xaVd4-PuO-cs-tos-front-3az-azc-1",
+            "encryption": "AES256",
+            "server_at": "2026-12-07T10:07:31.000Z",
+            "client_at": "2026-12-07T10:07:40.581Z",
+            "http_body_length": 0
+          },
+          {
+            "phase": "private-object",
+            "method": "GET",
+            "object": "private.txt",
+            "status": 200,
+            "request_id": "7e040716856349786b168563-b2712bf-1xaVd5-GO-cs-tos-front-3az-azc-1",
+            "encryption": "AES256",
+            "server_at": "2026-12-07T10:07:31.000Z",
+            "client_at": "2026-12-07T10:07:40.666Z",
+            "http_body_length": 55
+          },
+          {
+            "phase": "private-object",
+            "method": "GET",
+            "object": "private.txt",
+            "status": 403,
+            "request_id": "b8a40716856397286b168563-ac14ec66-1xaVd5-GO-cs-tos-front-k2-1",
+            "server_at": "2026-12-07T10:07:31.000Z",
+            "client_at": "2026-12-07T10:07:40.816Z",
+            "edge_code": "0003-00000015",
+            "http_body_length": 212,
+            "code": "AccessDenied"
+          },
+          {
+            "phase": "private-object",
+            "method": "PUT",
+            "object": "private.txt",
+            "status": 409,
+            "request_id": "7e040716856349cb6b168563-b2712bf-1xaVd5-PuO-cs-tos-front-3az-azc-1",
+            "server_at": "2026-12-07T10:07:31.000Z",
+            "client_at": "2026-12-07T10:07:40.851Z",
+            "edge_code": "0017-00000004",
+            "http_body_length": 252,
+            "code": "DuplicateObject"
+          },
+          {
+            "phase": "private-object",
+            "method": "GET",
+            "object": "private.txt",
+            "status": 200,
+            "request_id": "7e040716856349db6b168563-b2712bf-1xaVd5-GO-cs-tos-front-3az-azc-1",
+            "encryption": "AES256",
+            "server_at": "2026-12-07T10:07:31.000Z",
+            "client_at": "2026-12-07T10:07:40.885Z",
+            "http_body_length": 55
+          },
+          {
+            "phase": "revocation-and-expiry",
+            "method": "GET",
+            "object": "private.txt",
+            "status": 200,
+            "request_id": "b8a40716856397976b168563-ac14ec66-1xaVd5-GO-cs-tos-front-k2-1",
+            "encryption": "AES256",
+            "server_at": "2026-12-07T10:07:31.000Z",
+            "client_at": "2026-12-07T10:07:40.933Z",
+            "http_body_length": 55
+          },
+          {
+            "phase": "revocation-and-expiry",
+            "method": "GET",
+            "object": "private.txt",
+            "status": 200,
+            "request_id": "c7a80716856633086b168566-b467b53-1xaVd8-GO-cs-tos-front-azc-4",
+            "encryption": "AES256",
+            "server_at": "2026-12-07T10:07:34.000Z",
+            "client_at": "2026-12-07T10:07:44.113Z",
+            "http_body_length": 55
+          },
+          {
+            "phase": "revocation-and-expiry",
+            "method": "GET",
+            "object": "private.txt",
+            "status": 403,
+            "request_id": "2dae07168574122f6b168574-ba41394-1xaVdM-GO-cs-tos-front-aza-19",
+            "server_at": "2026-12-07T10:07:48.000Z",
+            "client_at": "2026-12-07T10:07:58.436Z",
+            "edge_code": "0002-00000032",
+            "http_body_length": 285,
+            "code": "AccessDenied"
+          },
+          {
+            "phase": "cors-and-multipart",
+            "method": "POST",
+            "object": "parts.bin",
+            "status": 200,
+            "request_id": "7e04071685755ecb6b168575-b2712bf-1xaVdN-CrMU-cs-tos-front-3az-azc-1",
+            "encryption": "AES256",
+            "server_at": "2026-12-07T10:07:49.000Z",
+            "client_at": "2026-12-07T10:07:58.768Z",
+            "http_body_length": 149
+          },
+          {
+            "phase": "cors-and-multipart",
+            "method": "OPTIONS",
+            "object": "parts.bin",
+            "part": 1,
+            "status": 200,
+            "request_id": "2dae0716857513da6b168575-ba41394-1xaVdN-P-cs-tos-front-aza-19",
+            "server_at": "2026-12-07T10:07:49.000Z",
+            "client_at": "2026-12-07T10:07:58.806Z",
+            "http_body_length": 0
+          },
+          {
+            "phase": "cors-and-multipart",
+            "method": "OPTIONS",
+            "object": "parts.bin",
+            "part": 1,
+            "status": 200,
+            "request_id": "9f740716857853be6b168578-b3f5484-1xaVdQ-P-cs-tos-front-aza-19",
+            "server_at": "2026-12-07T10:07:52.000Z",
+            "client_at": "2026-12-07T10:08:01.963Z",
+            "http_body_length": 0
+          },
+          {
+            "phase": "cors-and-multipart",
+            "method": "OPTIONS",
+            "object": "parts.bin",
+            "part": 1,
+            "status": 403,
+            "request_id": "2dae07168578236d6b168578-ba41394-1xaVdQ-P-cs-tos-front-aza-19",
+            "server_at": "2026-12-07T10:07:52.000Z",
+            "client_at": "2026-12-07T10:08:01.990Z",
+            "edge_code": "0003-00000304",
+            "http_body_length": 402,
+            "code": "AccessDenied"
+          },
+          {
+            "phase": "signed-length",
+            "method": "PUT",
+            "object": "parts.bin",
+            "part": 1,
+            "status": 403,
+            "request_id": "9f7407168578541f6b168578-b3f5484-1xaVdQ-UP-cs-tos-front-aza-19",
+            "server_at": "2026-12-07T10:07:52.000Z",
+            "client_at": "2026-12-07T10:08:02.027Z",
+            "edge_code": "0002-00000024",
+            "code": "SignatureDoesNotMatch"
+          },
+          {
+            "phase": "signed-length",
+            "method": "GET",
+            "object": "parts.bin",
+            "status": 200,
+            "request_id": "7e040716857862886b168578-b2712bf-1xaVdQ-LMUP-cs-tos-front-3az-azc-1",
+            "server_at": "2026-12-07T10:07:52.000Z",
+            "client_at": "2026-12-07T10:08:02.060Z",
+            "http_body_length": 285
+          },
+          {
+            "phase": "browser-resumable-upload",
+            "method": "PUT",
+            "object": "parts.bin",
+            "part": 1,
+            "status": 200,
+            "request_id": "7f1207168578f0ce6b168578-ac1a724b-1xaVdQ-UP-cs-tos-front-k1-2",
+            "encryption": "AES256",
+            "server_at": "2026-12-07T10:07:53.000Z",
+            "client_at": "2026-12-07T10:08:03.246Z",
+            "http_body_length": 0
+          },
+          {
+            "phase": "browser-resumable-upload",
+            "method": "OPTIONS",
+            "object": "parts.bin",
+            "part": 1,
+            "status": 200,
+            "request_id": "7f1207168578f0a86b168578-ac1a724b-1xaVdQ-P-cs-tos-front-k1-2",
+            "server_at": "2026-12-07T10:07:52.000Z",
+            "client_at": "2026-12-07T10:08:02.359Z",
+            "http_body_length": 0
+          },
+          {
+            "phase": "browser-resumable-upload",
+            "method": "GET",
+            "object": "parts.bin",
+            "status": 200,
+            "request_id": "7e040716857964086b168579-b2712bf-1xaVdR-LMUP-cs-tos-front-3az-azc-1",
+            "server_at": "2026-12-07T10:07:53.000Z",
+            "client_at": "2026-12-07T10:08:03.293Z",
+            "http_body_length": 415
+          },
+          {
+            "phase": "browser-resumable-upload",
+            "method": "PUT",
+            "object": "parts.bin",
+            "part": 2,
+            "status": 200,
+            "request_id": "1f6c07168579f8866b168579-bbda31a-1xaVdR-UP-cs-tos-front-aza-19",
+            "encryption": "AES256",
+            "server_at": "2026-12-07T10:07:54.000Z",
+            "client_at": "2026-12-07T10:08:03.580Z",
+            "http_body_length": 0
+          },
+          {
+            "phase": "browser-resumable-upload",
+            "method": "OPTIONS",
+            "object": "parts.bin",
+            "part": 2,
+            "status": 200,
+            "request_id": "1f6c07168579f85f6b168579-bbda31a-1xaVdR-P-cs-tos-front-aza-19",
+            "server_at": "2026-12-07T10:07:53.000Z",
+            "client_at": "2026-12-07T10:08:03.517Z",
+            "http_body_length": 0
+          },
+          {
+            "phase": "browser-resumable-upload",
+            "method": "GET",
+            "object": "parts.bin",
+            "status": 200,
+            "request_id": "7e040716857a64656b16857a-b2712bf-1xaVdS-LMUP-cs-tos-front-3az-azc-1",
+            "server_at": "2026-12-07T10:07:54.000Z",
+            "client_at": "2026-12-07T10:08:03.632Z",
+            "http_body_length": 532
+          },
+          {
+            "phase": "multipart-integrity",
+            "method": "POST",
+            "object": "parts.bin",
+            "status": 200,
+            "request_id": "7e040716857a64706b16857a-b2712bf-1xaVdS-CoMU-cs-tos-front-3az-azc-1",
+            "encryption": "AES256",
+            "server_at": "2026-12-07T10:07:54.000Z",
+            "client_at": "2026-12-07T10:08:03.681Z",
+            "http_body_length": 266
+          },
+          {
+            "phase": "multipart-integrity",
+            "method": "GET",
+            "object": "parts.bin",
+            "status": 404,
+            "request_id": "7e040716857a647c6b16857a-b2712bf-1xaVdS-LMUP-cs-tos-front-3az-azc-1",
+            "server_at": "2026-12-07T10:07:54.000Z",
+            "client_at": "2026-12-07T10:08:03.714Z",
+            "edge_code": "0019-00000001",
+            "http_body_length": 353,
+            "code": "NoSuchUpload"
+          },
+          {
+            "phase": "multipart-integrity",
+            "method": "GET",
+            "object": "parts.bin",
+            "status": 200,
+            "request_id": "7e040716857a648a6b16857a-b2712bf-1xaVdS-GO-cs-tos-front-3az-azc-1",
+            "encryption": "AES256",
+            "server_at": "2026-12-07T10:07:54.000Z",
+            "client_at": "2026-12-07T10:08:03.769Z",
+            "http_body_length": 8390656
+          },
+          {
+            "phase": "multipart-integrity",
+            "method": "GET",
+            "object": "parts.bin",
+            "status": 206,
+            "request_id": "7e040716857b66906b16857b-b2712bf-1xaVdT-GO-cs-tos-front-3az-azc-1",
+            "encryption": "AES256",
+            "server_at": "2026-12-07T10:07:55.000Z",
+            "client_at": "2026-12-07T10:08:05.471Z",
+            "http_body_length": 64
+          },
+          {
+            "phase": "cancel-and-revoke-part",
+            "method": "POST",
+            "object": "cancelled.bin",
+            "status": 200,
+            "request_id": "7e040716857b669b6b16857b-b2712bf-1xaVdT-CrMU-cs-tos-front-3az-azc-1",
+            "encryption": "AES256",
+            "server_at": "2026-12-07T10:07:55.000Z",
+            "client_at": "2026-12-07T10:08:05.508Z",
+            "http_body_length": 153
+          },
+          {
+            "phase": "cancel-and-revoke-part",
+            "method": "PUT",
+            "object": "cancelled.bin",
+            "part": 1,
+            "status": 200,
+            "request_id": "2dae0716857b33e06b16857b-ba41394-1xaVdT-UP-cs-tos-front-aza-19",
+            "encryption": "AES256",
+            "server_at": "2026-12-07T10:07:55.000Z",
+            "client_at": "2026-12-07T10:08:05.563Z",
+            "http_body_length": 0
+          },
+          {
+            "phase": "cancel-and-revoke-part",
+            "method": "GET",
+            "object": "cancelled.bin",
+            "status": 200,
+            "request_id": "7e040716857c66be6b16857c-b2712bf-1xaVdU-LMUP-cs-tos-front-3az-azc-1",
+            "server_at": "2026-12-07T10:07:56.000Z",
+            "client_at": "2026-12-07T10:08:05.597Z",
+            "http_body_length": 416
+          },
+          {
+            "phase": "cancel-and-revoke-part",
+            "method": "DELETE",
+            "object": "cancelled.bin",
+            "status": 204,
+            "request_id": "7e040716857c66c76b16857c-b2712bf-1xaVdU-AMU-cs-tos-front-3az-azc-1",
+            "server_at": "2026-12-07T10:07:56.000Z",
+            "client_at": "2026-12-07T10:08:05.637Z"
+          },
+          {
+            "phase": "cancel-and-revoke-part",
+            "method": "PUT",
+            "object": "cancelled.bin",
+            "part": 1,
+            "status": 404,
+            "request_id": "2dae0716857c34d76b16857c-ba41394-1xaVdU-UP-cs-tos-front-aza-19",
+            "server_at": "2026-12-07T10:07:56.000Z",
+            "client_at": "2026-12-07T10:08:05.665Z",
+            "edge_code": "0019-00000001",
+            "http_body_length": 348,
+            "code": "NoSuchUpload"
+          },
+          {
+            "phase": "cleanup",
+            "method": "GET",
+            "object": "private.txt",
+            "status": 200,
+            "request_id": "7e040716857c66db6b16857c-b2712bf-1xaVdU-GO-cs-tos-front-3az-azc-1",
+            "encryption": "AES256",
+            "server_at": "2026-12-07T10:07:56.000Z",
+            "client_at": "2026-12-07T10:08:05.699Z",
+            "http_body_length": 55
+          },
+          {
+            "phase": "cleanup",
+            "method": "DELETE",
+            "object": "private.txt",
+            "status": 204,
+            "request_id": "7e040716857c66ea6b16857c-b2712bf-1xaVdU-DO-cs-tos-front-3az-azc-1",
+            "server_at": "2026-12-07T10:07:56.000Z",
+            "client_at": "2026-12-07T10:08:05.739Z"
+          },
+          {
+            "phase": "cleanup",
+            "method": "GET",
+            "object": "private.txt",
+            "status": 404,
+            "request_id": "7e040716857c66f76b16857c-b2712bf-1xaVdU-GO-cs-tos-front-3az-azc-1",
+            "server_at": "2026-12-07T10:07:56.000Z",
+            "client_at": "2026-12-07T10:08:05.772Z",
+            "edge_code": "0017-00000003",
+            "http_body_length": 279
+          },
+          {
+            "phase": "cleanup",
+            "method": "DELETE",
+            "object": "parts.bin",
+            "status": 204,
+            "request_id": "7e040716857c67036b16857c-b2712bf-1xaVdU-DO-cs-tos-front-3az-azc-1",
+            "server_at": "2026-12-07T10:07:56.000Z",
+            "client_at": "2026-12-07T10:08:05.809Z"
+          },
+          {
+            "phase": "cleanup",
+            "method": "GET",
+            "object": "parts.bin",
+            "status": 404,
+            "request_id": "7e040716857c67116b16857c-b2712bf-1xaVdU-GO-cs-tos-front-3az-azc-1",
+            "server_at": "2026-12-07T10:07:56.000Z",
+            "client_at": "2026-12-07T10:08:05.841Z",
+            "edge_code": "0017-00000003",
+            "http_body_length": 277
+          },
+          {
+            "phase": "cleanup",
+            "method": "GET",
+            "object": "cancelled.bin",
+            "status": 404,
+            "request_id": "7e040716857c671f6b16857c-b2712bf-1xaVdU-LMUP-cs-tos-front-3az-azc-1",
+            "server_at": "2026-12-07T10:07:56.000Z",
+            "client_at": "2026-12-07T10:08:05.872Z",
+            "edge_code": "0019-00000001",
+            "http_body_length": 353,
+            "code": "NoSuchUpload"
+          },
+          {
+            "phase": "cleanup",
+            "method": "GET",
+            "object": "cancelled.bin",
+            "status": 404,
+            "request_id": "7e040716857c67266b16857c-b2712bf-1xaVdU-GO-cs-tos-front-3az-azc-1",
+            "server_at": "2026-12-07T10:07:56.000Z",
+            "client_at": "2026-12-07T10:08:05.902Z",
+            "edge_code": "0017-00000003",
+            "http_body_length": 281
+          }
+        ],
+        "cleanup": [
+          {
+            "object": "private.txt",
+            "action": "delete and confirm NoSuchKey",
+            "success": true
+          },
+          {
+            "object": "parts.bin",
+            "action": "delete and confirm NoSuchKey",
+            "success": true
+          },
+          {
+            "object": "cancelled.bin",
+            "action": "verify aborted upload and missing object",
+            "success": true
+          }
+        ],
+        "errors": [],
+        "fixture": {
+          "small_bytes": 55,
+          "small_sha256": "9ef4769f41d806277ba6520d1af53d02aff7d0b3e63420a2e2bbb62e1d079809",
+          "part_bytes": [
+            8388608,
+            2048
+          ],
+          "multipart_sha256": "c0d74568bdce8c3d3e092c69562fb40806c9a818b593559f4aa703cb43f45b8a",
+          "abort_part_bytes": 1024
+        },
+        "browser1": {
+          "status": 200,
+          "eTag": "\"84737f8d13454f5fdd689bdd7b81bb69\"",
+          "request_id": "7f1207168578f0ce6b168578-ac1a724b-1xaVdQ-UP-cs-tos-front-k1-2"
+        },
+        "browser2": {
+          "status": 200,
+          "eTag": "\"d0e81d1de52e9c21eda5d530dff146a4\"",
+          "request_id": "1f6c07168579f8866b168579-bbda31a-1xaVdR-UP-cs-tos-front-aza-19"
+        },
+        "finished_at": "2026-12-07T10:08:06.111Z",
+        "budgeted_request_slots": 36,
+        "observed_http": 36,
+        "object_download_bytes": 8392643,
+        "remaining_objects": [],
+        "remaining_uploads": [],
+        "result": "PASS"
+      }
+    }
+  ],
+  "observed_provider_responses_scope": "36 final, 11 second attempt, 2 separate 404 reads; SDK transport failures without response excluded",
+  "scope_remaining": [
+    "authoritative usage and bill",
+    "scheduled lifecycle execution",
+    "500 MB preview and 2 GB final transfer",
+    "business UI and persistent provider readiness"
+  ]
+}

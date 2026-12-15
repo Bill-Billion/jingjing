@@ -5,15 +5,17 @@ import { Document } from '@element-plus/icons-vue'
 import { useSessionStore } from '@/stores/session'
 import { useContractReader } from '@/composables/useContractReader'
 import { asApiError } from '@/api/client'
-import { serviceActions, serviceReasons } from '@/api/modules/contracts'
+import { designatedSandboxSigner, serviceActions, serviceReasons } from '@/api/modules/contracts'
 import ApiErrorAlert from '@/components/ApiErrorAlert.vue'
 import ContractText from '@/components/ContractText.vue'
+import SandboxSigningPanel from '@/components/SandboxSigningPanel.vue'
 import WorkspaceNav from '@/components/WorkspaceNav.vue'
 import '@/styles/supply.css'
 
 const session = useSessionStore(), route = useRoute(), router = useRouter()
 const reader = useContractReader(() => ({ token: session.token, partyId: session.selectedId, accountId: session.account?.id || '', revision: session.revision }))
 const { snapshotId, ruleId, action, snapshot, rule, readiness, error, busy, retryAt, canRead } = reader
+const sandboxSigningEnabled = import.meta.env.VITE_JX_ESIGN_SIMULATION === 'true'
 const initializing = ref(true), now = ref(Date.now()), copyNotice = ref('')
 const retrySeconds = computed(() => Math.max(0, Math.ceil((retryAt.value - now.value) / 1000)))
 let timer: number | undefined
@@ -68,7 +70,6 @@ async function moreParties() {
   try { await session.loadMoreParties() }
   catch (cause) { if (session.current(captured) && !disposed) { reader.clear(); error.value = asApiError(cause) } }
 }
-const menuOpen = ref(false)
 </script>
 
 <template>
@@ -79,7 +80,7 @@ const menuOpen = ref(false)
       <div class="header-account account-actions"><span>{{ session.account?.display_name || '我的账号' }}</span><button @click="logout">退出登录</button></div>
     </header>
     <div class="workspace-layout supply-layout">
-      <aside class="sidebar supply-sidebar"><button class="outline editorial-menu-toggle" type="button" aria-controls="contract-workspace-menu" :aria-expanded="menuOpen" @click="menuOpen=!menuOpen">工作区导航 <span>{{menuOpen?'收起':'展开'}}</span></button><div id="contract-workspace-menu" class="editorial-menu" :class="{expanded:menuOpen}">
+      <aside class="sidebar supply-sidebar">
         <WorkspaceNav />
         <div class="identity-control supply-identity"><label for="contract-party">当前工作身份</label>
           <select id="contract-party" :value="session.selectedId" :disabled="initializing" data-testid="contract-party" @change="chooseIdentity"><option value="" disabled>请选择身份</option><option v-for="item in session.parties" :key="item.party.id" :value="item.party.id">{{ item.party.display_name }}</option></select>
@@ -87,7 +88,7 @@ const menuOpen = ref(false)
           <button v-if="session.nextCursor" :disabled="session.loadingParties" @click="moreParties">加载更多身份</button>
           <RouterLink v-if="!initializing && !session.parties.length" to="/workspace">前往账号与机构选择身份</RouterLink>
         </div>
-      </div></aside>
+      </aside>
       <main class="contract-main supply-main" :aria-busy="!!busy || initializing">
         <div class="page-heading supply-heading"><div><p class="breadcrumb">合同与规则 / 内容阅读</p><h1>指定合同与引用规则</h1><p class="subtitle">核对这份合同封存时的承诺、规则和签署事实。</p></div><RouterLink class="back-link" to="/workspace">返回工作台</RouterLink></div>
         <section class="content-card supply-card query-card" aria-labelledby="query-heading">
@@ -106,6 +107,10 @@ const menuOpen = ref(false)
           </section>
           <section class="content-card supply-card"><h2>合同承诺及规则内容</h2><p class="helper before-content">以下保留合同中的原有名称与内容。</p><ContractText :value="snapshot.commitments" label="合同承诺原文" /></section>
           <section class="content-card supply-card"><div class="section-heading"><h2>封存与签署事实</h2><span class="status neutral" data-testid="signing-status">未签署</span></div><dl class="facts"><div><dt>内容状态</dt><dd>已封存</dd></div><div><dt>签署状态</dt><dd>未签署</dd></div></dl><p class="helper">封存保留这份内容，不表示合同已签署、已付款或许可已生效。</p></section>
+          <SandboxSigningPanel
+            v-if="sandboxSigningEnabled && designatedSandboxSigner(snapshot, session.account?.id || '', session.selectedId)"
+            :key="snapshot.id + ':' + session.revision"
+            :snapshot="snapshot" />
           <section class="content-card supply-card metadata-card"><h2>内容指纹</h2><p class="fingerprint copy-value"><span>{{ snapshot.content_sha256 }}</span><button class="copy-button" aria-label="复制合同内容指纹" @click="copyValue(snapshot.content_sha256, '内容指纹')">复制</button></p><p class="helper">用于核对内容的校验值。</p></section>
           <section class="content-card supply-card"><h2>这份合同采用的规则</h2><p class="helper before-content">显示封存时保留的版本，可展开查看原文。</p>
             <details v-for="item in snapshot.rule_contents" :key="item.id" class="rule-copy"><summary><strong>{{ item.rule_key }}</strong><span>版本 {{ item.version }}</span></summary><dl class="facts"><div><dt>规则编号</dt><dd>{{ item.id }}</dd></div><div><dt>内容指纹</dt><dd>{{ item.content_sha256 }}</dd></div></dl><ContractText :value="item.terms" :label="`${item.rule_key}的封存原文`" /></details>

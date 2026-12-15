@@ -57,6 +57,10 @@ class _GigFormState extends State<_GigForm> {
   List<Map<String, dynamic>> rules = [], avatars = [], consents = [];
   List<TradeRecord> specs = [];
   List<GigRecord> relations = [];
+  List<Map<String, dynamic>> relationArtists = [];
+  String? sourceListing;
+  bool modern = false;
+  final supplyShare = TextEditingController();
   Map<String, dynamic>? gig;
   String? ruleId, category, specId, avatarId, consentId, relationChoice, error;
   DateTime? validFrom, validUntil;
@@ -92,13 +96,15 @@ class _GigFormState extends State<_GigForm> {
       return gigText(title.text, 200) &&
           gigText(brief.text) &&
           gigText(territory.text, 128) &&
-          ruleId != null &&
+          selectedRule != null &&
           category != null &&
+          categories.any((c) => c['code'] == category) &&
           validUntil != null &&
           validUntil!.isAfter(DateTime.now()) &&
           requiredProofs.every((p) => proofs[p]?.length == 1);
     }
-    final p = gigParsePercent(platform.text), m = gigParsePercent(mcn.text);
+    final p = modern ? 2200 : gigParsePercent(platform.text),
+        m = modern ? 0 : gigParsePercent(mcn.text);
     if (!gigText(terms.text) ||
         p == null ||
         m == null ||
@@ -107,7 +113,14 @@ class _GigFormState extends State<_GigForm> {
       return false;
     }
     if (widget.kind == 'RELATION') {
-      return mcnActive &&
+      return (!modern ||
+              (gigParsePercent(supplyShare.text) != null &&
+                  gigParsePercent(supplyShare.text)! >= 1000 &&
+                  gigParsePercent(supplyShare.text)! <= 3000)) &&
+          mcnActive &&
+          relationArtists.any((r) =>
+              r['listing_id'] == sourceListing &&
+              r['artist_party_id'] == artist.text.trim()) &&
           gigId(artist.text.trim()) &&
           artist.text.trim() != widget.session.partyId &&
           validFrom != null &&
@@ -120,20 +133,34 @@ class _GigFormState extends State<_GigForm> {
         specId == null ||
         avatarId == null ||
         consentId == null ||
-        relationChoice == null) {
+        relationChoice == null ||
+        !specs.any((s) => s.id == specId) ||
+        !avatars.any((a) => a['id'] == avatarId) ||
+        !eligibleConsents.any((c) => c['id'] == consentId)) {
       return false;
     }
     if (relationChoice == 'NONE') return m == 0;
     final r = relations.where((r) => r.id == relationChoice).firstOrNull;
     return r != null &&
-        r.data['commission']['platform_bps'] == p &&
-        r.data['commission']['mcn_bps'] == m;
+        (modern
+            ? r.data['v5_terms'] != null
+            : r.data['commission']['platform_bps'] == p &&
+                r.data['commission']['mcn_bps'] == m);
   }
 
   @override
   void initState() {
     super.initState();
-    for (final c in [title, brief, territory, artist, terms, platform, mcn]) {
+    for (final c in [
+      title,
+      brief,
+      territory,
+      artist,
+      terms,
+      platform,
+      mcn,
+      supplyShare
+    ]) {
       c.addListener(changed);
     }
     load();
@@ -145,7 +172,16 @@ class _GigFormState extends State<_GigForm> {
 
   @override
   void dispose() {
-    for (final c in [title, brief, territory, artist, terms, platform, mcn]) {
+    for (final c in [
+      title,
+      brief,
+      territory,
+      artist,
+      terms,
+      platform,
+      mcn,
+      supplyShare
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -161,10 +197,20 @@ class _GigFormState extends State<_GigForm> {
       avatars = [];
       consents = [];
       relations = [];
+      relationArtists = [];
+      // Retain the user's choice across refresh. Submission still requires it
+      // to be present in the newly read public relation options.
       gig = null;
     });
     try {
       final cat = await api.catalogue();
+      if (mounted && t == ticket) {
+        modern = cat.contractPolicy == 'CONTRACT_20261029';
+      }
+      if (widget.kind == 'RELATION' && mcnActive) {
+        final candidates = await api.relationOptions();
+        if (mounted && t == ticket) relationArtists = candidates;
+      }
       if (widget.kind == 'OFFER') {
         if (!gigId(widget.gigId)) throw const AccountError(400, 'INVALID_ID');
         final g = cat.items.where((r) => r['id'] == widget.gigId).firstOrNull;
@@ -183,7 +229,9 @@ class _GigFormState extends State<_GigForm> {
                 .where((s) =>
                     s.status == 'PUBLISHED' &&
                     s.data['provider_party_id'] == api.owner() &&
-                    s.data['line_kind'] != 'LICENSE')
+                    s.data['line_kind'] != 'LICENSE' &&
+                    (!modern ||
+                        s.data['product_profile']?['type'] == 'COMMERCIAL'))
                 .toList();
             avatars = av;
             consents = co;
@@ -248,8 +296,8 @@ class _GigFormState extends State<_GigForm> {
               container: true,
               explicitChildNodes: true,
               child: DropdownButtonFormField<String>(
-                  key: ValueKey('$label:$value'),
-                  initialValue: value,
+                  key: ValueKey('$label:$value:${rows.map((r) => r.$1).join(',')}'),
+                  initialValue: rows.any((r) => r.$1 == value) ? value : null,
                   decoration: InputDecoration(labelText: label),
                   isExpanded: true,
                   items: rows
@@ -278,18 +326,24 @@ class _GigFormState extends State<_GigForm> {
       };
     }
     final commission = {
-      'platform_bps': gigParsePercent(platform.text),
-      'mcn_bps': gigParsePercent(mcn.text)
+      'platform_bps': modern ? 2200 : gigParsePercent(platform.text),
+      'mcn_bps': modern ? 0 : gigParsePercent(mcn.text)
     };
     if (widget.kind == 'RELATION') {
       return {
         'artist_party_id': artist.text.trim(),
+        'source_listing_id': sourceListing,
         'scope': 'COMMERCIAL',
         'valid_from': validFrom!.toUtc().toIso8601String(),
         'valid_until': validUntil!.toUtc().toIso8601String(),
         'exclusive': exclusive,
         'terms': terms.text.trim(),
         'commission': commission,
+        if (modern)
+          'v5_terms': {
+            'version': 'V5',
+            'supply_share_bps': gigParsePercent(supplyShare.text)
+          },
         'evidence_asset_ids': evidence
       };
     }
@@ -336,7 +390,19 @@ class _GigFormState extends State<_GigForm> {
             gigScopeFacts(gigMap(b['scope']))
           ] else ...[
             gigParagraph(b['terms']),
-            gigCommissionFacts(gigMap(b['commission']))
+            gigCommissionFacts(gigMap(b['commission']),
+                v5: b['v5_terms'],
+                marketplace: modern && widget.kind == 'OFFER'
+                    ? {
+                        'version': 'CONTRACT_20261029',
+                        'platform_bps': 2200,
+                        'mcn_supply_bps': relations
+                                .where((r) => r.id == relationChoice)
+                                .firstOrNull
+                                ?.data['v5_terms']?['supply_share_bps'] ??
+                            0
+                      }
+                    : null)
           ],
           supplyNote(widget.kind == 'RELATION'
               ? '只发出直接合作邀请，须对方本人负责人明确接受后生效。'
@@ -352,11 +418,11 @@ class _GigFormState extends State<_GigForm> {
   }
 
   List<Widget> requestFields() => [
-        supplyCard('1 需求标题与简述', [
+        tradeSection('1 需求标题与简述', [
           gigTextField(title, '需求标题', max: 200, enabled: !locked),
           gigTextField(brief, '需求简述', lines: 4, enabled: !locked)
         ]),
-        supplyCard('2 生效规则与商业类别', [
+        tradeSection('2 生效规则与商业类别', [
           select(
               '生效商单规则',
               ruleId,
@@ -387,12 +453,12 @@ class _GigFormState extends State<_GigForm> {
           ],
           if (rules.isEmpty && !busy) supplyNote('没有可读取的生效规则，暂不能提交。')
         ]),
-        supplyCard('3 用途范围', [
+        tradeSection('3 用途范围', [
           tradeFact('用途', '商业用途'),
           gigTextField(territory, '适用地区', max: 128, enabled: !locked),
           timeField('需求有效截止', false)
         ]),
-        supplyCard('4 按类别上传证明', [
+        tradeSection('4 按类别上传证明', [
           if (category == null) supplyNote('先选择规则与类别，按实际所需证明上传。'),
           for (final p in requiredProofs) ...[
             gigParagraph('必需证明：$p'),
@@ -410,12 +476,12 @@ class _GigFormState extends State<_GigForm> {
       ];
   List<Widget> offerFields() => [
         if (gig != null)
-          supplyCard('本次商单', [
+          tradeSection('本次商单', [
             gigParagraph(gig!['title']),
             gigScopeFacts(gigMap(gig!['scope'])),
             tradeFact('需求方编号', gig!['buyer_party_id'])
           ]),
-        supplyCard('1 服务规格与数字人', [
+        tradeSection('1 服务规格与数字人', [
           select(
               '已发布服务规格',
               specId,
@@ -447,9 +513,11 @@ class _GigFormState extends State<_GigForm> {
                     avatarId = v;
                     consentId = null;
                   })),
-          supplyNote('没有公开人物目录。本栏只读取当前身份的实际数字人；缺少材料请先在有相应授权的网页办理。')
+          supplyNote('本栏只读取当前身份的实际数字人，不从公开目录擅自获取私人材料。'),
+          if (avatars.isEmpty)
+            tradeButton('管理本人数字人与授权', locked ? null : () => Navigator.pushNamed(context, '/my-humans'), outline: true)
         ]),
-        supplyCard('2 本人同意范围', [
+        tradeSection('2 本人同意范围', [
           select(
               '覆盖本次商业用途的本人同意',
               consentId,
@@ -475,7 +543,7 @@ class _GigFormState extends State<_GigForm> {
             supplyNote('没有覆盖本次数字人、商业用途、地区与完整期限的已审同意。不能用私人用途同意或已撤回记录替代。',
                 error: true)
         ]),
-        supplyCard('3 直接合作与佣金', [
+        tradeSection('3 直接合作与佣金', [
           select(
               '直接 MCN 合作',
               relationChoice,
@@ -487,12 +555,15 @@ class _GigFormState extends State<_GigForm> {
           if (relationChoice != null && relationChoice != 'NONE')
             for (final r in relations.where((r) => r.id == relationChoice)) ...[
               gigParagraph(r.data['terms']),
-              gigCommissionFacts(gigMap(r.data['commission'])),
-              supplyNote('以下比例须明确填写并与本合作原约定一致。')
+              gigCommissionFacts(gigMap(r.data['commission']),
+                  v5: r.data['v5_terms']),
+              supplyNote(modern && r.data['v5_terms'] == null
+                  ? '本合作是旧协议，双方须重新约定供给收益比例，不能直接用于新版商单。'
+                  : '按双方已确认的原合作比例办理。')
             ],
           ...commissionFields()
         ]),
-        supplyCard('4 完整约定与公开榜单', [
+        tradeSection('4 完整约定与公开榜单', [
           gigTextField(terms, '完整接单约定', lines: 5, enabled: !locked),
           CheckboxListTile(
               contentPadding: EdgeInsets.zero,
@@ -504,13 +575,22 @@ class _GigFormState extends State<_GigForm> {
         ]),
         evidenceFields('5 证明材料')
       ];
-  List<Widget> commissionFields() => [
-        gigTextField(platform, '平台费用（%）', max: 6, enabled: !locked),
-        gigTextField(mcn, 'MCN 分成（%）', max: 6, enabled: !locked),
-        supplyNote(
-            '请按本次实际约定填写，0–100%，最多两位小数。MCN 分成不超过平台费用；不引用合作时须明确填 0%。没有默认费率。')
-      ];
-  Widget evidenceFields(String heading) => supplyCard(heading, [
+  List<Widget> commissionFields() => modern
+      ? [
+          if (widget.kind == 'RELATION')
+            gigTextField(supplyShare, '机构占供给收益（%，10—30）',
+                max: 6, enabled: !locked),
+          supplyNote('新版商单平台费用22%；剩余78%为供给收益。机构默认占供给收益20%，须双方明确确认，可约定10%—30%。'),
+          if (widget.kind == 'OFFER')
+            supplyNote('机构比例读取已接受的新版合作协议；无机构则供给收益归艺人。协议缺失不能创建新商单。')
+        ]
+      : [
+          gigTextField(platform, '平台费用（%）', max: 6, enabled: !locked),
+          gigTextField(mcn, 'MCN 分成（%）', max: 6, enabled: !locked),
+          supplyNote(
+              '请按本次实际约定填写，0–100%，最多两位小数。MCN 分成不超过平台费用；不引用合作时须明确填 0%。没有默认费率。')
+        ];
+  Widget evidenceFields(String heading) => tradeSection(heading, [
         SupplyFiles(
             api: upload,
             purpose: 'RIGHTS_EVIDENCE',
@@ -520,17 +600,26 @@ class _GigFormState extends State<_GigForm> {
         supplyNote('至少一份当前身份的私有证明。仅用于本合作或约定，提交不会公开材料。')
       ]);
   List<Widget> relationFields() => [
-        supplyCard('1 当前 MCN 身份', [
+        tradeSection('1 当前 MCN 身份', [
           tradeFact('发起主体', api.owner()),
           if (!mcnActive) supplyNote('当前身份没有有效 MCN 服务授权，不能发送邀请。', error: true),
           supplyNote('MCN 能力须已获有效服务授权；不能在此自行批准。服务授权不代表有权代本人接受合作。')
         ]),
-        supplyCard('2 直接合作对象与范围', [
-          gigTextField(artist, '合作本人主体编号', max: 36, enabled: !locked),
+        tradeSection('2 直接合作对象与范围', [
+          select('选择公开展示的艺人', sourceListing, [
+            for (final r in relationArtists)
+              (r['listing_id'] as String, '${r['display_name']} · ${r['city']}')
+          ], (v) {
+            sourceListing = v;
+            artist.text = relationArtists
+                    .where((r) => r['listing_id'] == v)
+                    .firstOrNull?['artist_party_id'] ??
+                '';
+          }),
           tradeFact('范围', '商业用途'),
-          supplyNote('由对方提供完整主体编号。没有公开艺人目录，不推测昵称、资料或上下级关系。')
+          supplyNote('只列仍获本人授权公开展示的艺人，邀请后仍须本人接受，不替本人授权。')
         ]),
-        supplyCard('3 期间与排他', [
+        tradeSection('3 期间与排他', [
           timeField('合作开始', true),
           timeField('合作结束', false),
           select(
@@ -543,7 +632,7 @@ class _GigFormState extends State<_GigForm> {
               [('YES', '排他'), ('NO', '不排他')],
               (v) => setState(() => exclusive = v == 'YES'))
         ]),
-        supplyCard('4 条款与佣金', [
+        tradeSection('4 条款与佣金', [
           gigTextField(terms, '完整合作条款', lines: 5, enabled: !locked),
           ...commissionFields()
         ]),
@@ -558,15 +647,24 @@ class _GigFormState extends State<_GigForm> {
               ? '提交接单约定'
               : '发起直接合作',
       [
-        gigHeading(widget.kind == 'GIG'
-            ? '发布商业需求'
-            : widget.kind == 'OFFER'
-                ? '提交接单约定'
-                : '发起直接合作'),
+        if (widget.kind == 'RELATION') ...[
+          tradeHeading('发起直接合作', eyebrow: '邀请申请 / 对方本人确认', fontSize: 28),
+          supplyNote('按真实约定填写机构分成，不预设示例比例。只邀请当前可选的本人主体；一人一直接 MCN，不包含代签或多级分佣。'),
+        ] else
+          gigHeading(widget.kind == 'GIG' ? '发布商业需求' : '提交接单约定'),
+        tradeSection('本次需要准备', [
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            Chip(label: Text(widget.kind == 'GIG' ? '需求与类别' : '本人或机构身份')),
+            Chip(label: Text(widget.kind == 'RELATION' ? '合作范围与期间' : '用途与授权')),
+            const Chip(label: Text('条款与证明')),
+          ]),
+          const SizedBox(height: 12),
+          supplyNote('先选择服务器当前可用的材料，再核对完整内容。刷新不会使已失效的选项重新有效。'),
+        ]),
         if (busy) const LinearProgressIndicator(),
         if (error != null) supplyNote(error!, error: true),
         for (final p in widget.session.gigsPending)
-          supplyCard('有操作结果待核实', [
+          tradeSection('有操作结果待核实', [
             supplyNote('原内容、版本与请求依据仍保留，恢复前不能改写或离页。', error: true),
             tradeButton('恢复原请求核对',
                 busy ? null : () => finish(() => api.retry(p['path'])))

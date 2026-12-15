@@ -17,10 +17,12 @@ test('platform customization quote HTTP, story version and unique order transact
  const name=`jx_test_${process.pid}_${randomBytes(6).toString('hex')}`;
  const control=await mysql.createConnection({host:env.MYSQL_HOST,port:Number(env.MYSQL_PORT),user:env.MYSQL_USER,password:env.MYSQL_PASSWORD});let db,server;
  try{
-  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});await migrate(db);
+  await control.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin');db=await openDatabase({...env,MYSQL_DATABASE:name});const priorHistory=await require('./helpers/v3-history.cjs').beginHistory(db,env);t.after(()=>priorHistory.stopApis());
   const principals=new Map(),resolvePrincipal=async ctx=>principals.get(ctx),party=createPartyRepository(db,{resolvePrincipal}),stories=createCustomizationRepository(db,{resolvePrincipal});
   const people=[];for(const display_name of ['synthetic buyer','synthetic operator','synthetic merchant','synthetic reviewer','synthetic stranger']){const ctx={};principals.set(ctx,{subject_ref:'synthetic:'+key()});people.push({ctx,...await party.registerAccount(ctx,{display_name})});}
   const [buyer,operator,merchant,reviewer,stranger]=people;
+  await require('./helpers/trusted-identity.cjs').seedAdultIdentity(db,resolvePrincipal,buyer);
+  await require('./helpers/trusted-identity.cjs').seedAdultIdentity(db,resolvePrincipal,merchant); // Explicit normal platform merchant fixture.
   for(const action of ['CUSTOMIZATION_INTAKE','CUSTOMIZATION_TEMPLATE_PUBLISH'])await maintainOperatorGrant(db,{account_id:operator.account_id,action,enabled:true,expires_at:null,expected_version:0,authority_ref:'synthetic:version-tests',reason:'isolated transaction test only'});
   const template=await stories.publishTemplate(operator.ctx,{category_code:'synthetic',template_version:1,template_snapshot:{title:'合成故事',description:'仅验证事务，不是真实客户资料',fields:[{key:'story',label:'故事',type:'TEXT',required:true,max_length:1000}]},source_ref:'synthetic:version-test',operation_key:key()});
   const create=()=>stories.create(buyer.ctx,{party_id:buyer.personal_party_id,template_version_id:template.template_version_id,answers:{story:'合成内容第一版'},operation_key:key()});
@@ -46,12 +48,15 @@ test('platform customization quote HTTP, story version and unique order transact
   const financePolicy={model:'V5_SELF_OPERATED',platform_party_id:merchantOrg.party_id,rounding:'HALF_UP_PLATFORM_REMAINDER',rules:{version:'synthetic-finance-1',settlement_at:'2020-01-01T00:00:00.000Z',release_condition:'DELIVERY_ACCEPTED',terms:'合成比例，仅验算，不是正式成本或毛利',lines:[{line_id:'production',shares:[{party_id:merchant.personal_party_id,role:'PRODUCER',bps:6667},{party_id:merchantOrg.party_id,role:'PLATFORM',bps:3333}],deductions:[]}]}};
   const ruleId=key(),rule=createRuleContent({id:ruleId,rule_key:'customization.synthetic',version:'1',terms:{explicit:'Synthetic, no formal prices or rights',customization_finance:financePolicy}});
   await db.execute('INSERT INTO governance_rules(id,rule_key,version_label,content_json,effective_at,created_by,current_status) VALUES (?,?,?,?,?,?,?)',[ruleId,'customization.synthetic','1',JSON.stringify(rule),'2020-01-01 00:00:00',operator.account_id,'EFFECTIVE']);
-  let paidCalls=0;const fakeProviders=()=>({get:()=>({config:{provider:'ALIPAY',environment:'SANDBOX',merchant_party_id:merchantOrg.party_id,app_id:'synthetic',merchant_id:'synthetic',config_revision:1},assertReady:async()=>{},call:async()=>{paidCalls++;throw Error('External calls forbidden');}})});
+  let paidCalls=0;const fakeProviders=()=>({get:()=>({config:{provider:'ALIPAY',environment:'SANDBOX',merchant_party_id:merchantOrg.party_id,app_id:'SIMULATED_ONLY',merchant_id:'SIMULATED_ONLY',config_revision:1},assertReady:async()=>{},call:async()=>{paidCalls++;throw Error('External calls forbidden');}})});
   const trade=createTradeRepository(db,{resolvePrincipal,customizationMerchantPartyId:merchantOrg.party_id});
   server=createAccountApi({db,secret,tradeEnv:{CUSTOMIZATION_MERCHANT_PARTY_ID:merchantOrg.party_id,TRADE_REQUIRE_V5_PRODUCTS:'true'},tradeProvidersFactory:fakeProviders}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+  const historical=await priorHistory.openApi({secret,tradeEnv:{CUSTOMIZATION_MERCHANT_PARTY_ID:merchantOrg.party_id,TRADE_REQUIRE_V5_PRODUCTS:'true'},tradeProvidersFactory:fakeProviders});
+  const oldBase='http://127.0.0.1:'+historical.address().port+'/api/v1';
+  let legacyIssue=false;
   const base='http://127.0.0.1:'+server.address().port+'/api/v1',fixtures=[];
   async function http(method,url,p=buyer,body,acting=p.personal_party_id,version=null,op=key()){
-   const res=await fetch(base+url,{method,headers:{Authorization:'Bearer '+p.token,...(acting?{'X-Acting-Party':acting}:{}),...(body===undefined?{}:{'Content-Type':'application/json','Idempotency-Key':op}),...(version?{'If-Match':'"'+version+'"'}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+   const res=await fetch((legacyIssue?oldBase:base)+url,{method,headers:{Authorization:'Bearer '+p.token,...(acting?{'X-Acting-Party':acting}:{}),...(body===undefined?{}:{'Content-Type':'application/json','Idempotency-Key':op}),...(version?{'If-Match':'"'+version+'"'}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
    return {status:res.status,body:await res.json(),headers:res.headers};
   }
   function take(r,schema='TradeRecordResponse'){assert.equal(r.status,200,JSON.stringify(r.body));fixtures.push({schema,value:r.body});return r.body.data;}
@@ -59,6 +64,10 @@ test('platform customization quote HTTP, story version and unique order transact
   const review=q=>http('POST','/trade/records/'+q.id+'/reviews',reviewer,{decision:'APPROVED',reason:'合成报价独立复核'},null,q.object_version);
   const specification={version:'synthetic-1',service_tier:'隔离测试，不是真实商品',sample_seconds:23,final_seconds:119,revision_limit:2,deliverables:['合成测试文件'],terms:'仅供测试；不作为正式价格、权利或改稿承诺'};
   const spec=take(await review(take(await http('POST','/trade/specifications',merchant,{previous_spec_id:null,title:'合成定制',provider_party_id:merchantOrg.party_id,line_kind:'PRODUCTION',unit_minor:10001,currency:'CNY',specification,product_profile:{version:'V5',type:'PRIVATE_CUSTOMIZATION'}},merchantOrg.party_id))));
+  const principal=merchantOrg.party_id;
+  require('../src/modules/trade/commerce').registerSandbox(db,{...env,MYSQL_DATABASE:db.database,JX_PAYMENT_SIMULATOR_ENABLED:'true'},principal,
+    [{spec_id:spec.id,version:spec.object_version,type:'PRIVATE_CUSTOMIZATION',channels:['ALIPAY'],rights_approved:true,
+      provider_party_id:principal,seller_party_id:principal,payee_party_id:principal,responsible_party_id:principal}]);
   const quoteBody=r=>({buyer_party_id:buyer.personal_party_id,lines:[{line_id:'production',spec_id:spec.id,quantity:1}],installments:[['first','ORDER_ACCEPTED',3000],['interim','CUSTOMIZATION_INTERIM_CONFIRMED',6000],['last','FINAL_ACCEPTED',1001]].map(([key,trigger,amount_minor])=>({key,trigger,allocations:[{line_id:'production',amount_minor}],apple_product_id:null})),channel:'ALIPAY',transaction_model:'PLATFORM_PRINCIPAL',rule_id:ruleId,expires_at:new Date(Date.now()+3600000).toISOString(),payment_window_minutes:30,license_reservation_id:null,customization_source:source(r)});
   const quote=async r=>take(await http('POST','/trade/quotes',merchant,quoteBody(r),merchantOrg.party_id));
   const accept=(q,op=key())=>http('POST','/trade/quotes/'+q.id+'/acceptance',buyer,{quote_sha256:q.content_sha256},buyer.personal_party_id,q.object_version,op);
@@ -86,11 +95,11 @@ test('platform customization quote HTTP, story version and unique order transact
   await t.test('cutover rejects fresh legacy quote but preserves a pre-cutover quote, replay and frozen old order',async()=>{
    const body=quoteBody(await ready());delete body.customization_source;body.lines[0].spec_id=legacyPublished.id;
    body.installments=[{key:'old_full',trigger:'ORDER_ACCEPTED',allocations:[{line_id:'production',amount_minor:10001}],apple_product_id:null}];
-   const input={...body,party_id:merchantOrg.party_id,operation_key:key()},oldQuote=await trade.quote(merchant.ctx,input);
+   const input={...body,party_id:merchantOrg.party_id,operation_key:key()},oldQuote=await priorHistory.writer('trade/repository','createTradeRepository',{resolvePrincipal,customizationMerchantPartyId:principal}).quote(merchant.ctx,input);
    const strict=createTradeRepository(db,{resolvePrincipal,customizationMerchantPartyId:merchantOrg.party_id,requireV5Products:true});
    assert.equal((await strict.quote(merchant.ctx,input)).id,oldQuote.id);
    assert.equal(denied(await http('POST','/trade/quotes',merchant,body,merchantOrg.party_id),409).code,'PRODUCT_PROFILE_REQUIRED');
-   const approved=take(await review(oldQuote)),order=take(await accept(approved));
+   legacyIssue=true;const approved=take(await review(oldQuote)),order=take(await accept(approved));legacyIssue=false;
    assert.deepEqual(order.data.quote.installments,body.installments);assert.equal(order.data.quote.lines[0].product_profile,undefined);
    const before=structuredClone(order.data.contract);
    take(await review(await trade.createSpec(merchant.ctx,specInput({previous_spec_id:legacyPublished.id,product_profile:{version:'V5',type:'PRIVATE_CUSTOMIZATION'},unit_minor:20002}))));
@@ -102,7 +111,7 @@ test('platform customization quote HTTP, story version and unique order transact
    for(const type of ['MANUAL_SAMPLE','STOCK_VIDEO','COMMERCIAL','AUDITION']){
     const s=take(await review(await trade.createSpec(merchant.ctx,specInput({product_profile:{version:'V5',type},...(type==='STOCK_VIDEO'?{line_kind:'OTHER',specification:{version:'synthetic-stock-v1',stock_license:{scope:'PERSONAL_NONCOMMERCIAL',exclusive:false,territory:'WORLDWIDE',duration:'PERPETUAL',personal_social_sharing:true,acceptance_hours:72,aftercare_terms:'synthetic test'},terms:'synthetic test'}}:{})}))));
     const b=quoteBody(await ready());delete b.customization_source;b.lines[0].spec_id=s.id;
-    assert.equal(denied(await http('POST','/trade/quotes',merchant,b,merchantOrg.party_id),409).code,type==='MANUAL_SAMPLE'?'CUSTOMIZATION_SOURCE_REQUIRED':'PRODUCT_FLOW_NOT_IMPLEMENTED');
+    assert.equal(denied(await http('POST','/trade/quotes',merchant,b,merchantOrg.party_id),409).code,type==='MANUAL_SAMPLE'?'CUSTOMIZATION_SOURCE_REQUIRED':type==='COMMERCIAL'?'COMMERCIAL_SOURCE_REQUIRED':'PRODUCT_FLOW_NOT_IMPLEMENTED');
    }
   });
   await t.test('source only accepts explicit request, submission and digest; no mutable caller reference',()=>{
@@ -181,9 +190,12 @@ test('platform customization quote HTTP, story version and unique order transact
    assert.equal(take(await http('POST','/trade/quotes',merchant,body,merchantOrg.party_id,null,op)).id,q.id);
    denied(await http('POST','/trade/quotes',merchant,{...body,customization_source:null},merchantOrg.party_id),400);
   });
-  await t.test('new quote rejects old 30/40/30 plan, wrong transaction model and mismatched buyer without altering old trade rules',async()=>{
+  await t.test('self sale accepts the approved 30/40/30 plan, rejects an unbalanced plan, wrong transaction model and mismatched buyer without altering old trade rules',async()=>{
    const r=await ready(),body=quoteBody(r),old=structuredClone(body);old.installments[1].allocations[0].amount_minor=4000;old.installments[2].allocations[0].amount_minor=3001;
-   assert.equal(denied(await http('POST','/trade/quotes',merchant,old,merchantOrg.party_id),400).code,'CUSTOMIZATION_PAYMENT_PLAN_INVALID');
+   const modern=take(await http('POST','/trade/quotes',merchant,old,merchantOrg.party_id));
+   assert.deepEqual(modern.data.installments,old.installments);
+   old.installments[1].allocations[0].amount_minor++;
+   denied(await http('POST','/trade/quotes',merchant,old,merchantOrg.party_id),400);
    denied(await http('POST','/trade/quotes',merchant,{...body,transaction_model:'DIRECT_SUPPLIER'},merchantOrg.party_id),400);
    denied(await http('POST','/trade/quotes',merchant,{...body,buyer_party_id:stranger.personal_party_id},merchantOrg.party_id),404);
   });
@@ -229,6 +241,8 @@ test('platform customization quote HTTP, story version and unique order transact
   // Synthetic metadata only; no real signature, bank proof, provider payment or stored private document.
   await db.execute("INSERT INTO supply_assets(id,owner_party_id,created_by,operation_hash,object_key,purpose,media_type,byte_size,content_sha256,current_status) VALUES (?,?,?,?,?,'RIGHTS_EVIDENCE','text/plain',1,?,'READY')",[evidenceId,merchantOrg.party_id,merchant.account_id,digest(key()),'synthetic:'+key(),digest('synthetic')]);
   const agreementBody=o=>({source_type:'ORDER',source_id:o.id,previous_agreement_id:null,environment:'SANDBOX',rule_id:ruleId,rules:o.data.quote.customization_finance.rules,evidence_asset_id:evidenceId});
+  // Preserve pre-V3 automatic allocation tests exclusively as migration inputs.
+  legacyIssue=true;
   await t.test('customization quote refuses missing or mismatched approved finance terms without defaults',async()=>{
    const otherRule=key(),content=createRuleContent({id:otherRule,rule_key:'synthetic.no-finance',version:'1',terms:{note:'no formal cost terms'}});
    await db.execute('INSERT INTO governance_rules(id,rule_key,version_label,content_json,effective_at,created_by,current_status) VALUES (?,?,?,?,?,?,?)',[otherRule,'synthetic.no-finance','1',JSON.stringify(content),'2020-01-01 00:00:00',operator.account_id,'EFFECTIVE']);
@@ -272,6 +286,14 @@ test('platform customization quote HTTP, story version and unique order transact
    assert.equal(denied(await http('POST','/trade/payments',buyer,{order_id:order.id,installment_key:'first'}),409).code,'CUSTOMIZATION_PAYMENT_RULES_PENDING');
   });
   assert.equal(paidCalls,0);
+  legacyIssue=false;
+  assert.ok(await priorHistory.upgrade()>0);
+  await t.test('V3 approved self-operated order creates no automatic split',async()=>{
+   const q=take(await review(await quote(await ready()))),order=take(await accept(q));
+   assert.equal(order.data.quote.commerce.mode,'SELF_OPERATED');
+   assert.equal(order.data.quote.customization_finance,undefined);
+   assert.equal(denied(await http('POST','/finance/agreements',merchant,{...agreementBody({id:order.id,data:{quote:{customization_finance:financePolicy}}})},merchantOrg.party_id),409).code,'NEW_SETTLEMENT_DISABLED');
+  });
   const output=path.resolve(__dirname,'../../../..','.local/customization-quote-http-fixtures.json');await fs.mkdir(path.dirname(output),{recursive:true});await fs.writeFile(output,JSON.stringify({synthetic_only:true,cases:fixtures},null,2));
  }finally{if(server)await new Promise(r=>{server.close(r);server.closeAllConnections();});if(db)await db.close();await control.query('DROP DATABASE '+mysql.escapeId(name));await control.end();}
 });

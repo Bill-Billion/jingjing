@@ -1,3 +1,4 @@
+import 'package:jingjingshangri_app/account/account_api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +9,7 @@ import 'package:jingjingshangri_app/notices/notices_pages.dart';
 import 'package:jingjingshangri_app/pages/login/login_page.dart';
 import 'package:jingjingshangri_app/stock/stock_pages.dart';
 import 'account/fake_account_api.dart';
+import 'artists/artists_fixtures.dart' show publicMediaData;
 import 'catalog_editorial_restore_test.dart' show publicListing;
 import 'notices/notices_test.dart'
     show noticeId, noticeData, noticeRecord, submissionId;
@@ -169,9 +171,14 @@ void main() {
 
   testWidgets('公开艺人详情在身份切换后不重显旧目录快照', (t) async {
     final adapter = FakeAccountAdapter(
-        handler: (request) => request.path.endsWith('/content')
-            ? ResponseBody.fromBytes([1, 2, 3], 200)
-            : FakeAccountAdapter().defaultReply(request));
+        handler: (request) => request.path ==
+                '/api/v1/artists/catalog/${publicListing()['listing_id']}'
+            ? envelope(publicListing())
+            : request.path.endsWith('/media')
+                ? envelope(publicMediaData(primary: null))
+                : request.path.endsWith('/content')
+                    ? ResponseBody.fromBytes([1, 2, 3], 200)
+                    : FakeAccountAdapter().defaultReply(request));
     final session = (await t.runAsync(() => buyerSession(adapter)))!;
     await host(
         t,
@@ -240,10 +247,10 @@ void main() {
 
   testWidgets('作品重读新报价后必须重新确认本版许可', (t) async {
     var changed = false;
-    final adapter = FakeAccountAdapter(handler: (request) {
+    final adapter = _JointAdapter(handler: (request) {
       if (request.path == '/api/v1/stock/catalog/$stockId') {
         return envelope({
-          ...stockOffer(),
+          ..._approvedOffer(),
           if (changed) 'unit_minor': 3901,
           if (changed) 'object_version': 4,
           if (changed) 'offer_sha256': 'd' * 64,
@@ -271,11 +278,11 @@ void main() {
 
   testWidgets('购买确认遇到报价变化展示重核状态且不创建旧价订单', (t) async {
     var reads = 0;
-    final adapter = FakeAccountAdapter(handler: (request) {
+    final adapter = _JointAdapter(handler: (request) {
       if (request.path == '/api/v1/stock/catalog/$stockId') {
         reads++;
         return envelope({
-          ...stockOffer(),
+          ..._approvedOffer(),
           if (reads > 1) 'offer_sha256': 'd' * 64,
         });
       }
@@ -283,13 +290,27 @@ void main() {
     });
     final session = (await t.runAsync(() => buyerSession(adapter)))!;
     await host(t, session, const StockPage(mode: 'video', id: stockId));
-    await reveal(t, find.byType(CheckboxListTile));
-    await t.tap(find.byType(CheckboxListTile));
-    await reveal(t, find.text('确认本版购买并查看原订单'));
-    await t.tap(find.text('确认本版购买并查看原订单'));
+    final buy = find.widgetWithText(FilledButton, '立即购买');
+    final consent = find.byType(CheckboxListTile);
+    expect(t.widget<FilledButton>(buy).onPressed, isNull);
+    await reveal(t, consent);
+    await t.tap(consent.hitTestable());
     await frames(t);
-    await t.tap(find.text('确认办理'));
+    expect(t.widget<CheckboxListTile>(consent).value, isTrue);
+    expect(t.widget<FilledButton>(buy).onPressed, isNotNull);
+    expect(reads, 1);
+    await t.tap(buy.hitTestable());
     await frames(t);
+    final confirmation = find.widgetWithText(AlertDialog, '按本版许可购买');
+    expect(confirmation, findsOneWidget);
+    expect(reads, 1);
+    await t.tap(find.descendant(
+        of: confirmation, matching: find.text('确认办理')).hitTestable());
+    await frames(t);
+    expect(reads, 2, reason: '确认后必须重新读取同一商品的当前报价');
+    final offerReads = adapter.requests.where(
+        (r) => r.method == 'GET' && r.path == '/api/v1/stock/catalog/$stockId');
+    expect(offerReads, hasLength(2));
     await reveal(t, find.text('重新确认本版许可'));
     expect(find.text('合成现货作品'), findsNothing);
     await reveal(t, find.byType(CheckboxListTile));
@@ -298,14 +319,15 @@ void main() {
     expect(t.widget<CheckboxListTile>(find.byType(CheckboxListTile)).onChanged,
         isNull);
     expect(
-        adapter.requests.where((r) => r.path.endsWith('/checkout')), isEmpty);
+        adapter.requests.where((r) =>
+            r.method == 'POST' && r.path == '/api/v1/stock/checkout'), isEmpty);
     expect(t.takeException(), isNull);
   });
 
   testWidgets('作品预览撤权清空报价和许可勾选，重读后须重新确认', (t) async {
-    final adapter = FakeAccountAdapter(handler: (request) {
+    final adapter = _JointAdapter(handler: (request) {
       if (request.path == '/api/v1/stock/catalog/$stockId') {
-        return envelope(stockOffer());
+        return envelope(_approvedOffer());
       }
       if (request.path == '/api/v1/stock/catalog/$stockId/preview') {
         return envelope({'code': 'STOCK_RIGHTS_HOLD'},
@@ -316,25 +338,60 @@ void main() {
     final session = (await t.runAsync(() => buyerSession(adapter)))!;
     await host(t, session, const StockPage(mode: 'video', id: stockId));
     final consent = find.byType(CheckboxListTile);
+    final buy = find.widgetWithText(FilledButton, '立即购买');
+    final recoverBuy = find.widgetWithText(FilledButton, '恢复原购买请求');
+    expect(buy, findsOneWidget);
+    expect(t.widget<FilledButton>(buy).onPressed, isNull);
+    expect(recoverBuy, findsNothing);
     await reveal(t, consent);
     await t.tap(consent);
     await frames(t);
     expect(t.widget<CheckboxListTile>(consent).value, isTrue);
+    expect(t.widget<FilledButton>(buy).onPressed, isNotNull);
     await reveal(t, find.text('读取已审预览'));
     await t.tap(find.text('读取已审预览'));
     await frames(t);
     expect(find.text('合成现货作品'), findsNothing);
     expect(find.byType(CheckboxListTile), findsNothing);
-    expect(find.text('确认本版购买并查看原订单'), findsNothing);
+    expect(buy, findsNothing);
+    expect(recoverBuy, findsNothing);
+    expect(adapter.requests.where((r) =>
+        r.method == 'GET' &&
+        r.path == '/api/v1/stock/catalog/$stockId/preview'), hasLength(1));
     await reveal(t, find.text('重新读取本页'));
     await t.tap(find.text('重新读取本页'));
     await frames(t);
     expect(find.text('合成现货作品'), findsOneWidget);
     await reveal(t, consent);
-    expect(t.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
-        isFalse);
+    expect(t.widget<CheckboxListTile>(consent).value, isFalse);
+    expect(t.widget<FilledButton>(buy).onPressed, isNull);
+    expect(recoverBuy, findsNothing);
     expect(
         adapter.requests.where((r) => r.path.endsWith('/checkout')), isEmpty);
     expect(t.takeException(), isNull);
   });
 }
+
+class _JointApi extends AccountApi {
+  _JointApi({required super.dio});
+  @override
+  bool get isolatedStockCheckout => isolatedCommerce;
+}
+
+class _JointAdapter extends FakeAccountAdapter {
+  _JointAdapter({required super.handler});
+  @override
+  AccountApi createApi() => _JointApi(
+    dio: Dio(BaseOptions(baseUrl: 'http://127.0.0.1:54418', validateStatus: (_) => true))
+      ..httpClientAdapter = this,
+  );
+}
+
+Map<String, dynamic> _approvedOffer() => {
+  ...stockOffer(),
+  'commerce': {
+    'mode': 'SELF_OPERATED', 'simulation': true,
+    'responsible_party_id': orgId, 'payee_party_id': orgId,
+    'channels': ['ALIPAY'],
+  },
+};

@@ -1,0 +1,186 @@
+[
+  {
+    "id": "r01-03-baseline",
+    "observed": {
+      "tests": 16,
+      "suites": 0,
+      "pass": 10,
+      "fail": 6,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "first_indicator": {
+      "ERR_ASSERTION": 5,
+      "SUBTESTS": 1
+    },
+    "failures": [
+      {
+        "test": "credit 10000 cents exchanges for exactly 12000 points, once",
+        "location": "redemption-fixed-denominations.integration.test.cjs:29:12",
+        "observed": "ERR_ASSERTION"
+      },
+      {
+        "test": "credit 20000 cents exchanges for exactly 24000 points, once",
+        "location": "redemption-fixed-denominations.integration.test.cjs:29:12",
+        "observed": "ERR_ASSERTION"
+      },
+      {
+        "test": "credit 50000 cents exchanges for exactly 60000 points, once",
+        "location": "redemption-fixed-denominations.integration.test.cjs:29:12",
+        "observed": "ERR_ASSERTION"
+      },
+      {
+        "test": "remaining fixed production-credit denominations through actual HTTP",
+        "location": "redemption-fixed-denominations.integration.test.cjs:4:1",
+        "observed": "SUBTESTS"
+      },
+      {
+        "test": "external cancellation counts verified allocation only, and never fabricates a channel refund",
+        "location": "v3-contract-cancellation.test.cjs:38:1",
+        "observed": "ERR_ASSERTION"
+      },
+      {
+        "test": "a pending external payment cannot be resolved as zero received",
+        "location": "v3-contract-cancellation.test.cjs:48:1",
+        "observed": "ERR_ASSERTION"
+      }
+    ]
+  },
+  {
+    "id": "s3-final-target",
+    "observed": {
+      "tests": 45,
+      "suites": 0,
+      "pass": 41,
+      "fail": 4,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "first_indicator": {
+      "PAYMENT_MERCHANT_MISMATCH": 3,
+      "SUBTESTS": 1
+    },
+    "failures": [
+      {
+        "test": "payment already in flight when cancellation occurs becomes refund obligation after trusted late receipt",
+        "location": "customization-delivery.integration.test.cjs:82:10",
+        "observed": "PAYMENT_MERCHANT_MISMATCH"
+      },
+      {
+        "test": "prepared manual payment is rechecked at dispatch after pause, then recovers without duplicate dispatch",
+        "location": "customization-delivery.integration.test.cjs:157:10",
+        "observed": "PAYMENT_MERCHANT_MISMATCH"
+      },
+      {
+        "test": "prepared amendment cannot dispatch after original case cancellation; trusted late receipts remain accountable",
+        "location": "customization-delivery.integration.test.cjs:170:10",
+        "observed": "PAYMENT_MERCHANT_MISMATCH"
+      },
+      {
+        "test": "V5 customization actual HTTP: paid manual production, receipts, changes and refunds",
+        "location": "customization-delivery.integration.test.cjs:6:1",
+        "observed": "SUBTESTS"
+      }
+    ]
+  },
+  {
+    "id": "r02-cross",
+    "observed": {
+      "tests": 8,
+      "suites": 0,
+      "pass": 2,
+      "fail": 6,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "first_indicator": {
+      "MISSING_OBJECT": 2,
+      "PAYMENT_SOURCE_UNVERIFIED": 1,
+      "ERR_ASSERTION": 1,
+      "STOCK_CASE_NOT_ALLOWED": 1,
+      "SUBTESTS": 1
+    },
+    "failures": [
+      {
+        "test": "expired membership still spends existing funds and actual stock acceptance establishes the original earning",
+        "location": "wallet-cross-period.integration.test.cjs:9:33",
+        "observed": "PAYMENT_SOURCE_UNVERIFIED"
+      },
+      {
+        "test": "actual accepted consumption matures and a later recharge restores membership without buying growth",
+        "location": "wallet-cross-period.integration.test.cjs:9:33",
+        "observed": "ERR_ASSERTION"
+      },
+      {
+        "test": "unsent refund cancellation releases its hold; unknown result keeps it until original-route receipt settles once",
+        "location": "wallet-cross-period.integration.test.cjs:9:33",
+        "observed": "MISSING_OBJECT"
+      },
+      {
+        "test": "refund of the same accepted purchase restores its original recharge lot and reverses only its consumption growth",
+        "location": "wallet-cross-period.integration.test.cjs:9:33",
+        "observed": "STOCK_CASE_NOT_ALLOWED"
+      },
+      {
+        "test": "a later recharge restores one year from its own receipt while original rules and settled refunds stay unchanged",
+        "location": "wallet-cross-period.integration.test.cjs:9:33",
+        "observed": "MISSING_OBJECT"
+      },
+      {
+        "test": "one wallet keeps original recharge lots through renewal, expiry, spending and original-route refunds",
+        "location": "wallet-cross-period.integration.test.cjs:5:1",
+        "observed": "SUBTESTS"
+      }
+    ]
+  },
+  {
+    "id": "flutter-full",
+    "failed": [
+      "test/plaza_subpages_recovery_test.dart: 作品重读新报价后必须重新确认本版许可 [E]",
+      "test/plaza_subpages_recovery_test.dart: 购买确认遇到报价变化展示重核状态且不创建旧价订单 [E]",
+      "test/plaza_subpages_recovery_test.dart: 作品预览撤权清空报价和许可勾选，重读后须重新确认 [E]",
+      "test/production/production_widgets_test.dart: 订单展示真实当前阶段，只有全部制作明细当前样片已确认才衔接付款 [E]",
+      "test/trade/trade_widgets_test.dart: 订单汇总不把测试渠道记账当成真实到账 [E]",
+      "test/wallet/wallet_test.dart: 账本保留原资金边界和旧用途标志，余额与预留必须整数对平 [E]"
+    ]
+  },
+  {
+    "id": "server-full",
+    "observed": {
+      "tests": 998,
+      "suites": 0,
+      "pass": 614,
+      "fail": 375,
+      "cancelled": 0,
+      "skipped": 9,
+      "todo": 0
+    },
+    "first_indicator": {
+      "ENV_CONNECTION": 121,
+      "SELF_SALE_NOT_APPROVED": 89,
+      "MISSING_OBJECT": 78,
+      "AUDITION_CHECKOUT_CHANGED": 22,
+      "ERR_ASSERTION": 21,
+      "SUBTESTS": 17,
+      "CHAMPIONSHIP_CONTRACT_RATE_MISMATCH": 5,
+      "LEGACY_SQLITE_DISABLED": 3,
+      "ARTIST_HOSTING_REQUIRED": 3,
+      "ERR_TEST_FAILURE": 3,
+      "NEW_REFERRAL_DISABLED": 2,
+      "INVALID_PAYMENT_CHANNEL": 2,
+      "ARTIST_FIRST_CREATION_ALREADY_RESERVED": 1,
+      "ARTIST_PARTY_FORBIDDEN": 1,
+      "AUDITION_TRAVEL_NOT_ALLOWED": 1,
+      "HTTP_OR_VALUE_409_EXPECTED_200": 1,
+      "AUDITION_DELIVERY_REQUIRED": 1,
+      "AUDITION_DELIVERY_REVIEW_REQUIRED": 1,
+      "ENOENT": 1,
+      "PROJECT_CONFIRMATIONS_REQUIRED": 1,
+      "COMMISSIONS": 1
+    },
+    "failures": "首轮环境故障保留本机原件及 checks 摘要，另见完整复跑索引。"
+  }
+]

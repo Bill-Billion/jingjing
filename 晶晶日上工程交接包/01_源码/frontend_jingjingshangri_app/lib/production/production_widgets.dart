@@ -79,11 +79,11 @@ String productionVersionTitle(ProductionRecord version) =>
 String productionVersionState(
         ProductionRecord version, ProductionRecord project) =>
     !version.current(project)
-        ? '历史版本，当前确认已失效'
+        ? '历史版本，不能作为当前确认对象'
         : version.accepted(project)
             ? '本版已确认'
             : version.status == 'APPROVED'
-                ? '审核通过，等待你确认'
+                ? '审核通过，等待买方负责人确认'
                 : productionStatuses[version.status]!;
 Widget productionSpecification(ProductionRecord p) => supplyCard('原约定', [
       tradeFact('档位 / 版本',
@@ -181,7 +181,7 @@ Widget productionCurrentTasks(
                     ? '本次未读取到交付指定版本，请从正式交付记录核对。'
                     : !receiptVersion.current(project)
                         ? '交付指向历史版本；旧版收讫不代表当前版本已收讫。'
-                        : receipt['started_at'] != null
+                        : receipt['notified_at'] != null
                             ? '该正式版本已明确收讫；版本验收仍另行核对。'
                             : receipt['view_observed_at'] == null
                                 ? '先真实打开本次正式版本，再核对通知与明确收讫。'
@@ -191,7 +191,7 @@ Widget productionCurrentTasks(
           '原订单款项',
           order == null
               ? '请由买方或商户负责人核对原订单，当前未读取款项记录。'
-              : '${tradeStatuses[order.status]}；已核实收款 ${tradeMoney(order.data['financial']['received_minor'])}，退款 ${tradeMoney(order.data['financial']['refunded_minor'])}。'),
+              : '${tradeStatuses[order.status]}；订单记账收款 ${tradeMoney(order.data['financial']['received_minor'])}，记账退款 ${tradeMoney(order.data['financial']['refunded_minor'])}。'),
       supplyNote('最终原片每次下载仍须重新核验当前版本、财务状态与有效权利。'),
     ]),
   ]);
@@ -208,16 +208,20 @@ Widget productionProgressStep(ProductionRecord project, String stage) {
         Container(
             width: 24,
             height: 24,
-            color: accepted
-                ? AccountTheme.text
-                : current != null
-                    ? AccountTheme.vermilion
-                    : AccountTheme.border,
+            decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: accepted
+                    ? AccountTheme.accent
+                    : current != null
+                        ? AccountTheme.selectedSurface
+                        : AccountTheme.surface,
+                border: Border.all(color: current != null
+                    ? AccountTheme.accent : AccountTheme.border)),
             child: Icon(accepted ? Icons.check : Icons.circle,
                 size: accepted ? 18 : 4,
-                color: current != null
-                    ? AccountTheme.canvas
-                    : AccountTheme.muted)),
+                color: accepted
+                    ? AccountTheme.onAccent
+                    : current != null ? AccountTheme.accent : AccountTheme.muted)),
         const SizedBox(width: 12),
         Expanded(
             child:
@@ -228,7 +232,7 @@ Widget productionProgressStep(ProductionRecord project, String stage) {
           const SizedBox(height: 4),
           Text(
               current == null
-                  ? '未开始'
+                  ? '尚无已提交版本'
                   : accepted
                       ? '当前版本已确认'
                       : '当前版本待审阅',

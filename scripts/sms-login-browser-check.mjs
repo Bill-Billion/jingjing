@@ -1,5 +1,6 @@
 // Existing Vue pages + actual SMS adapter + isolated HTTP/MySQL; synthetic HTTPS only.
 import assert from 'node:assert/strict'
+import { WORKSPACE_ENTRY_COUNT, WORKSPACE_CATEGORY_COUNT, assertRechargeRefundNavigation } from './workspace-navigation-check.mjs'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
@@ -36,9 +37,19 @@ try {
  await page.getByText('手机号或验证码不正确',{exact:false}).first().waitFor()
  check('错误验证码不能进入已登录页面',new URL(page.url()).pathname==='/login')
  await page.getByTestId('code-input').fill(code);await page.getByTestId('submit-login').click();await page.waitForURL('**/workspace')
- const menu=page.getByRole('button',{name:/^工作区导航/});await menu.click()
+ const navigation=page.locator('.workspace-nav'),parent=navigation.getByRole('button',{name:'账号与个人服务',exact:true}),accountLink=navigation.getByRole('link',{name:'账号与机构',exact:true})
  const identity=page.locator('.identity').first();await identity.waitFor({state:'visible'});await identity.click({trial:true})
- check('正确验证码经过实际后端校验，展开手机导航后本人身份可见且可选择',await menu.getAttribute('aria-expanded')==='true'&&await identity.isVisible()&&await identity.isEnabled())
+ check('正确验证码经过实际后端校验，身份直接可见且可选择',await identity.isVisible()&&await identity.isEnabled())
+ assert.equal(await navigation.locator('a').count(),WORKSPACE_ENTRY_COUNT)
+ assert.equal(await navigation.locator('.workspace-nav-parent').count(),WORKSPACE_CATEGORY_COUNT)
+ await assertRechargeRefundNavigation(navigation,page)
+ check('充值退款核验与任务只在财务与运营分类出现一次',true)
+ for(const href of ['/guardians/records','/infringement/cases','/handover/orders','/licensing/procurement-events','/licensing/royalty-statements','/licensing/reviews/procurement-events','/licensing/reviews/royalty-statements'])assert.equal(await navigation.locator('a[href="'+href+'"]').count(),1)
+ await page.getByRole('button',{name:'全部收起',exact:true}).click();await accountLink.waitFor({state:'hidden'});await parent.click();await accountLink.waitFor({state:'visible'})
+ check('手机父级分类可展开子入口',await parent.getAttribute('aria-expanded')==='true'&&await accountLink.isVisible())
+ await parent.press('Enter');await accountLink.waitFor({state:'hidden'})
+ check('回车可收起分类且焦点保留，身份仍可选择',await parent.getAttribute('aria-expanded')==='false'&&await parent.evaluate(el=>el===document.activeElement)&&await navigation.isVisible()&&await identity.isVisible())
+ await identity.click({trial:true})
  await page.screenshot({path:resolve(dir,'login-success-mobile.png'),fullPage:true})
  check('手机宽度不横向溢出',await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  await page.getByRole('button',{name:'退出登录',exact:true}).click();await page.locator('.el-message-box').getByRole('button',{name:'退出',exact:true}).click();await page.waitForURL('**/login')

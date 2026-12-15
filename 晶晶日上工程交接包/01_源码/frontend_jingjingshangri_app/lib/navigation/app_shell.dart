@@ -4,11 +4,21 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../account/account_session.dart';
 import '../account/account_theme.dart';
+import '../wallet/wallet_api.dart';
+import '../wallet/wallet_models.dart';
+import '../stock/v5_support.dart';
 import '../auditions/auditions_pages.dart';
 import '../notices/notices_pages.dart';
+import '../operations/identity_notifications.dart';
 import '../plaza/plaza_pages.dart';
-import '../widgets/editorial_icons.dart';
 import 'package:flutter/services.dart';
+
+// Local 05 palette from Figma 4016:6960; shared navigation stays unchanged.
+const _mineCanvas = Color(0xff101513);
+const _mineSurface = Color(0xff1c2420);
+const _mineText = Color(0xfff2f5ef);
+const _mineMuted = Color(0xffa5aea8);
+const _mineBorder = Color(0xff34403a);
 
 /// Keep the current tab address without replacing the mounted shell. Child
 /// routes still use ordinary Material routes and return to this updated address.
@@ -52,7 +62,6 @@ class _AppShellState extends State<AppShell> {
   late int _selected = widget.initialTab.clamp(0, 4);
   final _visited = <int>{};
   String _city = '';
-  int _messageChannel = 0;
   (int, String?, String?)? _sessionContext;
   static const _labels = ['广场', '试镜', '通告', '消息', '我的'];
   static const _routes = [
@@ -62,13 +71,17 @@ class _AppShellState extends State<AppShell> {
     '/messages',
     '/my'
   ];
-  static const _icons = [
-    EditorialIcons.house,
-    EditorialIcons.film,
-    EditorialIcons.document,
-    EditorialIcons.chatDotRound,
-    EditorialIcons.user,
-  ];
+  static const _iconNames = ['square', 'audition', 'notices', 'messages', 'my'];
+
+  Widget _tabIcon(int index, {bool selected = false}) {
+    final suffix = selected ? '_selected' : '';
+    return Image.asset(
+      'assets/navigation/${_iconNames[index]}$suffix.png',
+      width: 44,
+      height: 44,
+      excludeFromSemantics: true,
+    );
+  }
 
   void _select(int index) {
     if (index != _selected) {
@@ -104,14 +117,14 @@ class _AppShellState extends State<AppShell> {
   Widget _entry(
           String title, String description, IconData icon, VoidCallback open) =>
       Material(
-          color: AccountTheme.canvas,
+          color: AccountTheme.surface,
+          borderRadius: BorderRadius.circular(20),
           child: InkWell(
+              borderRadius: BorderRadius.circular(20),
               onTap: open,
               child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                decoration: const BoxDecoration(
-                    border:
-                        Border(bottom: BorderSide(color: AccountTheme.border))),
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(16),
                 child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -135,7 +148,7 @@ class _AppShellState extends State<AppShell> {
                           ])),
                       const SizedBox(width: 16),
                       const Icon(Icons.north_east,
-                          size: 20, color: AccountTheme.text),
+                          size: 20, color: AccountTheme.accent),
                     ]),
               )));
 
@@ -160,10 +173,6 @@ class _AppShellState extends State<AppShell> {
             () => _open('/notices/new')),
         _entry('我的通告与投稿', '逐项查看发布、投稿、合作意向和客服处理。', Icons.inbox_outlined,
             () => _open('/notices/records?kind=SUBMISSION')),
-        _entry('公开项目与角色', '查看当前公开项目与可申请角色。', Icons.movie_filter_outlined,
-            () => _open('/projects/catalogue')),
-        _entry('商业委托', '按实际资格提交或处理商单提案。', Icons.work_outline,
-            () => _open('/gigs')),
       ];
 
   Widget supplyBusinessIntro(String title, String description) => Padding(
@@ -181,84 +190,77 @@ class _AppShellState extends State<AppShell> {
           const SizedBox(height: 12),
           Text(session.authNotice ?? '登录后选择办事身份，管理自己的资料与合同。',
               style: const TextStyle(
-                  fontSize: 14, color: AccountTheme.muted, height: 1.6)),
+                  fontSize: 14, color: _mineMuted, height: 1.6)),
           const SizedBox(height: 20),
           FilledButton(
               onPressed: () => _open('/login'), child: const Text('手机号登录')),
           const SizedBox(height: 24),
         ] else ...[
           Container(
-              color: AccountTheme.text,
-              padding: const EdgeInsets.fromLTRB(20, 22, 16, 22),
-              child:
-                  Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                const Text('我',
-                    style: TextStyle(
-                        fontFamily: AccountTheme.serif,
-                        color: AccountTheme.canvas,
-                        fontSize: 104,
-                        fontWeight: FontWeight.w900,
-                        height: 1.15)),
-                const SizedBox(width: 20),
-                Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text(session.account?['display_name'] ?? '我的账号',
-                          style: const TextStyle(
-                              color: AccountTheme.canvas,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 8),
-                      const Text('把每一次出场，留成作品。',
-                          style: TextStyle(
-                              color: AccountTheme.canvas,
-                              fontSize: 11,
-                              height: 1.7)),
-                    ])),
+            color: _mineSurface,
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Container(
+                    width: 56, height: 56,
+                    decoration: BoxDecoration(
+                        color: AccountTheme.selectedSurface,
+                        borderRadius: BorderRadius.circular(12)),
+                    child: const Icon(Icons.person_outline,
+                        size: 32, color: _mineText)),
+                const SizedBox(width: 10),
+                Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(session.account?['display_name'] ?? '我的账号',
+                      style: const TextStyle(fontSize: 20, height: 1.4,
+                          color: _mineText, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  const Text('认证与成长以本人记录为准',
+                      style: TextStyle(fontSize: 11, color: _mineMuted)),
+                ])),
                 IconButton(
                     tooltip: '复制账号编号',
                     onPressed: () => Clipboard.setData(
                         ClipboardData(text: session.account?['id'] ?? '')),
-                    icon: const Icon(Icons.copy_outlined,
-                        size: 18, color: AccountTheme.canvas)),
-              ])),
-          Card(
-              child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(children: [
-                    const Icon(Icons.badge_outlined,
-                        size: 32, color: AccountTheme.accent),
-                    const SizedBox(width: 12),
-                    Expanded(
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                          const Text('当前操作身份',
-                              style: TextStyle(
-                                  fontSize: 12, color: AccountTheme.muted)),
-                          const SizedBox(height: 6),
-                          Text(session.party?['display_name'] ?? '尚未选择办事身份',
-                              style: const TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.w600)),
-                        ])),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                        onPressed: () => _open('/account'),
-                        child: const Text('切换身份')),
-                  ]))),
+                    icon: const Icon(Icons.copy_outlined, size: 18)),
+              ]),
+              const SizedBox(height: 10),
+              TextButton(
+                  style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 32),
+                      alignment: Alignment.centerLeft,
+                      foregroundColor: _mineText),
+                  onPressed: () => _open('/account'),
+                  child: const Text('个人资料与身份 ↗')),
+              Row(children: [
+                Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('当前身份 · ${session.party?['display_name'] ?? '尚未选择办事身份'}',
+                      style: const TextStyle(fontSize: 12, color: _mineMuted)),
+                  if (session.party != null)
+                    Text(session.party?['kind'] == 'PERSON' ? '个人本人'
+                        : session.isOwner ? '机构负责人' : '机构成员',
+                        style: const TextStyle(fontSize: 12, color: _mineMuted)),
+                ])),
+                TextButton(onPressed: () => _open('/account'),
+                    child: const Text('切换身份')),
+              ]),
+            ]),
+          ),
         ],
         Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _myDirectory()),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: _myDirectory(session)),
       ];
 
-  Widget _myDirectory() {
+  Widget _myDirectory(AccountSession session) {
     final groups = <(String, String, List<(String, String)>)>[
       (
         '业务与作品',
         '订单 · 出品参演 · 已购作品',
         [
+          ('合同、作品与收入目录', '/library'),
           ('我的故事与草稿', '/customization'),
           ('发起制作需求', '/customization/new'),
           ('订单与付款', '/orders'),
@@ -268,79 +270,85 @@ class _AppShellState extends State<AppShell> {
           ('我购买的现成视频', '/stock/purchases'),
           ('参演条款与会签', '/projects/participation'),
           ('独立发行收入约定', '/projects/income'),
-          ('合同与原约定', '/contract'),
+          ('合同与原约定', '/library?section=contracts'),
+          ('多人共创', '/cocreation'),
+          ('我的许可办理', '/licensing'),
+          ('我的许可项目', '/licensing?kind=PROJECT'),
+          ('我的预约', '/auditions/bookings'),
+          ('我的通告与投稿', '/notices/records?kind=SUBMISSION'),
         ]
       ),
       (
         '艺人与商品',
         '我的艺人 · 数字人 · 视频 · 试镜设置',
         [
+          ('管理我的艺人', '/artists'),
           ('数字人资料', '/my-humans'),
           ('我的现成作品上架', '/stock/listings'),
           ('试镜服务与接单', '/auditions/offers'),
           ('我的商单与接单约定', '/gigs/records?kind=GIG'),
           ('历史作品资料', '/supply'),
-          ('创作工具 · 暂未开放', '/ai-create'),
+          ('人工短视频定制', '/ai-create'),
         ]
       ),
       (
-        '认证与成长',
-        '实名 · 授权 · 成长与合作',
+        '消费资产',
+        '本人钱包 · 晶钻 · 会员与发票',
         [
-          ('账号与机构', '/account'),
-          ('成长与推荐', '/engagement?view=growth'),
-          ('MCN 直接合作', '/mcn'),
-          ('MCN 经营与委派', '/engagement?view=mcn'),
-        ]
-      ),
-      (
-        '资金与收益',
-        '消费余额 · 晶钻 · 艺人收入',
-        [
-          ('钱包、晶钻与会员', '/wallet'),
+          ('消费钱包与会员', '/wallet'),
           ('晶钻中心', '/wallet/points'),
-          ('星探中心', '/wallet/scout'),
+          ('权益兑换与抽奖', '/redemption'),
           ('发票与票据', '/invoices'),
+        ]
+      ),
+      (
+        '经营与收益',
+        '当前身份获准的收入、结算与机构事项',
+        [
           ('我的结算', '/finance'),
           ('佣金核算', '/gigs/records?kind=COMMISSION'),
           ('结算业务通知', '/finance/notifications'),
+          ('MCN 直接合作', '/mcn'),
+          if (session.party?['kind'] == 'ORGANIZATION' &&
+              session.selected?['membership']?['current_status'] == 'ACTIVE')
+            ('MCN 经营与委派', '/engagement?view=mcn'),
         ]
       ),
       (
-        '共创与权益',
-        '参与记录 · 制作金 · 活动规则',
+        '信用与成长',
+        '账号实名 · 主角光环 · 个人成长',
         [
-          ('多人共创', '/cocreation'),
-          ('权益兑换与抽奖', '/redemption'),
-          ('我的许可办理', '/licensing'),
-          ('我的许可项目', '/licensing?kind=PROJECT'),
+          ('账号与机构', '/account'),
+          ('实名与艺人认证', '/artists'),
+          ('成长与推荐', '/engagement?view=growth'),
+          ('星探中心', '/wallet/scout'),
         ]
       ),
       (
-        '业务通知',
-        '系统通知 · 商单与履约变化',
-        [
-          ('系统与业务通知', '/operations/notifications'),
-          ('商单通知', '/gigs/notifications'),
-          ('我的预约', '/auditions/bookings'),
-          ('我的通告与投稿', '/notices/records?kind=SUBMISSION'),
-        ]
+        '收藏与足迹',
+        '收藏的艺人、作品与通告',
+        [('收藏与足迹', '/saved')]
       ),
       (
         '账号与帮助',
         '隐私设置 · 账号管理 · 帮助反馈',
         [
           ('个人信息与隐私权益', '/privacy/requests'),
+          ('监护管理与未成年退款', '/contract-six/guardians'),
+          ('侵权通知与反通知', '/contract-six/infringement'),
           ('设置与帮助', '/settings'),
           ('帮助与反馈', '/help'),
+          ('系统与业务通知', '/operations/notifications'),
+          ('商单通知', '/gigs/notifications'),
         ]
       ),
     ];
     return Column(children: [
       for (final g in groups)
-        DecoratedBox(
+        Container(
+            constraints: const BoxConstraints(minHeight: 70),
             decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: AccountTheme.border))),
+                border: Border(bottom: BorderSide(color: _mineBorder))),
             child: ExpansionTile(
                 tilePadding: EdgeInsets.zero,
                 childrenPadding: const EdgeInsets.only(left: 12),
@@ -349,13 +357,20 @@ class _AppShellState extends State<AppShell> {
                 title: Text(g.$1,
                     style: const TextStyle(
                         fontFamily: AccountTheme.serif,
-                        fontSize: 23,
-                        height: 1.3,
+                        fontSize: 20,
+                        height: 1.4,
+                        color: _mineText,
                         fontWeight: FontWeight.w700)),
-                subtitle: Text(g.$2,
-                    style: const TextStyle(
-                        fontSize: 11, color: AccountTheme.muted)),
-                trailing: const Icon(Icons.north_east, size: 22),
+                subtitle: g.$1 == '消费资产' && session.isLoggedIn &&
+                        session.isOwner && session.party?['kind'] == 'PERSON'
+                    ? _PersonalWalletSummary(
+                        key: ValueKey((session.epoch, session.account?['id'], session.partyId)),
+                        session: session)
+                    : Padding(padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(g.$2, style: const TextStyle(
+                            fontSize: 12, height: 1.5, color: _mineMuted))),
+                trailing: const Icon(Icons.north_east,
+                    size: 26, color: _mineText),
                 children: [
                   for (final item in g.$3)
                     _entry(item.$1, '', Icons.north_east, () => _open(item.$2))
@@ -380,66 +395,23 @@ class _AppShellState extends State<AppShell> {
             AuditionsPage(embedded: true, initialCity: _city)
           else
             ..._audition(),
-          _entry('我的预约', '处理接单、交付和退款。', Icons.event_outlined,
-              () => _open('/auditions/bookings')),
-          _entry('试镜服务与接单', '本人设置服务并管理预约。', Icons.perm_identity_outlined,
-              () => _open('/auditions/offers')),
         ],
       2 => [
           if (session.isLoggedIn)
             NoticesPage(embedded: true, initialCity: _city)
           else
             ..._notices(),
-          _entry('发布通告', '核对身份资格后填写要求。', Icons.edit_outlined,
-              () => _open('/notices/new')),
-          _entry('我的通告与投稿', '查看发布、投稿与合作意向。', Icons.inbox_outlined,
-              () => _open('/notices/records?kind=SUBMISSION')),
-          _entry('公开项目与角色', '查看当前项目与可申请角色。', Icons.movie_filter_outlined,
+          _entry('公开项目与角色', '查看当前公开项目与可申请角色。', Icons.movie_filter_outlined,
               () => _open('/projects/catalogue')),
-          _entry('商业委托', '按实际资格提交或处理提案。', Icons.work_outline,
+          _entry('商业委托', '按实际资格提交或处理商单提案。', Icons.work_outline,
               () => _open('/gigs')),
           _entry('权益兑换与抽奖', '核对实际活动规则。', Icons.redeem_outlined,
               () => _open('/redemption')),
         ],
       3 => [
-          Row(children: [
-            for (var i = 0; i < 4; i++)
-              Expanded(
-                  child: TextButton(
-                      style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                      onPressed: () => setState(() => _messageChannel = i),
-                      child: Container(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          decoration: BoxDecoration(
-                              border: Border(
-                                  bottom: BorderSide(
-                                      color: _messageChannel == i
-                                          ? AccountTheme.vermilion
-                                          : AccountTheme.border,
-                                      width: _messageChannel == i ? 2 : 1))),
-                          child: Text(['订单会话', '投稿意向', '活动投票', '系统通知'][i],
-                              style: const TextStyle(fontSize: 12))))),
-          ]),
-          const SizedBox(height: 12),
-          if (_messageChannel == 0) ...[
-            _entry('订单与项目留言', '围绕有权参与的原订单与项目查看留言。', Icons.chat_bubble_outline,
-                () => _open('/chat')),
-            _entry('试镜订单沟通', '接单且核实付款后，进入具体订单沟通。', Icons.event_note_outlined,
-                () => _open('/auditions/bookings')),
-          ],
-          if (_messageChannel == 1)
-            _entry('投稿与合作客服', '查看单向投稿、业务意向及客服处理。', Icons.inbox_outlined,
-                () => _open('/notices/records?kind=CASE')),
-          if (_messageChannel == 2)
-            _entry('活动、投票与异议', '按城市和原规则查看已公示活动；未读总数仍由各原业务分别核对。',
-                Icons.how_to_vote_outlined, () => _open('/engagement')),
-          if (_messageChannel == 3)
-            _entry('系统与业务通知', '查看当前账号和身份获准的通知。', Icons.notifications_outlined,
-                () => _open('/operations/notifications')),
-          const SizedBox(height: 28),
-          const Text('订单沟通、投稿意向、活动投票与系统提醒，按原业务分别查看。',
-              style: TextStyle(
-                  fontSize: 12, height: 1.6, color: AccountTheme.muted)),
+          IdentityNotificationsPage(
+              key: ValueKey('messages:${session.epoch}:${session.partyId}'),
+              embedded: true)
         ],
       4 => _mine(session),
       _ => <Widget>[],
@@ -458,33 +430,24 @@ class _AppShellState extends State<AppShell> {
     final session = context.watch<AccountSession>();
     return AccountTheme(
         child: Scaffold(
-      appBar: _selected == 0 || session.isLoggedIn && [1, 2].contains(_selected)
+      backgroundColor: _selected == 4 ? _mineCanvas : null,
+      appBar: _selected == 0 || _selected == 3 || session.isLoggedIn && [1, 2].contains(_selected)
           ? null
           : AppBar(
               backgroundColor: _selected == 4 && session.isLoggedIn
-                  ? AccountTheme.text
+                  ? _mineSurface
                   : AccountTheme.canvas,
-              foregroundColor: _selected == 4 && session.isLoggedIn
-                  ? AccountTheme.canvas
-                  : AccountTheme.text,
+              foregroundColor: _selected == 4 ? _mineText : AccountTheme.text,
               automaticallyImplyLeading: false,
               centerTitle: false,
-              titleSpacing: 16,
-              toolbarHeight: _selected > 0 && _selected < 4 ? 78 : 44,
+              titleSpacing: _selected == 4 ? 20 : 16,
+              toolbarHeight: _selected == 4 ? 44 : 64,
               title: Text(_selected == 0 ? '晶晶日上' : _labels[_selected],
                   style: TextStyle(
-                      color: _selected == 4 && session.isLoggedIn
-                          ? AccountTheme.canvas
-                          : AccountTheme.text,
-                      fontFamily: AccountTheme.serif,
-                      fontSize: _selected > 0 && _selected < 4
-                          ? 52
-                          : _selected == 0
-                              ? 27
-                              : 14,
-                      fontWeight: _selected > 0 && _selected < 4
-                          ? FontWeight.w900
-                          : FontWeight.w700)),
+                      color: _selected == 4 ? _mineText : AccountTheme.text,
+                      fontFamily: AccountTheme.sans,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700)),
               actions: [
                   IconButton(
                       tooltip: _selected == 4 ? '设置与帮助' : '通知',
@@ -518,8 +481,6 @@ class _AppShellState extends State<AppShell> {
                 border: Border(top: BorderSide(color: AccountTheme.border))),
             child: NavigationBarTheme(
                 data: NavigationBarThemeData(
-                    iconTheme: const WidgetStatePropertyAll(
-                        IconThemeData(size: 22, color: AccountTheme.text)),
                     labelTextStyle: WidgetStateProperty.resolveWith((states) =>
                         TextStyle(
                             fontFamily: AccountTheme.sans,
@@ -544,21 +505,8 @@ class _AppShellState extends State<AppShell> {
                         5,
                         (i) => NavigationDestination(
                             key: Key('app-tab-$i'),
-                            icon: Icon(_icons[i]),
-                            selectedIcon:
-                                Stack(clipBehavior: Clip.none, children: [
-                              Icon(_icons[i]),
-                              const Positioned(
-                                  top: -3,
-                                  right: -3,
-                                  child: SizedBox(
-                                      width: 5,
-                                      height: 5,
-                                      child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                              color: AccountTheme.vermilion,
-                                              shape: BoxShape.circle)))),
-                            ]),
+                            icon: _tabIcon(i),
+                            selectedIcon: _tabIcon(i, selected: true),
                             label: _labels[i]))))),
       ]),
     ));
@@ -620,63 +568,60 @@ class AppUnknownPage extends StatelessWidget {
 
 class AppHelpPage extends StatelessWidget {
   const AppHelpPage({super.key});
-  Widget _section(String title, String description, IconData icon,
-          List<Widget> actions) =>
-      Card(
-          child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(icon, size: 32, color: AccountTheme.accent),
-                          const SizedBox(width: 16),
-                          Expanded(
-                              child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                Text(title,
-                                    style: const TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w700)),
-                                const SizedBox(height: 8),
-                                Text(description,
-                                    style: const TextStyle(
-                                        fontSize: 14,
-                                        color: AccountTheme.muted,
-                                        height: 1.5))
-                              ])),
-                        ]),
-                    if (actions.isNotEmpty) const SizedBox(height: 16),
-                    ...actions,
-                  ])));
+  Widget _entry(BuildContext context, String title, String description,
+          String route, {String action = '管理'}) =>
+      InkWell(
+          onTap: () => Navigator.pushNamed(context, route),
+          child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: AccountTheme.border))),
+              child: Row(children: [
+                Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  Text(description, style: const TextStyle(
+                      fontSize: 12, color: AccountTheme.muted, height: 1.5)),
+                ])),
+                const SizedBox(width: 16),
+                Text(action, style: const TextStyle(fontSize: 12)),
+                const SizedBox(width: 4),
+                const Icon(Icons.chevron_right, size: 16),
+              ])));
   @override
-  Widget build(BuildContext context) => _ChildPage(title: '设置与帮助', children: [
-        const Text('设置与帮助',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+  Widget build(BuildContext context) =>
+      _ChildPage(title: '个人资料与账号设置', children: [
+        const Text('你的资料与使用偏好',
+            style: TextStyle(color: AccountTheme.accent, fontSize: 12)),
+        const SizedBox(height: 16),
+        const Text('资料与设置',
+            style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 12),
+        _entry(context, '个人资料与账号', '查看本人资料、绑定手机号与账号安全。',
+            '/account', action: '编辑'),
+        _entry(context, '推荐、通知与休息偏好',
+            '读取并保存本人偏好；系统推送是否可设以实际支持为准，必要站内业务通知保留。',
+            '/privacy?view=preferences'),
+        _entry(context, '账号、安全与隐私权利',
+            '本人资料申请、信息副本、删除与注销。',
+            '/privacy?view=requests', action: '查看'),
+        _entry(context, '机构经营与平台工作',
+            '查看已授权的办事身份与机构成员；批量经营使用独立工作台。',
+            '/account', action: '进入'),
+        _entry(context, '用户协议', '查看当前保留的协议文本与更新说明。',
+            '/agreement', action: '阅读'),
+        _entry(context, '隐私政策', '查看隐私文本与适用范围说明。',
+            '/privacy', action: '阅读'),
+        _entry(context, '帮助与反馈', '查找办理问题、提交问题并查看处理进度。',
+            '/help', action: '打开'),
+        const SizedBox(height: 20),
+        const Text('各项偏好在对应页面读取并保存；本页不显示尚未读取的开关状态。退出账号请进入账号管理。',
+            style: TextStyle(fontSize: 12, color: AccountTheme.muted, height: 1.6)),
         const SizedBox(height: 24),
-        _section('隐私与协议', '查看保存的条款文本与当前说明。', Icons.description_outlined, [
-          OutlinedButton(
-              onPressed: () => Navigator.pushNamed(context, '/agreement'),
-              child: const Text('用户协议')),
-          const SizedBox(height: 12),
-          OutlinedButton(
-              onPressed: () => Navigator.pushNamed(context, '/privacy'),
-              child: const Text('隐私政策')),
-        ]),
-        _section('账号与机构', '管理本人账号、办事身份与机构成员。', Icons.person_outline, [
-          FilledButton(
-              onPressed: () => Navigator.pushNamed(context, '/account'),
-              child: const Text('管理账号与机构'))
-        ]),
-        _section('帮助与反馈', '查找常见办理问题与当前可用入口。', Icons.help_outline, [
-          OutlinedButton(
-              onPressed: () => Navigator.pushNamed(context, '/help'),
-              child: const Text('打开帮助与反馈'))
-        ]),
-        _section('产品工作名', '晶晶日上', Icons.info_outline, []),
+        const Text('晶晶日上', style: TextStyle(
+            color: AccountTheme.muted, fontSize: 12)),
       ]);
 }
 
@@ -746,4 +691,94 @@ class _ChildPage extends StatelessWidget {
                       child: ListView(
                           padding: const EdgeInsets.all(16),
                           children: children))))));
+}
+
+// Read-only account summary. A new session/party gets a fresh widget instance.
+class _PersonalWalletSummary extends StatefulWidget {
+  const _PersonalWalletSummary({super.key, required this.session});
+  final AccountSession session;
+  @override
+  State<_PersonalWalletSummary> createState() => _PersonalWalletSummaryState();
+}
+
+class _PersonalWalletSummaryState extends State<_PersonalWalletSummary> {
+  WalletSummary? summary;
+  bool busy = false;
+  String? error;
+  int ticket = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  @override
+  void dispose() {
+    ticket++;
+    summary = null;
+    super.dispose();
+  }
+
+  Future<void> load() async {
+    final s = widget.session, epoch = widget.session.epoch,
+        party = widget.session.partyId, t = ++ticket;
+    setState(() { busy = true; error = null; summary = null; });
+    try {
+      final result = await WalletApi(s).summary();
+      v5Require(result.raw['account_id'] == s.account?['id']);
+      if (!mounted || t != ticket || s.epoch != epoch ||
+          s.partyId != party || !s.isLoggedIn ||
+          !s.isOwner || s.party?['kind'] != 'PERSON') {
+        return;
+      }
+      setState(() { summary = result; busy = false; });
+    } catch (_) {
+      if (!mounted || t != ticket || s.epoch != epoch || s.partyId != party) return;
+      setState(() {
+        busy = false;
+        error = '暂未读到本人钱包记录，请重试或进入钱包核对。';
+      });
+    }
+  }
+
+  Future<void> openWallet() async {
+    await Navigator.pushNamed(context, '/wallet');
+    if (mounted) await load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = summary?.raw;
+    return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('消费钱包 · 本人账本', style: TextStyle(
+              fontSize: 11, height: 16 / 11, color: _mineMuted)),
+          const SizedBox(height: 4),
+          if (busy) const Text('正在读取本人钱包…'),
+          if (error != null) ...[
+            Text(error!),
+            TextButton(onPressed: load, child: const Text('重新读取')),
+          ],
+          if (d != null) ...[
+            Text.rich(TextSpan(children: [
+              const TextSpan(text: '账面可用余额  '),
+              TextSpan(text: v5Money(d['available_balance_minor'] as int),
+                  style: const TextStyle(fontFamily: 'WalletBalanceInter',
+                      fontFamilyFallback: ['NotoSansSC'],
+                      fontVariations: [FontVariation('wght', 600),
+                        FontVariation('opsz', 14)])),
+            ]), style: const TextStyle(fontSize: 16, height: 1.25, color: _mineText,
+                fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Text('待核对或锁定  ${v5Money(d['reserved_balance_minor'] as int)}'),
+            Text('可用晶钻  ${d['available_points']}'),
+          ],
+          const SizedBox(height: 8),
+          const Text('本人账本摘要，不代表可提现、转账或渠道已开放支付。',
+              style: TextStyle(fontSize: 12, color: _mineMuted)),
+          TextButton(onPressed: openWallet, child: const Text('查看钱包与原始流水')),
+        ]));
+  }
 }

@@ -1,0 +1,684 @@
+{
+  "synthetic_only": true,
+  "baseline": "f912c776a495cebd73aa8b8732d1a11a54e3fab1",
+  "source": "e9c81b2041a3509f4aa078757bb6b00c4e1ec568",
+  "surfaces": "Normal Flutter Web and Vue entrypoints, browser, loopback HTTP and isolated MySQL. Fixtures use synthetic SMS, identity, payment, image, audit and private object storage.",
+  "contract": {
+    "api": "0.31.83-rc.1",
+    "migration_count": 229,
+    "last_migration": "0229",
+    "static_checks": 22029,
+    "runtime_cases": 41,
+    "checks": 22111,
+    "sha256": "6be28eef0a61be3849c0412ce80ee7ea73f50e8b6b84776d769791b152199dc6"
+  },
+  "isolated_stage": {
+    "original_modular_defect": "Institution small upload returned 200, but the personal consent list returned 403 and the submission form had no legal grant choice.",
+    "initial_blockers": [
+      {
+        "route": "institution card",
+        "receipt": "71da00ba-3c1a-4d7d-a581-bdcc677aa6f8",
+        "name": "Vue delegated original material"
+      }
+    ],
+    "vue_build_command": "npm run build-only -- --outDir <isolated path>",
+    "flutter_build_command": "flutter build web --release --no-pub --no-wasm-dry-run --no-web-resources-cdn --target lib/main.dart --dart-define=JX_ACCOUNT_API_URL=<loopback> --output <isolated path>",
+    "live_flow_builds": {
+      "vue": {
+        "files": 101,
+        "sha256_of_relative_path_and_file_digest": "b3d23407e32c0227b2b513a219766f478121d5a1cfbaf0efcd798a2fb58303b5"
+      },
+      "flutter_web": {
+        "files": 94,
+        "sha256_of_relative_path_and_file_digest": "65ef96bd1acab3983922c7a92ebb6f6a401c90ed2a122396392c97ffc402ad2d"
+      }
+    },
+    "final_builds": {
+      "vue": {
+        "files": 101,
+        "sha256_of_relative_path_and_file_digest": "8d68bc060314448ed0b4351c371a1557e4c41c1075523a57f53322e68dae3869"
+      },
+      "flutter_web": {
+        "files": 94,
+        "sha256_of_relative_path_and_file_digest": "db75651c348cd42cfc068b7f287fad1aac630c2907586cbc26f93d89e6433717"
+      }
+    },
+    "after_live_flow_change": "Only the outdated public-cover help text changed in the final Vue and Flutter builds.",
+    "clean_up": [
+      {
+        "stopped": true,
+        "database_removed": true,
+        "generated": [],
+        "moderation_receipts": 0
+      },
+      {
+        "stopped": true,
+        "database_removed": true,
+        "generated": [
+          "FRONT_HALF",
+          "FRONT_FULL",
+          "SIDE_HEAD",
+          "SIDE_HEAD"
+        ],
+        "moderation_receipts": 3
+      }
+    ]
+  },
+  "targeted_tests": {
+    "backend": 46,
+    "flutter": 38,
+    "vue_phase3": 17,
+    "vue_type_check": "PASS",
+    "schema_registration": "PASS"
+  },
+  "events": {
+    "artists-vue": [
+      {
+        "name": "Vue foundation archive",
+        "method": "PUT",
+        "path": "/api/v1/artists/people/f23e13ba-49a1-4823-9241-95d525558fc8/avatars/ef7d84c0-84e6-4c6f-9f84-848a5ae66dc8/foundation",
+        "status": 200,
+        "state": "READY",
+        "version": 1,
+        "request": "8bf0d98f-6d5a-48b1-a91c-974b540c3116"
+      },
+      {
+        "name": "Vue portrait source",
+        "position": "FRONT_HALF",
+        "status": 200,
+        "request": "a838215c-5ed9-43f6-a0c2-4e0355d577c2"
+      },
+      {
+        "name": "Vue portrait source",
+        "position": "FRONT_FULL",
+        "status": 200,
+        "request": "a5a1eccf-17ac-4dfb-bc32-1d8fa6adf544"
+      },
+      {
+        "name": "Vue portrait source",
+        "position": "SIDE_HEAD",
+        "status": 200,
+        "request": "a062e9b6-111c-4cdc-83fa-ac57c626d648"
+      },
+      {
+        "name": "Vue request same portrait group",
+        "method": "POST",
+        "path": "/api/v1/artists/people/f23e13ba-49a1-4823-9241-95d525558fc8/avatars/ef7d84c0-84e6-4c6f-9f84-848a5ae66dc8/portraits",
+        "status": 200,
+        "id": "91de80b0-ca18-4c2b-a261-673b793baa7e",
+        "state": "WAITING_SERVICE",
+        "version": 1,
+        "request": "57495223-738f-4b09-a3e8-7c6c55df8a74"
+      },
+      {
+        "name": "Vue reopen and resume original portrait",
+        "method": "POST",
+        "path": "/api/v1/artists/people/f23e13ba-49a1-4823-9241-95d525558fc8/avatars/ef7d84c0-84e6-4c6f-9f84-848a5ae66dc8/portraits/resume",
+        "status": 200,
+        "id": "91de80b0-ca18-4c2b-a261-673b793baa7e",
+        "state": "IN_PROGRESS",
+        "version": 2,
+        "request": "72001535-854a-4e99-8866-b3e4b742654d"
+      },
+      {
+        "name": "Vue portrait owner refresh",
+        "method": "GET",
+        "path": "/api/v1/artists/people/f23e13ba-49a1-4823-9241-95d525558fc8/avatars/ef7d84c0-84e6-4c6f-9f84-848a5ae66dc8/portraits",
+        "status": 200,
+        "id": "91de80b0-ca18-4c2b-a261-673b793baa7e",
+        "state": "REVIEW",
+        "version": 10,
+        "request": "64006e37-b85e-4d89-bef7-51f5f7b71d19"
+      },
+      {
+        "name": "Vue portrait source",
+        "position": "SIDE_HEAD",
+        "status": 200,
+        "request": "07a821f7-1f00-4a5f-bf1b-9349169e9397"
+      },
+      {
+        "name": "Vue replace failed slot only",
+        "method": "POST",
+        "path": "/api/v1/artists/people/f23e13ba-49a1-4823-9241-95d525558fc8/avatars/ef7d84c0-84e6-4c6f-9f84-848a5ae66dc8/portraits/supplements",
+        "status": 200,
+        "id": "91de80b0-ca18-4c2b-a261-673b793baa7e",
+        "state": "REVIEW",
+        "version": 11,
+        "request": "e1e98486-83e8-4912-b3c7-168630df93c9"
+      },
+      {
+        "name": "Vue reviewer 追加本位置一次",
+        "method": "POST",
+        "path": "/api/v1/artists/phase3/portrait-groups/91de80b0-ca18-4c2b-a261-673b793baa7e/decisions",
+        "status": 200,
+        "id": "91de80b0-ca18-4c2b-a261-673b793baa7e",
+        "state": "REVIEW",
+        "version": 12,
+        "request": "816b8c0b-c3bb-4bd5-9893-92994d763112"
+      },
+      {
+        "name": "Vue reviewer reread",
+        "method": "GET",
+        "path": "/api/v1/artists/phase3/portrait-groups/91de80b0-ca18-4c2b-a261-673b793baa7e",
+        "status": 200,
+        "id": "91de80b0-ca18-4c2b-a261-673b793baa7e",
+        "state": "REVIEW",
+        "version": 12,
+        "request": "918b1c9c-6cc3-454c-ab14-16e2b4eb7d24"
+      },
+      {
+        "name": "Vue reviewer reread",
+        "method": "GET",
+        "path": "/api/v1/artists/phase3/portrait-groups/91de80b0-ca18-4c2b-a261-673b793baa7e",
+        "status": 200,
+        "id": "91de80b0-ca18-4c2b-a261-673b793baa7e",
+        "state": "REVIEW",
+        "version": 15,
+        "request": "5304a8ba-2249-46fa-a4a4-bdf2f85fbf87"
+      },
+      {
+        "name": "Vue reviewer private candidate preview",
+        "method": "GET",
+        "path": "/api/v1/artists/phase3/review-assets/91de80b0-ca18-4c2b-a261-673b793baa7e/44cd8c4c-760b-4a2a-84a7-ba446ac5ba76",
+        "status": 200,
+        "request": "f7b76747-4158-488d-945c-f71eff208d29"
+      },
+      {
+        "name": "Vue reviewer 通过",
+        "method": "POST",
+        "path": "/api/v1/artists/phase3/portrait-groups/91de80b0-ca18-4c2b-a261-673b793baa7e/decisions",
+        "status": 200,
+        "id": "91de80b0-ca18-4c2b-a261-673b793baa7e",
+        "state": "REVIEW",
+        "version": 16,
+        "request": "feb0e387-b168-49ef-86e1-ac126f78f510"
+      },
+      {
+        "name": "Vue reviewer private candidate preview",
+        "method": "GET",
+        "path": "/api/v1/artists/phase3/review-assets/91de80b0-ca18-4c2b-a261-673b793baa7e/26fbf49d-bd7f-45a1-8cef-d7a8e5b4167b",
+        "status": 200,
+        "request": "c506d4b9-1434-42fa-abf1-31abd5cb833e"
+      },
+      {
+        "name": "Vue reviewer 通过",
+        "method": "POST",
+        "path": "/api/v1/artists/phase3/portrait-groups/91de80b0-ca18-4c2b-a261-673b793baa7e/decisions",
+        "status": 200,
+        "id": "91de80b0-ca18-4c2b-a261-673b793baa7e",
+        "state": "REVIEW",
+        "version": 17,
+        "request": "2c6ead66-17a2-4cfc-8e6f-b9ab6de94fe2"
+      },
+      {
+        "name": "Vue reviewer private candidate preview",
+        "method": "GET",
+        "path": "/api/v1/artists/phase3/review-assets/91de80b0-ca18-4c2b-a261-673b793baa7e/8b6a1536-4508-4fad-9aac-97eb07a341e5",
+        "status": 200,
+        "request": "15346aa9-8d9d-4d0d-9713-66facaa6fff5"
+      },
+      {
+        "name": "Vue reviewer 通过",
+        "method": "POST",
+        "path": "/api/v1/artists/phase3/portrait-groups/91de80b0-ca18-4c2b-a261-673b793baa7e/decisions",
+        "status": 200,
+        "id": "91de80b0-ca18-4c2b-a261-673b793baa7e",
+        "state": "DELIVERED",
+        "version": 18,
+        "request": "e269ba47-a80b-4bee-a7d8-4d976201a8ea"
+      },
+      {
+        "name": "Vue portrait owner refresh",
+        "method": "GET",
+        "path": "/api/v1/artists/people/f23e13ba-49a1-4823-9241-95d525558fc8/avatars/ef7d84c0-84e6-4c6f-9f84-848a5ae66dc8/portraits",
+        "status": 200,
+        "id": "91de80b0-ca18-4c2b-a261-673b793baa7e",
+        "state": "DELIVERED",
+        "version": 18,
+        "request": "9777aec2-10e1-4e57-85bd-d7d8a593ffa3"
+      }
+    ],
+    "card-vue": [
+      {
+        "name": "Vue delegated original material",
+        "file": "front.jpg",
+        "status": 200,
+        "request": "035a0cc2-9a55-47e0-8bc2-818b71956aac"
+      },
+      {
+        "name": "Vue delegated card submit",
+        "method": "POST",
+        "path": "/api/v1/artists/people/f23e13ba-49a1-4823-9241-95d525558fc8/avatars/ef7d84c0-84e6-4c6f-9f84-848a5ae66dc8/card-imports",
+        "status": 200,
+        "id": "c1b3ce94-d7f3-46d4-9672-cef7a7b42c81",
+        "state": "IN_REVIEW",
+        "version": 1,
+        "request": "c3c1bbd7-f0b5-403a-b7b4-bcc0fe8e98c9"
+      },
+      {
+        "name": "Vue independent card evidence",
+        "method": "GET",
+        "path": "/api/v1/artists/phase3/review-assets/c1b3ce94-d7f3-46d4-9672-cef7a7b42c81/ace05008-7a0d-489b-96c8-7d9a21ad8713",
+        "status": 200,
+        "request": "eb259980-f856-44eb-ab01-5542e68a86ff"
+      },
+      {
+        "name": "Vue independent return",
+        "method": "POST",
+        "path": "/api/v1/artists/phase3/card-imports/c1b3ce94-d7f3-46d4-9672-cef7a7b42c81/decisions",
+        "status": 200,
+        "id": "c1b3ce94-d7f3-46d4-9672-cef7a7b42c81",
+        "state": "NEEDS_MATERIAL",
+        "version": 2,
+        "request": "18fb2cf2-a265-4f4d-9433-4e8a6471c1fa"
+      },
+      {
+        "name": "Vue delegated original material",
+        "file": "new-side.jpg",
+        "status": 200,
+        "request": "c62c323d-c64d-44eb-8e8d-c27c9e011f36"
+      },
+      {
+        "name": "Vue same card supplement",
+        "method": "POST",
+        "path": "/api/v1/artists/people/f23e13ba-49a1-4823-9241-95d525558fc8/avatars/ef7d84c0-84e6-4c6f-9f84-848a5ae66dc8/card-imports",
+        "status": 200,
+        "id": "c1b3ce94-d7f3-46d4-9672-cef7a7b42c81",
+        "state": "IN_REVIEW",
+        "version": 3,
+        "request": "603943d1-82d5-4c51-92f0-ddbdc101ff25"
+      },
+      {
+        "name": "Vue independent card approval",
+        "method": "POST",
+        "path": "/api/v1/artists/phase3/card-imports/c1b3ce94-d7f3-46d4-9672-cef7a7b42c81/decisions",
+        "status": 200,
+        "id": "c1b3ce94-d7f3-46d4-9672-cef7a7b42c81",
+        "state": "APPROVED",
+        "version": 4,
+        "request": "de91a1bc-5c61-4d10-bc1b-d4c9fd8ce88f"
+      }
+    ],
+    "projects-vue": [
+      {
+        "name": "DIRECT reread",
+        "method": "GET",
+        "path": "/api/v1/production/projects/50015f9a-6f18-485f-8ba1-5a15bba882e9/handover",
+        "status": 200,
+        "request": "378cf267-2f6c-4be7-be5e-3d523c59c4e8"
+      },
+      {
+        "name": "DIRECT candidates",
+        "method": "GET",
+        "path": "/api/v1/production/projects/50015f9a-6f18-485f-8ba1-5a15bba882e9/handover/material-options",
+        "status": 200,
+        "request": "2821b33f-dc13-4f77-af6f-730bed4c175c"
+      },
+      {
+        "name": "DIRECT save original handover",
+        "method": "PUT",
+        "path": "/api/v1/production/projects/50015f9a-6f18-485f-8ba1-5a15bba882e9/handover",
+        "status": 200,
+        "id": "50015f9a-6f18-485f-8ba1-5a15bba882e9",
+        "version": 1,
+        "request": "ef598540-1640-4346-8e57-3aa0e002b334"
+      },
+      {
+        "name": "DIRECT single preview",
+        "method": "GET",
+        "path": "/api/v1/production/projects/50015f9a-6f18-485f-8ba1-5a15bba882e9/handover/materials/c1b1324f-9e8b-4fc8-a9c0-716392987b96/content",
+        "status": 206,
+        "request": "2109066b-4455-48cb-ac3c-d0aceb5044a6"
+      },
+      {
+        "name": "DIRECT single save",
+        "method": "GET",
+        "path": "/api/v1/production/projects/50015f9a-6f18-485f-8ba1-5a15bba882e9/handover/materials/c1b1324f-9e8b-4fc8-a9c0-716392987b96/content",
+        "status": 206,
+        "request": "b23b76e7-3232-477b-b0f2-e37c35fd29fb"
+      },
+      {
+        "name": "DIRECT wrong identity denied and saved same source",
+        "project": "50015f9a-6f18-485f-8ba1-5a15bba882e9",
+        "order": "7ef7fa7b-ce3e-4db0-bc98-4e837a798b70",
+        "file": "c1b1324f-9e8b-4fc8-a9c0-716392987b96",
+        "content_sha256": "9a026f17c9a8c3eb729f8d061480afd9e0c5f78dcd8e8de34e8372091ee69182",
+        "status": 404
+      },
+      {
+        "name": "Vue single preview rejected same-length modified bytes",
+        "project": "50015f9a-6f18-485f-8ba1-5a15bba882e9",
+        "file": "c1b1324f-9e8b-4fc8-a9c0-716392987b96"
+      },
+      {
+        "name": "DIRECT RECEIVED",
+        "method": "POST",
+        "path": "/api/v1/production/projects/50015f9a-6f18-485f-8ba1-5a15bba882e9/handover/events",
+        "status": 200,
+        "id": "50015f9a-6f18-485f-8ba1-5a15bba882e9",
+        "version": 2,
+        "request": "221a2140-0abd-4e87-ae78-24d170eff6ef"
+      },
+      {
+        "name": "DIRECT terminal handover readback",
+        "project": "50015f9a-6f18-485f-8ba1-5a15bba882e9",
+        "order": "7ef7fa7b-ce3e-4db0-bc98-4e837a798b70",
+        "events": [
+          "RECEIVED"
+        ],
+        "version": 2
+      },
+      {
+        "name": "OPERATOR_ASSISTED reread",
+        "method": "GET",
+        "path": "/api/v1/production/projects/2dce4055-7b37-45c0-b6b0-de0be1cb2a2c/handover",
+        "status": 200,
+        "request": "c7d59c7f-cf6a-4225-92ff-1293a7ecb7a1"
+      },
+      {
+        "name": "OPERATOR_ASSISTED candidates",
+        "method": "GET",
+        "path": "/api/v1/production/projects/2dce4055-7b37-45c0-b6b0-de0be1cb2a2c/handover/material-options",
+        "status": 200,
+        "request": "fa30e2e0-7aa5-4dcf-98a8-9786cf91357a"
+      },
+      {
+        "name": "assisted mode candidates",
+        "method": "GET",
+        "path": "/api/v1/production/projects/2dce4055-7b37-45c0-b6b0-de0be1cb2a2c/handover/material-options",
+        "status": 200,
+        "request": "d7c05ab7-280b-42e4-a885-8ca5e88f5fbf"
+      },
+      {
+        "name": "OPERATOR_ASSISTED save original handover",
+        "method": "PUT",
+        "path": "/api/v1/production/projects/2dce4055-7b37-45c0-b6b0-de0be1cb2a2c/handover",
+        "status": 200,
+        "id": "2dce4055-7b37-45c0-b6b0-de0be1cb2a2c",
+        "version": 1,
+        "request": "f6a241b3-167e-447f-9823-1b5191c9b323"
+      },
+      {
+        "name": "OPERATOR_ASSISTED single preview",
+        "method": "GET",
+        "path": "/api/v1/production/projects/2dce4055-7b37-45c0-b6b0-de0be1cb2a2c/handover/materials/c1b1324f-9e8b-4fc8-a9c0-716392987b96/content",
+        "status": 206,
+        "request": "da261c39-d2ba-4de3-ae1f-21842e3e9325"
+      },
+      {
+        "name": "OPERATOR_ASSISTED single save",
+        "method": "GET",
+        "path": "/api/v1/production/projects/2dce4055-7b37-45c0-b6b0-de0be1cb2a2c/handover/materials/c1b1324f-9e8b-4fc8-a9c0-716392987b96/content",
+        "status": 206,
+        "request": "6ad8cc2e-637a-4ba6-a699-a356fd87214c"
+      },
+      {
+        "name": "OPERATOR_ASSISTED wrong identity denied and saved same source",
+        "project": "2dce4055-7b37-45c0-b6b0-de0be1cb2a2c",
+        "order": "7d195834-e43f-4ad8-80e7-124675adaf50",
+        "file": "c1b1324f-9e8b-4fc8-a9c0-716392987b96",
+        "content_sha256": "9a026f17c9a8c3eb729f8d061480afd9e0c5f78dcd8e8de34e8372091ee69182",
+        "status": 404
+      },
+      {
+        "name": "OPERATOR_ASSISTED ASSISTED_DISPATCH",
+        "method": "POST",
+        "path": "/api/v1/production/projects/2dce4055-7b37-45c0-b6b0-de0be1cb2a2c/handover/events",
+        "status": 200,
+        "id": "2dce4055-7b37-45c0-b6b0-de0be1cb2a2c",
+        "version": 2,
+        "request": "f3e2c1fc-3d27-48b9-9282-d3c53c2335ef"
+      },
+      {
+        "name": "OPERATOR_ASSISTED ASSISTED_RECEIPT",
+        "method": "POST",
+        "path": "/api/v1/production/projects/2dce4055-7b37-45c0-b6b0-de0be1cb2a2c/handover/events",
+        "status": 200,
+        "id": "2dce4055-7b37-45c0-b6b0-de0be1cb2a2c",
+        "version": 3,
+        "request": "a5dc642e-1a0f-43c7-98af-360a1d2034d2"
+      },
+      {
+        "name": "OPERATOR_ASSISTED terminal handover readback",
+        "project": "2dce4055-7b37-45c0-b6b0-de0be1cb2a2c",
+        "order": "7d195834-e43f-4ad8-80e7-124675adaf50",
+        "events": [
+          "ASSISTED_DISPATCH",
+          "ASSISTED_RECEIPT"
+        ],
+        "version": 3
+      }
+    ],
+    "flutter-owner-readback": [
+      {
+        "name": "Flutter same foundation",
+        "id": "ef7d84c0-84e6-4c6f-9f84-848a5ae66dc8",
+        "version": 1,
+        "state": "READY",
+        "request": "8346e7a0-343e-473a-8941-c99e04ae145b"
+      },
+      {
+        "name": "Flutter same portrait",
+        "id": "91de80b0-ca18-4c2b-a261-673b793baa7e",
+        "version": 18,
+        "state": "DELIVERED",
+        "request": "1b604f55-e128-482a-ba9b-87cad6bd08b3"
+      },
+      {
+        "name": "Flutter same card",
+        "id": "c1b3ce94-d7f3-46d4-9672-cef7a7b42c81",
+        "version": 4,
+        "state": "APPROVED",
+        "request": "d0d393e8-5390-49d1-a60d-261ea29bd29c"
+      },
+      {
+        "name": "Flutter private portrait actual read",
+        "method": "GET",
+        "path": "/api/v1/artists/assets/44cd8c4c-760b-4a2a-84a7-ba446ac5ba76/content",
+        "status": 200,
+        "request": "616f8d14-7c76-4eb9-84d0-beee005b4547"
+      },
+      {
+        "name": "Flutter readback failure",
+        "error": "page.waitForResponse: Timeout 12000ms exceeded while waiting for event \"response\""
+      }
+    ],
+    "projects-flutter": [
+      {
+        "name": "Flutter buyer same project",
+        "mode": "DIRECT",
+        "status": 200,
+        "project": "50015f9a-6f18-485f-8ba1-5a15bba882e9",
+        "order": "7ef7fa7b-ce3e-4db0-bc98-4e837a798b70",
+        "version": 2,
+        "visible_materials": 0,
+        "visible": true,
+        "request": "19a2c45a-786c-49a3-b7a5-3bb4cca2ce0a"
+      },
+      {
+        "name": "Flutter buyer same project",
+        "mode": "OPERATOR_ASSISTED",
+        "status": 200,
+        "project": "2dce4055-7b37-45c0-b6b0-de0be1cb2a2c",
+        "order": "7d195834-e43f-4ad8-80e7-124675adaf50",
+        "version": 3,
+        "visible_materials": 0,
+        "visible": true,
+        "request": "9d0c3037-3712-4204-942a-8cbd160f6463"
+      }
+    ],
+    "public-revoke": [
+      {
+        "name": "Visible stale copy contradicted actual selected suggested cover",
+        "selected_primary": "44cd8c4c-760b-4a2a-84a7-ba446ac5ba76"
+      },
+      {
+        "name": "Vue explicit public application",
+        "method": "POST",
+        "path": "/api/v1/artists/people/f23e13ba-49a1-4823-9241-95d525558fc8/listings",
+        "status": 200,
+        "id": "cb03a513-0033-4d30-9817-6642e4ffab74",
+        "state": "SUBMITTED",
+        "version": 1,
+        "request": "f7fdc119-8c93-45c8-9d92-e4b1cb026567"
+      },
+      {
+        "name": "Vue independent public approval",
+        "method": "POST",
+        "path": "/api/v1/artists/people/f23e13ba-49a1-4823-9241-95d525558fc8/records/cb03a513-0033-4d30-9817-6642e4ffab74/reviews",
+        "status": 200,
+        "id": "cb03a513-0033-4d30-9817-6642e4ffab74",
+        "state": "APPROVED",
+        "version": 2,
+        "request": "94a8b81e-ac64-4335-af66-1eaf041c2d83"
+      },
+      {
+        "name": "Public 640/1280 JPEG verified",
+        "listing": "cb03a513-0033-4d30-9817-6642e4ffab74",
+        "original": "44cd8c4c-760b-4a2a-84a7-ba446ac5ba76",
+        "sizes": [
+          640,
+          1280
+        ],
+        "derivative_sha256": "06054e2f0996911a03128ccac6dbc71bf4377737d4723bab26134e3831663a1b",
+        "unapproved_status": 404,
+        "status": 200
+      },
+      {
+        "name": "Vue owner withdraws original scoped grant",
+        "method": "POST",
+        "path": "/api/v1/artists/people/f23e13ba-49a1-4823-9241-95d525558fc8/records/a5f7f530-a1cd-4f64-8adf-ed6d50cbcd76/withdrawals",
+        "status": 200,
+        "id": "a5f7f530-a1cd-4f64-8adf-ed6d50cbcd76",
+        "state": "WITHDRAWN",
+        "version": 3,
+        "request": "385f4bde-1bd2-448e-a527-332cada230ed"
+      },
+      {
+        "name": "Vue owner withdraws original scoped grant",
+        "method": "POST",
+        "path": "/api/v1/artists/people/f23e13ba-49a1-4823-9241-95d525558fc8/records/a541cdaf-f5d6-4d60-960c-ec006ee25cc3/withdrawals",
+        "status": 200,
+        "id": "a541cdaf-f5d6-4d60-960c-ec006ee25cc3",
+        "state": "WITHDRAWN",
+        "version": 3,
+        "request": "132af04a-9640-4998-a621-483492178d2c"
+      },
+      {
+        "name": "Public and generation scope revoked independently",
+        "listing": "cb03a513-0033-4d30-9817-6642e4ffab74",
+        "group": "91de80b0-ca18-4c2b-a261-673b793baa7e",
+        "public_denied": 409,
+        "private_before_generation_revoke": 200,
+        "private_after_generation_revoke": 409,
+        "state": "RESTRICTED"
+      }
+    ],
+    "permission-budget": [
+      {
+        "name": "Delegated card exact grant scope",
+        "choices": 1,
+        "allowed_fields": [
+          "id",
+          "valid_until"
+        ],
+        "person": "f23e13ba-49a1-4823-9241-95d525558fc8",
+        "avatar": "ef7d84c0-84e6-4c6f-9f84-848a5ae66dc8",
+        "private_consent_list": 403,
+        "scoped_options": 200
+      },
+      {
+        "name": "Vue owner withdraws original production use",
+        "method": "POST",
+        "path": "/api/v1/artists/people/f23e13ba-49a1-4823-9241-95d525558fc8/records/3a952ff6-ed13-4bad-903e-b72e65a2d948/withdrawals",
+        "status": 200,
+        "id": "3a952ff6-ed13-4bad-903e-b72e65a2d948",
+        "state": "WITHDRAWN",
+        "version": 3,
+        "request": "927d6e18-4c88-47f5-8280-bcc325177dc0"
+      },
+      {
+        "name": "Production withdrawal keeps prior handover events",
+        "project": "50015f9a-6f18-485f-8ba1-5a15bba882e9",
+        "mode": "DIRECT",
+        "old_url_status": 409,
+        "error": "ARTIST_CONSENT_REQUIRED",
+        "remaining_materials": 0,
+        "events": [
+          "RECEIVED"
+        ]
+      },
+      {
+        "name": "Production withdrawal keeps prior handover events",
+        "project": "2dce4055-7b37-45c0-b6b0-de0be1cb2a2c",
+        "mode": "OPERATOR_ASSISTED",
+        "old_url_status": 409,
+        "error": "ARTIST_CONSENT_REQUIRED",
+        "remaining_materials": 0,
+        "events": [
+          "ASSISTED_DISPATCH",
+          "ASSISTED_RECEIPT"
+        ]
+      },
+      {
+        "name": "MySQL one group, bounded provider attempts and stored records",
+        "group": "91de80b0-ca18-4c2b-a261-673b793baa7e",
+        "budget_attempts": 4,
+        "attempts": [
+          1,
+          1,
+          2
+        ],
+        "provider_calls": 4,
+        "moderation_receipts": 3,
+        "rows": [
+          {
+            "id": "4d269a27-6c79-431d-95f3-eedb49ffade6",
+            "kind": "HANDOVER",
+            "scope": "2dce4055-7b37-45c0-b6b0-de0be1cb2a2c",
+            "state": "RECORDED",
+            "version": 3
+          },
+          {
+            "id": "6b6372de-4a04-452a-bf45-6b1bd790397e",
+            "kind": "HANDOVER",
+            "scope": "50015f9a-6f18-485f-8ba1-5a15bba882e9",
+            "state": "RECORDED",
+            "version": 2
+          },
+          {
+            "id": "91de80b0-ca18-4c2b-a261-673b793baa7e",
+            "kind": "PORTRAIT_GROUP",
+            "scope": "ef7d84c0-84e6-4c6f-9f84-848a5ae66dc8",
+            "state": "DELIVERED",
+            "version": 18
+          },
+          {
+            "id": "bb4332da-73a3-45c9-8076-0636eeda84d4",
+            "kind": "FOUNDATION",
+            "scope": "ef7d84c0-84e6-4c6f-9f84-848a5ae66dc8",
+            "state": "READY",
+            "version": 1
+          },
+          {
+            "id": "c1b3ce94-d7f3-46d4-9672-cef7a7b42c81",
+            "kind": "CARD_IMPORT",
+            "scope": "ef7d84c0-84e6-4c6f-9f84-848a5ae66dc8",
+            "state": "APPROVED",
+            "version": 4
+          }
+        ]
+      }
+    ]
+  },
+  "screenshots": {
+    "app-approved-card.png": "1946b6ca4f2098a491b8ac5a0945a8bca8a50e60e8ffa2481bb622e74eaab44e",
+    "vue-card-approved.png": "7167414432c88bb16fc02189104c48d754a613138958a99e3ee8a35825b3070c",
+    "vue-portrait-waiting.png": "8f3a795a972baba1f3e88840741e691a992f349f79470a681869ddb43911753a",
+    "direct-digest-denied.png": "dccaf13fc27e709b56921b07458686417a36c15af58a2dde456bd0072a2a13b7",
+    "direct-receipt.png": "436bb8bb6bc5e24e4a9bc4d42bb03b451cbb9c50ecbd42af009281d50588eb0e",
+    "operator_assisted-receipt.png": "d3a39d501bcdc7b58a8479fffd6d70a056058b2857b0a10e50344e7a98cc9886",
+    "vue-cover-stale-caption.png": "d266a6bb4db7ab8e228f3f0bf37e5e6c6168bfd3e6365a02de3f9de38e2ccbc7",
+    "vue-public-cover-approved.png": "d270d0fbfa7c2161813bd3b27aed820105bfde22b33eb6e2f8d3905124860ab3"
+  }
+}
