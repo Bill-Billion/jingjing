@@ -106,7 +106,7 @@ flutter {
 }
 
 dependencies {
-    if (alipaySandboxSdk) debugImplementation("com.alipay.sdk:alipay-sdk-android:15.8.09")
+    if (alipaySandboxSdk) debugImplementation("com.alipay.sdk:alipaysdk-android:15.8.43")
     nativeIdentitySdk?.let { aar ->
         implementation(files(aar))
         implementation("androidx.constraintlayout:constraintlayout:2.1.4")
