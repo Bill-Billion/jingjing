@@ -46,8 +46,7 @@ jobs:
           grep -F "name='com.jingjingshangri.jingjingshangri_app.alipaysandbox'" alipay-sandbox-artifact/identity.txt
           cd alipay-sandbox-artifact
           sha256sum jingjing-alipay-sandbox-compile-only.apk > SHA256SUMS.txt
-          printf '%s
-' "$GITHUB_SHA" > source-commit.txt
+          echo "$GITHUB_SHA" > source-commit.txt
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: android-alipay-sandbox-compile-only
