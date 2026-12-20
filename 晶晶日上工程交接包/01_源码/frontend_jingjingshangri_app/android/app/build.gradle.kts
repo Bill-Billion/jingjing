@@ -26,7 +26,18 @@ nativeIdentitySdk?.let { aar ->
     }
 }
 
+val alipaySandboxSdk = providers.gradleProperty("alipayAppSandbox").orNull == "true"
+
+androidComponents {
+    beforeVariants(selector().all()) { variant ->
+        if (alipaySandboxSdk && variant.buildType != "debug") variant.enable = false
+    }
+}
+
 android {
+    sourceSets["main"].java.srcDir(
+        if (alipaySandboxSdk) "src/alipaySandbox/kotlin" else "src/noAlipaySandbox/kotlin"
+    )
     sourceSets["main"].java.srcDir(
         if (nativeIdentitySdk == null) "src/noNativeIdentity/kotlin" else "src/nativeIdentity/kotlin"
     )
@@ -64,7 +75,9 @@ android {
     buildTypes {
         debug {
             // Opt-in joint test package; keep existing installed/offline App intact.
-            if (nativeIdentitySdk != null) {
+            if (alipaySandboxSdk) {
+                applicationIdSuffix = ".alipaysandbox"
+            } else if (nativeIdentitySdk != null) {
                 applicationIdSuffix = ".nativeidentity"
             } else if (providers.gradleProperty("pm03Isolated").orNull == "true") {
                 applicationIdSuffix = ".pm03joint"
@@ -93,6 +106,7 @@ flutter {
 }
 
 dependencies {
+    if (alipaySandboxSdk) debugImplementation("com.alipay.sdk:alipay-sdk-android:15.8.09")
     nativeIdentitySdk?.let { aar ->
         implementation(files(aar))
         implementation("androidx.constraintlayout:constraintlayout:2.1.4")
