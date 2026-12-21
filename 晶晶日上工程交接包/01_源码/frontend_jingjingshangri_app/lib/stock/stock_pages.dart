@@ -10,6 +10,7 @@ import '../account/app_visual.dart';
 import '../account/account_theme.dart';
 import '../account/read_failure_widgets.dart';
 import '../trade/trade_widgets.dart';
+import '../trade/alipay_sandbox.dart';
 import '../trade/trade_models.dart' show tradeStatuses;
 import 'stock_api.dart';
 import 'stock_models.dart';
@@ -79,7 +80,12 @@ class _StockScreenState extends State<_StockScreen> {
   Timer? purchaseLicenseTimer;
   String? cursor, error, notice;
   String channel = 'ALIPAY';
-  List<String> get available => widget.session.api.isolatedStockCheckout ? (offer?.approvedChannels ?? const []) : const [];
+  bool get sandbox => sandboxBackend(widget.session.api.transferEndpoint);
+  List<String> get available {
+    final approved = offer?.approvedChannels ?? const <String>[];
+    if (sandbox && approved.contains('ALIPAY')) return const ['ALIPAY'];
+    return widget.session.api.isolatedStockCheckout ? approved : const [];
+  }
   bool get channelUnavailable => !available.contains(channel);
   bool busy = false,
       opened = false,
@@ -660,7 +666,7 @@ class _StockScreenState extends State<_StockScreen> {
             DropdownButtonFormField<String>(
                 initialValue: channel,
                 decoration: const InputDecoration(labelText: '订单约定支付渠道'),
-                items: [for(final c in available) DropdownMenuItem(value:c,child:Text(c=='CUSTODY'?'同主体自营余额（模拟）':'支付宝（模拟）'))],
+                items: [for(final c in available) DropdownMenuItem(value:c,child:Text(c=='CUSTODY'?'同主体自营余额（模拟）':sandbox?'支付宝（沙箱）':'支付宝（模拟）'))],
                 onChanged: busy || api.pending('/checkout') != null
                     ? null
                     : (v) {

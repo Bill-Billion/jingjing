@@ -1,15 +1,39 @@
 'use strict';
 // No merchant is inferred from a quote, a client flag or an existing channel credential.
-// The only admission source in this build is an explicitly injected, isolated simulator.
+// Both admissions require explicit isolated composition. Neither accepts production.
 const {error,id}=require('../party/policy');
 const {digest}=require('../governance/content');
 const approvals=new WeakMap();
 const ownTypes=new Set(['STOCK_VIDEO','PRIVATE_CUSTOMIZATION','MANUAL_SAMPLE','HALO_REVIEW']);
 const fail=code=>{throw error(code,409);};
-function registerSandbox(db,env,merchant,skus,prepaid=false,resources=[]){
- if(env.NODE_ENV!=='test'||env.JX_PAYMENT_SIMULATOR_ENABLED!=='true'||env.MYSQL_HOST!=='127.0.0.1'||
+function isolated(db,env){
+ if(env.NODE_ENV!=='test'||env.MYSQL_HOST!=='127.0.0.1'||
     String(env.MYSQL_PORT)!=='33316'||db.database!==env.MYSQL_DATABASE||!/^jx_test_[a-zA-Z0-9_]+$/.test(db.database))
    fail('V3_ISOLATION_REQUIRED');
+}
+function registerSandbox(db,env,merchant,skus,prepaid=false,resources=[]){
+ isolated(db,env);
+ if(env.JX_PAYMENT_SIMULATOR_ENABLED!=='true'||approvals.get(db)?.alipay)fail('V3_ISOLATION_REQUIRED');
+ return register(db,merchant,skus,prepaid,resources);
+}
+function requireAlipayIsolation(db,env){
+ isolated(db,env);
+ if(env.JX_ALIPAY_SANDBOX_ONLY!=='true'||env.JX_PAYMENT_SIMULATOR_ENABLED==='true'||
+    !/^jx_test_pr50_[a-zA-Z0-9_]+$/.test(db.database)||approvals.has(db))fail('V3_ISOLATION_REQUIRED');
+}
+async function registerAlipaySandbox(db,env,sku){
+ requireAlipayIsolation(db,env);
+ const providers=require('./providers').createTradeProviders(db,env);
+ const provider=providers.get('ALIPAY'),c=provider.config;
+ if(c.environment!=='SANDBOX'||!c.configured||!/^\d{16}$/.test(c.app_id)||!/^2088\d{12}$/.test(c.merchant_id)||
+    sku.type!=='STOCK_VIDEO'||sku.channels?.length!==1||sku.channels[0]!=='ALIPAY'||
+    sku.provider_party_id!==c.merchant_party_id)fail('V3_APPROVAL_INVALID');
+ await provider.assertReady();
+ if(approvals.has(db))fail('V3_ISOLATION_REQUIRED');
+ register(db,c.merchant_party_id,[{...sku,sandbox_revision:c.config_revision}],false,[],c);
+ return providers;
+}
+function register(db,merchant,skus,prepaid,resources,alipay=null){
  id(merchant);
  const rows=new Map();
  for(const spec of skus){
@@ -22,7 +46,7 @@ function registerSandbox(db,env,merchant,skus,prepaid=false,resources=[]){
  }
  const binding=prepaid===true?{provider:'SIMULATED_PREPAID',environment:'SANDBOX',merchant_id:'SIMULATED_ONLY',
    revision:digest(['SELF_PREPAID',db.database,merchant])}:null;
- approvals.set(db,{merchant,rows,binding,resources:new Set(resources.map(x=>id(x)))});
+ approvals.set(db,{merchant,rows,binding,alipay:alipay&&Object.freeze({...alipay}),resources:new Set(resources.map(x=>id(x)))});
  return binding;
 }
 function prepaid(db){return approvals.get(db)?.binding||null;}
@@ -59,8 +83,11 @@ async function check(tx,db,merchant,q,config){
  const v=q.commerce;
  if(!v||v.mode!=='SELF_OPERATED'||q.commercial||q.audition||q.audition_supplement||
   digest(route(db,merchant,q.lines,q.channel))!==digest(v))fail('SELF_SALE_NOT_APPROVED');
- if(config&&(config.provider!==q.channel||config.environment!=='SANDBOX'||config.app_id!=='SIMULATED_ONLY'||
-  config.merchant_id!=='SIMULATED_ONLY'||config.merchant_party_id!==merchant||
+ const binding=approvals.get(db)?.alipay;
+ if(binding&&(!q.stock_video||q.lines.length!==1||q.channel!=='ALIPAY'||v.funding!=='DIRECT'))fail('SELF_SALE_NOT_APPROVED');
+ if(config&&(config.provider!==q.channel||config.environment!=='SANDBOX'||config.merchant_party_id!==merchant||
+  (binding?['app_id','merchant_id','config_revision'].some(k=>config[k]!==binding[k]):
+   config.app_id!=='SIMULATED_ONLY'||config.merchant_id!=='SIMULATED_ONLY')||
   (q.channel==='CUSTODY'&&(!config.custody_binding||digest(config.custody_binding)!==digest(prepaid(db))))))fail('PAYMENT_MERCHANT_MISMATCH');
  const A=require('../artists/context');
  await A.activeParty(tx,merchant);
@@ -84,4 +111,4 @@ function classify(order){
  return {mode:v?.mode||'HISTORICAL',contract_minor:q.total_minor,external_verified_minor:require('./contract-facts').verifiedMinor(order),channel_net_minor:v?.funding==='DIRECT'?net:0,
   prepaid_consumed_minor:v?.funding==='SELF_PREPAID'?net:0,legacy_net_minor:!v?net:0};
 }
-module.exports={registerSandbox,principal,prepaid,resource,channels,route,check,offer,payment,legacy,classify};
+module.exports={registerSandbox,requireAlipayIsolation,registerAlipaySandbox,principal,prepaid,resource,channels,route,check,offer,payment,legacy,classify};

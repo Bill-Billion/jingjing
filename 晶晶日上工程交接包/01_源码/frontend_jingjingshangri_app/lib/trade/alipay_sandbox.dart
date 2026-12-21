@@ -11,10 +11,41 @@ const _sandboxBuild = bool.fromEnvironment('ALIPAY_APP_SANDBOX');
 const _clientOnlyBuild = bool.fromEnvironment('CLIENT_TEST_ONLY');
 
 bool get alipaySandboxEnabled =>
+    kDebugMode &&
     !kIsWeb &&
     defaultTargetPlatform == TargetPlatform.android &&
     _sandboxBuild &&
     !_clientOnlyBuild;
+
+// The compile-only APK and a redirected API must never offer checkout.
+bool sandboxBackend(String endpoint) {
+  const configured = String.fromEnvironment('JX_ACCOUNT_API_URL');
+  final uri = Uri.tryParse(endpoint);
+  return alipaySandboxEnabled &&
+      configured == endpoint &&
+      uri != null &&
+      uri.scheme == 'https' &&
+      uri.host.isNotEmpty &&
+      !uri.host.endsWith('.invalid') &&
+      uri.userInfo.isEmpty &&
+      !uri.hasQuery &&
+      !uri.hasFragment &&
+      (uri.path.isEmpty || uri.path == '/');
+}
+
+bool sandboxStockOrder(String endpoint, Map quote, String? merchant) {
+  final sale = quote['commerce'];
+  return sandboxBackend(endpoint) &&
+      merchant != null && merchant.isNotEmpty &&
+      quote['channel'] == 'ALIPAY' &&
+      quote['stock_video'] is Map &&
+      sale is Map &&
+      sale['simulation'] == true &&
+      sale['mode'] == 'SELF_OPERATED' &&
+      sale['funding'] == 'DIRECT' &&
+      sale['payee_party_id'] == merchant &&
+      sale['responsible_party_id'] == merchant;
+}
 
 /// Validates the identifiers and amount of a fresh server-created order.
 /// The SDK never decides whether an order was paid.
@@ -52,6 +83,8 @@ String? alipaySandboxPayload(TradeRecord payment, String buyer, DateTime now) {
         params['method'] != 'alipay.trade.app.pay' ||
         (params['sign']?.isEmpty ?? true) ||
         biz is! Map ||
+        params['sign_type'] != 'RSA2' ||
+        biz['seller_id'] != merchant ||
         biz['out_trade_no'] != payment.id ||
         biz['product_code'] != 'QUICK_MSECURITY_PAY') {
       return null;

@@ -16,3 +16,22 @@
 - 支付宝沙箱就绪的简短验证回执；联测后补订单号、付款号、退款号和脱敏结果。尚未实测的项明确标为未测。
 
 前端负责构建指向该测试后端的安卓沙箱包、从 App 走完整流程并回填结果。CI 的编译包不连业务后端，不是这笔交易的验收凭据。参见[现有支付接入说明](STAGE_6_HANDOFF.md)和[接口说明](STAGE_6_API.md)。
+
+## 2026-12-21 联调接续
+
+依据 PR50 的 56e5a4f6，后端目录与 S5 交接 a79a5b26 一致。本次仅有本地隔离证据，尚未验证支付宝网关、沙箱买家扣款和退款到账。未开启生产或储值。没有修改正式验收登记。
+
+### 联调条件
+
+1. 独立的支付宝沙箱应用和沙箱卖家 PID，沙箱买家可登录官方沙箱客户端。在受控目录 Jingjing/provider-config/alipay-sandbox-pr50 中使用 sandbox.json 的字符串字段 appId、sellerPid、httpsOrigin、revision 和固定 environment=SANDBOX。httpsOrigin 是已批准的 HTTPS 独立测试站源，不带路径和尾斜线。application-public.txt 仅供上传到该沙箱，application-private.pkcs8.pem 留在后端，alipay-public.txt 放沙箱平台验签公钥。禁止复制正式配置或把任何文件提交到 Git。
+2. 用独立测试库运行后端。仅在独立回调和手机联调窗口具备后，设置 NODE_ENV=test 与本地 JX_MYSQL_TEST_ENV_FILE，在 backend_server 执行 node scripts/pr50-alipay-sandbox.cjs --connect-sandbox。启动器只监听 127.0.0.1 的 54451 端口，限一小时，不开公网。回调为 HTTPS 测试站源加 /api/v1/trade/notifications/alipay。须由已批准的隔离接入层转发，禁止把开发服务器整体开放。回调仅允许 POST 表单，保留原参数与原文 success 响应。
+3. 首次仅向沙箱查询随机未使用的交易号，要求 SDK 验签，且收到明确的 ACQ.TRADE_NOT_EXIST 业务响应。没有签名、遇到网关错误或其他响应一律停止，不手工登记。记录仅证明该配置的签名通信，仍须首笔真实沙箱交易确认收款方、产品准入及回调。任何读写生产、混用模拟器或无认证记录的收款不准入。
+4. 启动成功后，受控子目录 session.json 记录测试库、现货编号、合成登录方式及时间。验证码仅在本地同目录对应角色文件临时读取，不发真实短信。用独立测试买家和审核角色，购买前核对一元合成现货及销售主体。素材为交易夹具，不能作为播放或商务审核证明。停机保留未对账记录，不盲目新建第二笔。
+5. Android 调试包继续使用 alipayAppSandbox Gradle 属性、ALIPAY_APP_SANDBOX=true 和同一 JX_ACCOUNT_API_URL 测试站源，不同时启用 CLIENT_TEST_ONLY。编译占位地址不得用于联测。自营报价的 simulation 标记只表示隔离资金环境，实际唤起必须另有 ALIPAY_APP、SANDBOX、真实沙箱应用与卖家标识及有效订单串。禁止模拟器付款替代。
+6. 同单核验付款、原付款号查单、通知重入、原路退款及原退款号查询，并由买家核实到账。另案取消后回原单查询。断连或未找到交易时维持未确认，不能据此二次扣款。单独记录平台与本地结果。
+
+### 本地证据范围
+
+- Node 网络隔离下，以临时 MySQL 和临时签名密钥运行 pr50-alipay.integration、trade-providers、trade-policy、v3-commerce.integration、stock.integration、payment-simulator-isolation.integration，79 通过，0 失败，0 跳过。SDK 远端响应为测试替身，回调走本机 HTTP 和 RSA2 验签。验证两角色登录、签名订单、错主体和错金额拒绝、重复回调唯一入账、退款响应中断后原号恢复、权益收回，以及关闭后迟到的待付回执不重开付款。
+- Flutter 的 trade/alipay_sandbox_test.dart 和 stock/stock_test.dart 在沙箱测试构建参数及默认参数下各 18 通过。静态检查有 3 项原有 info，涉及条件语句括号及测试相对导入。未构建指向真实联调站点的新安装包。
+- 正式环境尚待核定收款 PID、内部收款主体、HTTPS 回调入口与固定出口。产品签约与应用上线均待审核结果。另核对未上架使用期限、费率期限、储值准入与 iOS 支付合规。两项通过后仍须另获小额实付授权。

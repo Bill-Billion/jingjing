@@ -308,7 +308,8 @@ class _TradeDetailState extends State<_TradeDetail> {
   List<String> evidence=[];
   late final evidenceApi=SupplyApi(widget.session);
 
-  bool canCollect(TradeRecord r) => widget.session.api.isolatedCommerce &&
+  bool canCollect(TradeRecord r) => canLaunchStockSandbox(r) ||
+    widget.session.api.isolatedCommerce &&
     r.quote['commerce']?['payee_party_id']==r.merchant &&
     r.quote['commerce']?['responsible_party_id']==r.merchant &&
     r.quote['commerce']?['mode']=='SELF_OPERATED' && r.quote['commerce']?['simulation']==true;
@@ -603,11 +604,7 @@ class _TradeDetailState extends State<_TradeDetail> {
           .fold(0, (total, row) => total + (row['amount_minor'] as int));
 
   bool canLaunchStockSandbox(TradeRecord order) =>
-      alipaySandboxEnabled &&
-      order.quote['channel'] == 'ALIPAY' &&
-      order.quote['commerce'] is Map &&
-      order.quote['commerce']['mode'] == 'SELF_OPERATED' &&
-      order.quote['stock_video'] is Map;
+      sandboxStockOrder(widget.session.api.transferEndpoint, order.quote, order.merchant);
 
   Future<TradeRecord> _launchFreshSandboxPayment(
       TradeRecord record, int epoch, String buyer) async {

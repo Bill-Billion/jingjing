@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import '../../lib/trade/alipay_sandbox.dart';
@@ -15,7 +16,9 @@ String checkout(String reference, {String amount = '1.00'}) =>
       'app_id': 'synthetic-sandbox-app',
       'method': 'alipay.trade.app.pay',
       'sign': 'fixture-only',
+      'sign_type': 'RSA2',
       'biz_content': jsonEncode({
+        'seller_id': 'synthetic-sandbox-seller',
         'out_trade_no': reference,
         'total_amount': amount,
         'product_code': 'QUICK_MSECURITY_PAY',
@@ -42,6 +45,27 @@ TradeRecord record({Map<String, dynamic> overrides = const {},
 }
 
 void main() {
+  test('only the configured debug sandbox admits direct self-operated stock', () {
+    const url = 'https://pr50.example.test';
+    final sale = {'mode':'SELF_OPERATED','simulation':true,'funding':'DIRECT',
+      'payee_party_id':merchant,'responsible_party_id':merchant};
+    final quote = {'commerce':sale,'stock_video':{},'channel':'ALIPAY'};
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      expect(sandboxStockOrder(url,quote, merchant),
+          const bool.fromEnvironment('ALIPAY_APP_SANDBOX') &&
+          !const bool.fromEnvironment('CLIENT_TEST_ONLY') &&
+          const String.fromEnvironment('JX_ACCOUNT_API_URL') == url);
+      expect(sandboxStockOrder('https://other.test',quote,merchant),isFalse);
+      expect(sandboxStockOrder(url,quote,buyer),isFalse);
+      expect(sandboxStockOrder(url,{...quote,'channel':'CUSTODY'},merchant),isFalse);
+      expect(sandboxStockOrder(url,{...quote,'stock_video':null},merchant),isFalse);
+      expect(sandboxStockOrder(url,{...quote,'commerce':{...sale,'simulation':false}},merchant),isFalse);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   test('only opens the correct active buyer, reference and amount', () {
     expect(alipaySandboxPayload(record(), buyer, now), checkout(payment));
     expect(alipaySandboxPayload(record(), merchant, now), isNull);
@@ -57,6 +81,7 @@ void main() {
       {'environment': 'PRODUCTION'},
       {'app_id': 'SIMULATED_ONLY'},
       {'merchant_id': 'SIMULATED_ONLY'},
+      {'merchant_id': 'another-seller'},
       {'provider': 'APPLE'},
       {'expires_at': now.toIso8601String()},
       {'checkout': null},

@@ -1,5 +1,6 @@
 import 'stock_eligibility_fixtures.dart' show eligibility;
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart' show Dio, BaseOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:jingjingshangri_app/account/account_api.dart';
@@ -76,7 +77,35 @@ Map<String, dynamic> stockPurchase(
       }
     };
 
+class _SandboxAdapter extends FakeAccountAdapter {
+  _SandboxAdapter() : super(handler: (r) => r.path.endsWith('/stock/catalog/$stockId')
+      ? envelope({...stockOffer(), 'commerce': {
+          'mode': 'SELF_OPERATED', 'simulation': true, 'channels': ['ALIPAY'],
+          'payee_party_id': orgId, 'responsible_party_id': orgId,
+        }})
+      : FakeAccountAdapter().defaultReply(r));
+
+  @override
+  AccountApi createApi() {
+    final dio = Dio(BaseOptions(baseUrl: 'https://pr50.example.test',
+        validateStatus: (_) => true));
+    dio.httpClientAdapter = this;
+    return AccountApi(dio: dio);
+  }
+}
+
 void main() {
+  testWidgets('PR50 HTTPS 自营现货仅在专用沙箱包展示购买入口', (t) async {
+    final s = (await t.runAsync(() => buyerSession(_SandboxAdapter())))!;
+    await host(t, s, const StockPage(mode: 'video', id: stockId));
+    await frames(t);
+    const enabled = bool.fromEnvironment('ALIPAY_APP_SANDBOX') &&
+        !bool.fromEnvironment('CLIENT_TEST_ONLY') &&
+        String.fromEnvironment('JX_ACCOUNT_API_URL') == 'https://pr50.example.test';
+    expect(find.text(enabled ? '立即购买' : '仅供展示'), findsOneWidget);
+    expect(find.text('同主体自营余额（模拟）'), findsNothing);
+  });
+
   test('退款状态与许可决定分开核对，缺决定或撤销不能下载', () {
     final r = stockPurchase();
     r['order_status'] = 'PARTIALLY_REFUNDED';
