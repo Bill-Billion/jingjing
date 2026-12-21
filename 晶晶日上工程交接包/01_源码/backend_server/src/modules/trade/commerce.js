@@ -1,6 +1,6 @@
 'use strict';
 // No merchant is inferred from a quote, a client flag or an existing channel credential.
-// Both admissions require explicit isolated composition. Neither accepts production.
+// A controlled trial requires a separate explicit registration and verified gateway.
 const {error,id}=require('../party/policy');
 const {digest}=require('../governance/content');
 const approvals=new WeakMap();
@@ -33,7 +33,15 @@ async function registerAlipaySandbox(db,env,sku){
  register(db,c.merchant_party_id,[{...sku,sandbox_revision:c.config_revision}],false,[],c);
  return providers;
 }
-function register(db,merchant,skus,prepaid,resources,alipay=null){
+async function registerAlipayTrial(db,env,settings,approval){
+ isolated(db,env);
+ if(approvals.has(db))fail('V3_ISOLATION_REQUIRED');
+ const {providers,config,trial,sku}=await require('./alipay-trial').prepare(db,env,settings,approval);
+ if(approvals.has(db))fail('V3_ISOLATION_REQUIRED');
+ register(db,config.merchant_party_id,[sku],false,[],config,trial);
+ return providers;
+}
+function register(db,merchant,skus,prepaid,resources,alipay=null,trial=null){
  id(merchant);
  const rows=new Map();
  for(const spec of skus){
@@ -46,7 +54,7 @@ function register(db,merchant,skus,prepaid,resources,alipay=null){
  }
  const binding=prepaid===true?{provider:'SIMULATED_PREPAID',environment:'SANDBOX',merchant_id:'SIMULATED_ONLY',
    revision:digest(['SELF_PREPAID',db.database,merchant])}:null;
- approvals.set(db,{merchant,rows,binding,alipay:alipay&&Object.freeze({...alipay}),resources:new Set(resources.map(x=>id(x)))});
+ approvals.set(db,{merchant,rows,binding,trial,alipay:alipay&&Object.freeze({...alipay}),resources:new Set(resources.map(x=>id(x)))});
  return binding;
 }
 function prepaid(db){return approvals.get(db)?.binding||null;}
@@ -65,9 +73,10 @@ function channels(db,merchant,lines){
 }
 function offer(db,listing){
  const d=listing.data,seller=listing.seller_party_id;
- const allowed=channels(db,seller,[{...d.spec,spec_id:d.spec_id,spec_version:d.spec_version}]);
+ const trial=approvals.get(db)?.trial;
+ const allowed=trial&&!require('./alipay-trial').matches(trial,listing.id,listing.data_sha256,d.spec.unit_minor)?[]:channels(db,seller,[{...d.spec,spec_id:d.spec_id,spec_version:d.spec_version}]);
  return {mode:allowed.length?'SELF_OPERATED':'DISPLAY_ONLY',responsible_party_id:allowed.length?seller:null,
-  payee_party_id:allowed.length?seller:null,channels:allowed,simulation:allowed.length>0,
+  payee_party_id:allowed.length?seller:null,channels:allowed,simulation:!trial&&allowed.length>0,
   reason:allowed.length?null:'SELF_SALE_NOT_APPROVED'};
 }
 function route(db,merchant,lines,channel){
@@ -76,16 +85,17 @@ function route(db,merchant,lines,channel){
   return {mode:'EXTERNAL_CONTRACT',responsible_party_id:merchant,payee_party_id:merchant,simulation:false};
  }
  if(!channels(db,merchant,lines).includes(channel))fail('SELF_SALE_NOT_APPROVED');
- return {mode:'SELF_OPERATED',responsible_party_id:merchant,payee_party_id:merchant,simulation:true,
+ return {mode:'SELF_OPERATED',responsible_party_id:merchant,payee_party_id:merchant,simulation:!approvals.get(db)?.trial,
    approval_sha256:digest(lines.map(l=>approval(db,merchant,l))),funding:channel==='CUSTODY'?'SELF_PREPAID':'DIRECT'};
 }
-async function check(tx,db,merchant,q,config){
+async function check(tx,db,merchant,q,config,buyer,actor){
  const v=q.commerce;
  if(!v||v.mode!=='SELF_OPERATED'||q.commercial||q.audition||q.audition_supplement||
   digest(route(db,merchant,q.lines,q.channel))!==digest(v))fail('SELF_SALE_NOT_APPROVED');
- const binding=approvals.get(db)?.alipay;
+ const {alipay:binding,trial}=approvals.get(db);
+ if(trial)await require('./alipay-trial').check(tx,trial,q,buyer,actor,!config);
  if(binding&&(!q.stock_video||q.lines.length!==1||q.channel!=='ALIPAY'||v.funding!=='DIRECT'))fail('SELF_SALE_NOT_APPROVED');
- if(config&&(config.provider!==q.channel||config.environment!=='SANDBOX'||config.merchant_party_id!==merchant||
+ if(config&&(config.provider!==q.channel||config.environment!==(binding?.environment||'SANDBOX')||config.merchant_party_id!==merchant||
   (binding?['app_id','merchant_id','config_revision'].some(k=>config[k]!==binding[k]):
    config.app_id!=='SIMULATED_ONLY'||config.merchant_id!=='SIMULATED_ONLY')||
   (q.channel==='CUSTODY'&&(!config.custody_binding||digest(config.custody_binding)!==digest(prepaid(db))))))fail('PAYMENT_MERCHANT_MISMATCH');
@@ -101,9 +111,9 @@ async function check(tx,db,merchant,q,config){
 async function legacy(tx,key){
  const [[row]]=await tx.execute('SELECT order_id FROM v3_legacy_orders WHERE order_id=?',[key]);return !!row;
 }
-async function payment(tx,db,order,config){
+async function payment(tx,db,order,config,actor){
  if(!order.data.quote.commerce)fail('LEGACY_PAYMENT_CLOSED');
- await check(tx,db,order.merchant_party_id,order.data.quote,config);
+ await check(tx,db,order.merchant_party_id,order.data.quote,config,order.buyer_party_id,actor);
 }
 function classify(order){
  const q=order.data.quote,v=q.commerce,f=order.data.financial;
@@ -111,4 +121,4 @@ function classify(order){
  return {mode:v?.mode||'HISTORICAL',contract_minor:q.total_minor,external_verified_minor:require('./contract-facts').verifiedMinor(order),channel_net_minor:v?.funding==='DIRECT'?net:0,
   prepaid_consumed_minor:v?.funding==='SELF_PREPAID'?net:0,legacy_net_minor:!v?net:0};
 }
-module.exports={registerSandbox,requireAlipayIsolation,registerAlipaySandbox,principal,prepaid,resource,channels,route,check,offer,payment,legacy,classify};
+module.exports={registerAlipayTrial,registerSandbox,requireAlipayIsolation,registerAlipaySandbox,principal,prepaid,resource,channels,route,check,offer,payment,legacy,classify};

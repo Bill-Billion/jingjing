@@ -1,4 +1,5 @@
 import java.security.MessageDigest
+import java.security.KeyStore
 import java.util.Properties
 import java.io.FileInputStream
 
@@ -10,10 +11,31 @@ plugins {
 
 // 正式包只使用正式证书；无证书时输出未签名包，绝不回退调试签名。
 val keystoreProperties = Properties()
-val keystorePropertiesFile = rootProject.file("key.properties")
+val worktreeRoot = rootProject.projectDir.resolve("../../../..").canonicalFile.toPath()
+val alipayTrialSdk = providers.gradleProperty("alipayControlledTrial").orNull == "true"
+val keystorePropertiesFile = if (alipayTrialSdk) {
+    val settingsPath = providers.gradleProperty("alipayReleaseProperties").orNull
+        ?: error("Controlled trial needs external release signing configuration")
+    val settingsFile = file(settingsPath).canonicalFile
+    require(!settingsFile.toPath().startsWith(worktreeRoot))
+    settingsFile
+} else rootProject.file("key.properties")
 val hasReleaseKeystore = keystorePropertiesFile.exists()
 if (hasReleaseKeystore) {
-    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+    if (alipayTrialSdk) {
+        val archive = file(keystoreProperties.getProperty("storeFile")).canonicalFile
+        require(!archive.toPath().startsWith(worktreeRoot))
+        val store = KeyStore.getInstance("PKCS12")
+        archive.inputStream().use { store.load(it, keystoreProperties.getProperty("storePassword").toCharArray()) }
+        val alias = keystoreProperties.getProperty("keyAlias")
+        require(store.isKeyEntry(alias))
+        val fingerprint = MessageDigest.getInstance("SHA-256").digest(store.getCertificate(alias).encoded)
+            .joinToString("") { "%02X".format(it) }
+        require(fingerprint == keystoreProperties.getProperty("approvedCertificateSha256")) {
+            "Signing certificate does not match the registered application"
+        }
+    }
 }
 
 val nativeIdentitySdk = providers.gradleProperty("pm04NativeIdentitySdk").orNull?.let(::file)
@@ -28,15 +50,22 @@ nativeIdentitySdk?.let { aar ->
 
 val alipaySandboxSdk = providers.gradleProperty("alipayAppSandbox").orNull == "true"
 
+// No default release variant has the payment SDK. A trial requires explicit
+// release signing and a separate Dart opt-in. It never falls back to debug.
+require(!alipayTrialSdk || (!alipaySandboxSdk && hasReleaseKeystore)) {
+    "Controlled Alipay trial requires release signing and no sandbox"
+}
+
 androidComponents {
     beforeVariants(selector().all()) { variant ->
         if (alipaySandboxSdk && variant.buildType != "debug") variant.enable = false
+        if (alipayTrialSdk && variant.buildType != "release") variant.enable = false
     }
 }
 
 android {
     sourceSets["main"].java.srcDir(
-        if (alipaySandboxSdk) "src/alipaySandbox/kotlin" else "src/noAlipaySandbox/kotlin"
+        if (alipaySandboxSdk || alipayTrialSdk) "src/alipaySandbox/kotlin" else "src/noAlipaySandbox/kotlin"
     )
     sourceSets["main"].java.srcDir(
         if (nativeIdentitySdk == null) "src/noNativeIdentity/kotlin" else "src/nativeIdentity/kotlin"
@@ -51,7 +80,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    buildFeatures { buildConfig = true }
     defaultConfig {
+        buildConfigField("boolean", "ALIPAY_CONTROLLED_TRIAL", alipayTrialSdk.toString())
         applicationId = "com.jingjingshangri.jingjingshangri_app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
@@ -66,6 +97,7 @@ android {
             create("release") {
                 keyAlias = keystoreProperties["keyAlias"] as String
                 keyPassword = keystoreProperties["keyPassword"] as String
+                if (alipayTrialSdk) storeType = "PKCS12"
                 storeFile = file(keystoreProperties["storeFile"] as String)
                 storePassword = keystoreProperties["storePassword"] as String
             }
@@ -106,6 +138,7 @@ flutter {
 }
 
 dependencies {
+    if (alipayTrialSdk) releaseImplementation("com.alipay.sdk:alipaysdk-android:15.8.43")
     if (alipaySandboxSdk) debugImplementation("com.alipay.sdk:alipaysdk-android:15.8.43")
     nativeIdentitySdk?.let { aar ->
         implementation(files(aar))

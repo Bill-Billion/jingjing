@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import 'package:flutter_test/flutter_test.dart';
-import '../../lib/trade/alipay_sandbox.dart';
-import '../../lib/trade/trade_models.dart';
+import 'package:jingjingshangri_app/trade/alipay_sandbox.dart';
+import 'package:jingjingshangri_app/trade/trade_models.dart';
 
 const buyer = '11111111-1111-4111-8111-111111111111';
 const merchant = '22222222-2222-4222-8222-222222222222';
@@ -45,6 +45,26 @@ TradeRecord record({Map<String, dynamic> overrides = const {},
 }
 
 void main() {
+  test('controlled checkout requires production identity, amount and exact HTTPS notification', () {
+    expect(alipayTrialEnabled, isFalse);
+    const config = (appId:'synthetic-sandbox-app', sellerPid:'synthetic-sandbox-seller',
+        origin:'https://controlled.example.test');
+    final fields = Uri.splitQueryString(checkout(payment));
+    fields['notify_url'] = '${config.origin}/api/v1/trade/notifications/alipay';
+    String? checked(String payload) => validatedAlipayPayload(record(overrides:{
+      'environment':'PRODUCTION','checkout':{'kind':'ALIPAY_APP','order_string':payload},
+    }),buyer,now,trial:config);
+    final valid = Uri(queryParameters:fields).query;
+    expect(checked(valid), valid);
+    expect(checked('$valid&app_id=other'), isNull);
+    expect(checked(valid.replaceAll('controlled','elsewhere')),isNull);
+    expect(checked(checkout(payment)),isNull);
+    expect(checked(valid.replaceAll('1.00','1.01')),isNull);
+    expect(checked(valid.replaceAll('synthetic-sandbox-seller','other')),isNull);
+    expect(validatedAlipayPayload(record(),buyer,now,trial:config),isNull);
+    expect(validTrialOrigin('http://controlled.example.test'), isFalse);
+  });
+
   test('only the configured debug sandbox admits direct self-operated stock', () {
     const url = 'https://pr50.example.test';
     final sale = {'mode':'SELF_OPERATED','simulation':true,'funding':'DIRECT',
@@ -52,15 +72,15 @@ void main() {
     final quote = {'commerce':sale,'stock_video':{},'channel':'ALIPAY'};
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     try {
-      expect(sandboxStockOrder(url,quote, merchant),
+      expect(alipayStockOrder(url,quote, merchant),
           const bool.fromEnvironment('ALIPAY_APP_SANDBOX') &&
           !const bool.fromEnvironment('CLIENT_TEST_ONLY') &&
           const String.fromEnvironment('JX_ACCOUNT_API_URL') == url);
-      expect(sandboxStockOrder('https://other.test',quote,merchant),isFalse);
-      expect(sandboxStockOrder(url,quote,buyer),isFalse);
-      expect(sandboxStockOrder(url,{...quote,'channel':'CUSTODY'},merchant),isFalse);
-      expect(sandboxStockOrder(url,{...quote,'stock_video':null},merchant),isFalse);
-      expect(sandboxStockOrder(url,{...quote,'commerce':{...sale,'simulation':false}},merchant),isFalse);
+      expect(alipayStockOrder('https://other.test',quote,merchant),isFalse);
+      expect(alipayStockOrder(url,quote,buyer),isFalse);
+      expect(alipayStockOrder(url,{...quote,'channel':'CUSTODY'},merchant),isFalse);
+      expect(alipayStockOrder(url,{...quote,'stock_video':null},merchant),isFalse);
+      expect(alipayStockOrder(url,{...quote,'commerce':{...sale,'simulation':false}},merchant),isFalse);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }

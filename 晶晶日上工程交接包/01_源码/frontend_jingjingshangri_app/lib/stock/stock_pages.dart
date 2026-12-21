@@ -81,7 +81,12 @@ class _StockScreenState extends State<_StockScreen> {
   String? cursor, error, notice;
   String channel = 'ALIPAY';
   bool get sandbox => sandboxBackend(widget.session.api.transferEndpoint);
+  bool get trial => trialBackend(widget.session.api.transferEndpoint);
   List<String> get available {
+    if (trial) {
+      final channels = offer?.channelsFor(simulation: false) ?? const <String>[];
+      return channels.length == 1 && channels.single == 'ALIPAY' ? channels : const [];
+    }
     final approved = offer?.approvedChannels ?? const <String>[];
     if (sandbox && approved.contains('ALIPAY')) return const ['ALIPAY'];
     return widget.session.api.isolatedStockCheckout ? approved : const [];
@@ -666,7 +671,7 @@ class _StockScreenState extends State<_StockScreen> {
             DropdownButtonFormField<String>(
                 initialValue: channel,
                 decoration: const InputDecoration(labelText: '订单约定支付渠道'),
-                items: [for(final c in available) DropdownMenuItem(value:c,child:Text(c=='CUSTODY'?'同主体自营余额（模拟）':sandbox?'支付宝（沙箱）':'支付宝（模拟）'))],
+                items: [for(final c in available) DropdownMenuItem(value:c,child:Text(c=='CUSTODY'?'同主体自营余额（模拟）':trial?'支付宝（实际扣款）':sandbox?'支付宝（沙箱）':'支付宝（模拟）'))],
                 onChanged: busy || api.pending('/checkout') != null
                     ? null
                     : (v) {

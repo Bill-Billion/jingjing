@@ -308,7 +308,7 @@ class _TradeDetailState extends State<_TradeDetail> {
   List<String> evidence=[];
   late final evidenceApi=SupplyApi(widget.session);
 
-  bool canCollect(TradeRecord r) => canLaunchStockSandbox(r) ||
+  bool canCollect(TradeRecord r) => canLaunchStockAlipay(r) ||
     widget.session.api.isolatedCommerce &&
     r.quote['commerce']?['payee_party_id']==r.merchant &&
     r.quote['commerce']?['responsible_party_id']==r.merchant &&
@@ -603,14 +603,12 @@ class _TradeDetailState extends State<_TradeDetail> {
       tradeRows(installment['allocations'])
           .fold(0, (total, row) => total + (row['amount_minor'] as int));
 
-  bool canLaunchStockSandbox(TradeRecord order) =>
-      sandboxStockOrder(widget.session.api.transferEndpoint, order.quote, order.merchant);
+  bool canLaunchStockAlipay(TradeRecord order) =>
+      alipayStockOrder(widget.session.api.transferEndpoint, order.quote, order.merchant);
 
-  Future<TradeRecord> _launchFreshSandboxPayment(
+  Future<TradeRecord> _launchFreshAlipayPayment(
       TradeRecord record, int epoch, String buyer) async {
-    final payload = alipaySandboxPayload(record, buyer, DateTime.now().toUtc());
-    if (payload == null) return record;
-    await launchAlipaySandbox(payload);
+    await launchAlipay(record, buyer);
     api.check(epoch, buyer);
     if (!mounted) return record;
     try {
@@ -626,19 +624,19 @@ class _TradeDetailState extends State<_TradeDetail> {
           TradeRecord order, Map<String, dynamic> installment) =>
       mutate('建立指定节点付款记录', '/api/v1/trade/payments', () async {
         final epoch = widget.session.epoch, buyer = api.owner();
-        if (canLaunchStockSandbox(order) &&
-            !(await alipaySandboxAvailable())) {
-          throw const AccountError(503, 'ALIPAY_SANDBOX_UNAVAILABLE');
+        if (canLaunchStockAlipay(order) &&
+            !(await alipayAvailable())) {
+          throw AccountError(503, alipayTrialEnabled ? 'ALIPAY_UNAVAILABLE' : 'ALIPAY_SANDBOX_UNAVAILABLE');
         }
         api.check(epoch, buyer);
         return api.payment(order, installment['key']);
       },
           afterFreshWrite:
-              canLaunchStockSandbox(order) && installment['key'] == 'stock'
+              canLaunchStockAlipay(order) && installment['key'] == 'stock'
                   ? (payment, epoch, buyer) {
                       tradeRequire(payment.orderId == order.id &&
                           payment.amount == installmentAmount(installment));
-                      return _launchFreshSandboxPayment(payment, epoch, buyer);
+                      return _launchFreshAlipayPayment(payment, epoch, buyer);
                     }
                   : null,
           facts: [
@@ -648,8 +646,8 @@ class _TradeDetailState extends State<_TradeDetail> {
             tradeFact('付款渠道', tradeChannel(order.quote['channel'])),
             Text(const bool.fromEnvironment('CLIENT_TEST_ONLY')
                 ? '接下来选择模拟付款结果，不会真实扣款。'
-                : canLaunchStockSandbox(order)
-                    ? '接下来打开支付宝沙箱，不会真实扣款。结果以服务器核对为准。'
+                : canLaunchStockAlipay(order)
+                    ? (alipayTrialEnabled ? '即将打开支付宝，确认后将实际扣款。请核对收款方和本次金额。' : '接下来打开支付宝沙箱，不会真实扣款。结果以服务器核对为准。')
                     : '此操作不会在客户端发起实际支付。')
           ]);
 
@@ -1320,8 +1318,8 @@ class _TradeDetailState extends State<_TradeDetail> {
         Text(
             const bool.fromEnvironment('CLIENT_TEST_ONLY')
                 ? '这是模拟付款，不会真实扣款。核对金额并勾选确认后，可选择模拟成功、失败或暂未确认；每笔结果仍由服务器核对原订单。'
-                : canLaunchStockSandbox(order)
-                    ? '将打开支付宝沙箱，不会真实扣款。返回后可在原订单查看本次付款结果。'
+                : canLaunchStockAlipay(order)
+                    ? (alipayTrialEnabled ? '这是实际付款。请核对金额与收款方，支付后返回原订单查询结果。' : '将打开支付宝沙箱，不会真实扣款。返回后可在原订单查看本次付款结果。')
                     : '建立付款记录不表示实际扣款或到账。当前客户端不能发起实际支付；每笔付款均保留原记录，结果以服务器核实为准。',
             style: TextStyle(height: 1.6, color: AccountTheme.muted)),
         const SizedBox(height: 12),
@@ -1365,8 +1363,8 @@ class _TradeDetailState extends State<_TradeDetail> {
                   ? '查看本节点原付款'
                   : order.quote['channel'] == 'CUSTODY' && !isolatedCustodyCheckout
                       ? '托管消费尚未接通'
-                      : canLaunchStockSandbox(order)
-                          ? '使用支付宝沙箱付款'
+                      : canLaunchStockAlipay(order)
+                          ? (alipayTrialEnabled ? '使用支付宝付款' : '使用支付宝沙箱付款')
                           : '建立本节点付款记录'));
     return LayoutBuilder(builder: (context, constraints) {
       if (constraints.maxWidth < 340 ||
@@ -1494,7 +1492,7 @@ class _TradeDetailState extends State<_TradeDetail> {
                     : r.data['environment'] == 'SANDBOX'
                         ? '服务器已核实测试环境的渠道回执，不代表真实资金到账；仍须另行办理制作、签署和许可。'
                         : '服务器已核实真实收款，仍须另行办理制作、签署和许可。'
-                : alipaySandboxEnabled && r.data['provider'] == 'ALIPAY'
+                : (alipaySandboxEnabled || alipayTrialEnabled) && r.data['provider'] == 'ALIPAY'
                     ? '请查询原付款，不重复发起。支付宝界面的返回不代表到账。'
                     : '请先核对这笔付款，不要重复支付。客户端不能发起实际支付。',
             icon: Icons.receipt_long_outlined),
@@ -1550,7 +1548,7 @@ class _TradeDetailState extends State<_TradeDetail> {
                       '/api/v1/trade/payments/${r.id}/reconciliation',
                       () => api.reconcile(r,
                           transaction: transaction.text.trim()))),
-        if (alipaySandboxEnabled && r.orderId != null)
+        if ((alipaySandboxEnabled || alipayTrialEnabled) && r.orderId != null)
           tradeButton('返回原订单', locked ? null : () => open(r.orderId!),
               outline: true),
         if (r.refundable)

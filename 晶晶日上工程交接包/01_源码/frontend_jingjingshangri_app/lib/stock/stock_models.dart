@@ -57,9 +57,10 @@ class StockOffer {
   }
   final Map<String, dynamic> data;
   late final StockLicense license;
-  List<String> get approvedChannels {
+  List<String> get approvedChannels => channelsFor(simulation: true);
+  List<String> channelsFor({required bool simulation}) {
     final c=data['commerce'];
-    if(c is! Map || c['mode']!='SELF_OPERATED'|| c['simulation']!=true ||
+    if(c is! Map || c['mode']!='SELF_OPERATED'|| c['simulation']!=simulation ||
       c['responsible_party_id']!=data['seller_party_id']|| c['payee_party_id']!=data['seller_party_id']||
       c['channels'] is! List) { return const []; }
     return [for(final item in ['ALIPAY','CUSTODY']) if(c['channels'].contains(item)) item];

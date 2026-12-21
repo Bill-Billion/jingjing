@@ -12,16 +12,22 @@ internal class AlipaySandbox(
     private val activity: Activity,
     messenger: BinaryMessenger,
 ) {
-    private val channel = MethodChannel(messenger, "jingjing/trade/alipay_sandbox")
+    private val trial = BuildConfig.ALIPAY_CONTROLLED_TRIAL
+    private val channel = MethodChannel(messenger,
+        if (trial) "jingjing/trade/alipay_trial" else "jingjing/trade/alipay_sandbox")
+    private val unavailable = if (trial) "ALIPAY_UNAVAILABLE" else "SANDBOX_UNAVAILABLE"
     private val worker = Executors.newSingleThreadExecutor()
     private var inFlight = false
     private var disposed = false
 
     init {
         channel.setMethodCallHandler { call, result ->
-            val enabled = !disposed &&
-                (activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 &&
-                activity.packageName.endsWith(".alipaysandbox")
+            val debug = (activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            val enabled = !disposed && if (trial) {
+                !debug && activity.packageName == "com.jingjingshangri.jingjingshangri_app"
+            } else {
+                debug && activity.packageName.endsWith(".alipaysandbox")
+            }
             if (call.method == "isAvailable") {
                 result.success(enabled && !activity.isFinishing)
                 return@setMethodCallHandler
@@ -31,18 +37,18 @@ internal class AlipaySandbox(
                 return@setMethodCallHandler
             }
             if (!enabled || inFlight) {
-                result.error("SANDBOX_UNAVAILABLE", null, null)
+                result.error(unavailable, null, null)
                 return@setMethodCallHandler
             }
             val order = call.argument<String>("order_string")
             if (order.isNullOrBlank() || order.length > 16384 || activity.isFinishing) {
-                result.error("SANDBOX_UNAVAILABLE", null, null)
+                result.error(unavailable, null, null)
                 return@setMethodCallHandler
             }
             inFlight = true
             worker.execute {
                 val returned = try {
-                    EnvUtils.setEnv(EnvUtils.EnvEnum.SANDBOX)
+                    EnvUtils.setEnv(if (trial) EnvUtils.EnvEnum.ONLINE else EnvUtils.EnvEnum.SANDBOX)
                     PayTask(activity).payV2(order, true)
                     true
                 } catch (_: Exception) {
