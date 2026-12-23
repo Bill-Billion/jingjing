@@ -4,9 +4,10 @@ const { failure } = require('../providers/readiness');
 const { modes } = require('./moderation-volc-contract');
 
 const json = value=>typeof value==='string'?JSON.parse(value):value;
-const trialId = 'PM04-T2B-1094477-20261207';
+const historicTrialId = 'PM04-T2B-1094477-20261207';
 
 function createTrialLedger(db,approval,revision) {
+  const trialId=approval.environment==='PRODUCTION'?approval.id:historicTrialId;
   async function trial(tx) {
     const [[location]]=await tx.execute('SELECT DATABASE() AS db_name,@@server_uuid AS server_uuid');
     if(location.db_name!==approval.database.name||location.server_uuid!==approval.database.server_uuid)

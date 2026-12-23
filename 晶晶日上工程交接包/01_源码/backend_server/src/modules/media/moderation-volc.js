@@ -4,7 +4,7 @@ const { createHash } = require('node:crypto');
 const { digest } = require('../governance/content');
 const { assertUsable, descriptor, failure, createReadinessRepository } = require('../providers/readiness');
 const { objectKey } = require('../providers/private-storage');
-const { appId,modes,readConfig,parseContract,parseApproval,validId,validSha,object } = require('./moderation-volc-contract');
+const { appId,modes,readConfig,parseContract,parseApproval,parseProductionApproval,validId,validSha,object } = require('./moderation-volc-contract');
 const { createTrialLedger } = require('./moderation-volc-ledger');
 const { jpegDimensions, pngDimensions } = require('./image-dimensions');
 
@@ -92,10 +92,16 @@ function createVolcModeration(db,env,{transport,repository=createReadinessReposi
       sessionToken:env.VOLC_CONTENT_STS_TOKEN?.trim()||undefined};
   }
   let contract,approval;
-  if(env.VOLC_CONTENT_TRIAL_ENABLED==='true'&&['development','test'].includes(env.NODE_ENV)&&!env.NODE_DEBUG&&!env.DEBUG){
+  const production=require('../providers/volc-controlled').controlled(env,db)
+    &&env.VOLC_CONTENT_PRODUCTION_ENABLED==='true'&&env.VOLC_CONTENT_TRIAL_ENABLED!=='true'
+    &&!env.VOLC_CONTENT_APPROVAL_FILE&&env.MEDIA_MODERATION_PROVIDER===providerCode
+    &&(!env.TOS_ENDPOINT||['tos-cn-shanghai.volces.com','tos-cn-shanghai.ivolces.com'].includes(env.TOS_ENDPOINT));
+  const trial=env.VOLC_CONTENT_TRIAL_ENABLED==='true'&&['development','test'].includes(env.NODE_ENV)&&!env.NODE_DEBUG&&!env.DEBUG;
+  if(production||trial){
     try{
       contract=parseContract(readConfig(env.VOLC_CONTENT_CONTRACT_FILE));
-      approval=parseApproval(readConfig(env.VOLC_CONTENT_APPROVAL_FILE));
+      approval=production?parseProductionApproval(readConfig(env.VOLC_CONTENT_PRODUCTION_APPROVAL_FILE))
+        :parseApproval(readConfig(env.VOLC_CONTENT_APPROVAL_FILE));
     }catch{ /* Missing or unverified operator configuration keeps transport closed. */ }
   }
   const settings={revision:'volc-content-v2',contract,approval,credentials,ffprobe:env.MEDIA_FFPROBE,
@@ -103,7 +109,7 @@ function createVolcModeration(db,env,{transport,repository=createReadinessReposi
     bucket:env.TOS_BUCKET,region:env.TOS_REGION,storageEndpoint:env.TOS_ENDPOINT};
   const revision=digest(JSON.parse(JSON.stringify(settings)));
   const configured=Boolean(approval&&contract&&credentials.accessKeyId&&credentials.secretKey
-    &&env.TOS_BUCKET==='jingjing-private'&&env.TOS_REGION==='cn-shanghai'&&env.TOS_ENVIRONMENT==='SANDBOX'&&env.MEDIA_FFPROBE);
+    &&env.TOS_BUCKET==='jingjing-private'&&env.TOS_REGION==='cn-shanghai'&&env.TOS_ENVIRONMENT===identity.environment&&env.MEDIA_FFPROBE);
   const ledger=configured?createTrialLedger(db,approval,revision):null;
   const inspect=()=>({implemented:true,configured,config_revision:revision});
 
@@ -112,7 +118,7 @@ function createVolcModeration(db,env,{transport,repository=createReadinessReposi
     if(now()>=approval.stop_at)throw failure('VOLC_CONTENT_TRIAL_ENDED');
     const row=await repository.read(identity);
     // An approved, quota-bound first trial can collect evidence before SANDBOX_VERIFIED.
-    const authorizedTrial=row?.current_status==='CONFIGURED'&&row.config_revision===revision
+    const authorizedTrial=trial&&identity.environment==='SANDBOX'&&row?.current_status==='CONFIGURED'&&row.config_revision===revision
       &&row.reason_code==='APPROVED_TRIAL';
     if(!authorizedTrial)await assertUsable({read:async()=>row},identity,inspect());
   }

@@ -1,4 +1,5 @@
 'use strict';
+const {identityConfig,ready}=require('../providers/volc-controlled');
 
 const {randomUUID,createHash}=require('node:crypto');
 const {error,ref,shape}=require('../party/policy');
@@ -37,7 +38,7 @@ function readConfig(env) {
 }
 
 function createOrdinaryIdentity({db,secure,env={},transport=transmit,now=Date.now}) {
-  const config=readConfig(env);
+  const config=env.NODE_ENV==='production'?identityConfig(env,db,'ORDINARY',consentVersion):readConfig(env);
   const inScope=account=>config?.allowed.has(account);
   const open=()=>now()<config.ends;
   const verify=config&&createTwoFactorVerifier({now,send:request=>transport(config.credentials,request,10000)});
@@ -49,7 +50,7 @@ function createOrdinaryIdentity({db,secure,env={},transport=transmit,now=Date.no
         one(db,selectLatest,[account,config.id]),
         one(db,'SELECT settings_sha,used_attempts FROM ordinary_identity_trials WHERE id=?',[config.id])
       ]);
-      return summary(open()&&(!trial||trial.settings_sha===config.revision&&trial.used_attempts<config.limit),row);
+      return summary(open()&&await ready(db,config)&&(!trial||trial.settings_sha===config.revision&&trial.used_attempts<config.limit),row);
     },
     async submit(account,input,operationKey) {
       if(!inScope(account))throw error('ORDINARY_IDENTITY_TRIAL_UNAVAILABLE',403);
@@ -62,7 +63,7 @@ function createOrdinaryIdentity({db,secure,env={},transport=transmit,now=Date.no
         throw error('ORDINARY_IDENTITY_INPUT_INVALID',400);
       const mac=secure.digest('ordinary-identity-command-v1',[account,operationKey,name,no,consentVersion]);
       const reservation=await db.withTransaction(async tx=>{
-        if(!open())throw error('ORDINARY_IDENTITY_TRIAL_UNAVAILABLE',403);
+        if(!open()||!await ready(tx,config))throw error('ORDINARY_IDENTITY_TRIAL_UNAVAILABLE',403);
         await tx.execute(`INSERT INTO ordinary_identity_trials(id,settings_sha) VALUES(?,?)
           ON DUPLICATE KEY UPDATE id=id`,[config.id,config.revision]);
         const trial=await one(tx,'SELECT settings_sha,used_attempts FROM ordinary_identity_trials WHERE id=? FOR UPDATE',[config.id]);
@@ -88,7 +89,7 @@ function createOrdinaryIdentity({db,secure,env={},transport=transmit,now=Date.no
         return summary(state.available,reservation.existing);
       }
       let result;
-      try { if(open())result=await verify({name,idNumber:no}); }
+      try { if(await ready(db,config)&&open())result=await verify({name,idNumber:no}); }
       catch { /* The reserved request remains UNKNOWN. Never retry here. */ }
       if(result)await db.execute('UPDATE ordinary_identity_attempts SET outcome=?,provider_request_id=? WHERE id=?',
         [result.outcome,result.provider_request_id,reservation.attemptId]);

@@ -44,7 +44,19 @@ function parseContract(doc) {
   return doc;
 }
 
+const {approvalId,validationDatabase}=require('../providers/volc-controlled');
+function parseProductionApproval(doc) {
+  if(doc?.environment!=='PRODUCTION'||doc.status!=='AUTHORIZED'||!approvalId(doc.id)
+    ||doc.database?.name!==validationDatabase||doc.limits?.once_per_sample!==true
+    ||!/^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:\d\d)$/.test(doc.expires_at||''))
+    throw failure('VOLC_CONTENT_APPROVAL_REQUIRED');
+  return parseLimits(doc, Date.parse(doc.expires_at));
+}
 function parseApproval(doc) {
+  if(doc?.environment==='PRODUCTION'||approvalId(doc?.id))throw failure('VOLC_CONTENT_APPROVAL_REQUIRED');
+  return parseLimits(doc, hardStop);
+}
+function parseLimits(doc, deadline) {
   if(doc?.app_id!==appId||!validId(doc.id)||!validId(doc.evidence_ref)||doc.query_costs_included!==true
     ||(doc.status!==undefined&&doc.status!=='AUTHORIZED')||!Array.isArray(doc.samples)
     ||!validId(doc.database?.name)||!/^[0-9a-f-]{36}$/i.test(doc.database?.server_uuid||'')
@@ -68,7 +80,7 @@ function parseApproval(doc) {
       throw failure('VOLC_CONTENT_APPROVAL_REQUIRED');
     seen.add(key);
   }
-  return {...doc,limits,stop_at:Math.min(hardStop,expires,...ends.map(end=>end-86400000))};
+  return {...doc,limits,stop_at:Math.min(deadline,expires,...ends.map(end=>end-86400000))};
 }
 
-module.exports={appId,modes,units,readConfig,parseContract,parseApproval,validId,validSha,object};
+module.exports={appId,modes,units,readConfig,parseContract,parseApproval,parseProductionApproval,validId,validSha,object};
