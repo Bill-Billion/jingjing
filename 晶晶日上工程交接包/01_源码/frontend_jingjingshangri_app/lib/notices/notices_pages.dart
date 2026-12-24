@@ -315,9 +315,10 @@ class _NoticeScreenState extends State<_NoticeScreen> {
       'IN_REVIEW' => '申请已提交，等待有权人员独立审核。审核通过前不代表已公开发布或取得资质。',
       'PUBLISHED' => '通告已公开。可到“我的投稿与接收箱”查看实际收到的意向，后续合作仍需分别办理。',
       'SENT' => r.raw['counterparty_id'] == widget.session.partyId
-          ? '请查看本次材料并回复意向。感兴趣会生成客服待办，不代表已经签约。'
+          ? '请查看材料并回复意向。选择“感兴趣”后可查看客服工单。'
           : '材料已单向送达，等待对方回复；可在本记录查看后续进度。',
-      'INTERESTED' || 'WAITING_SUPPORT' => '等待有权客服接力核对合作内容；报价与付款需另行确认。',
+      'INTERESTED' => '接收方已表示感兴趣。请查看下方客服工单，确认能否开始沟通。',
+      'WAITING_SUPPORT' => '等待客服核对合作内容。报价与付款需另行确认。',
       'LINKED' => '已关联原报价。由对应买家查看并确认，关联本身不代表付款成功。',
       'APPROVED' => '审核已通过，实际可办理范围仍以当前资格、有效期和服务器返回为准。',
       'REJECTED' => '请查看下方独立审核说明；如需再次办理，请按当前规则重新准备材料。',
@@ -1050,7 +1051,7 @@ class _NoticeScreenState extends State<_NoticeScreen> {
             const Text('先核对本次用途、角色及已递交材料，再明确回应意向。',
                 style: TextStyle(fontSize: 15, height: 1.6)),
             const Divider(height: 24),
-            const Text('感兴趣只生成一次平台客服待办；没有自由聊天、付款、签约或授角事实。',
+            const Text('双方确认且获准后，可在工单内沟通。表示感兴趣不会自动签约、授权、授角或付款。',
                 style: TextStyle(color: AccountTheme.muted, height: 1.6)),
           ]),
           if (r.status == 'SENT' &&

@@ -671,7 +671,7 @@ class _PublicSearchState extends State<_PublicSearch> {
             const Text('当前目录内容较多，本次推荐只覆盖前500条候选，请补充城市或关键词缩小范围。'),
         ],
         const Padding(padding: EdgeInsets.symmetric(vertical: 16),
-            child: Text('按公开资料筛选，不代表接受邀约或授予使用权。关闭个性化推荐仍可搜索，不生成虚构AI匹配率。',
+            child: Text('搜索仅展示公开资料。关闭个性化推荐后仍可按条件查找。出现在结果中不代表已接受邀约或授权使用。',
                 style: TextStyle(fontSize: 12, color: AccountTheme.muted, height: 1.6))),
         if (rows.isNotEmpty) ...[
           Row(children: [

@@ -1083,7 +1083,9 @@ class _SixState extends CommunityPageState<_Six> with WidgetsBindingObserver {
             _titles[widget.kind]!,
             widget.operations
                 ? '按账号核验独立权限，切换机构不授予运营权限。'
-                : '按当前获准记录办理，保留原规则、原版本与原请求。'),
+                : widget.kind == 'guardians'
+                    ? '查看监护关系和申请进度，选择要管理的事项。'
+                    : '选择要查看或继续处理的记录。'),
         ...feedback,
         if (widget.kind == 'guardians' && !widget.operations)
           tradeButton('监护充值退款进度（与订单退款分开）',
@@ -1328,9 +1330,9 @@ Widget sixSection(String title, List<Widget> children) => Container(
     ])));
 
 String sixGuide(String kind) => switch (kind) {
-  'guardians' => '先核对监护关系，再办理获准的限制、信息处理或退款申请。真实儿童处理和收费仍关闭；退款申请、审核与实际退款是不同阶段。',
+  'guardians' => '确认监护关系后，可按权限管理使用限制、信息处理和退款申请。暂不处理真实儿童资料或收费。退款须经审核，提交申请不代表已到账。',
   'infringement' => '核对通知材料 → 按需补件及送达 → 反通知与独立复核。冻结和恢复以案件实际结果为准，提交材料不代表已裁定。',
   'handover' => '解除后不再开展新业务。逐笔核对旧单与双方交接确认；到期停止权限，补记不恢复权限，历史账目保留。',
   'closure' => '答复期限与执行期限分别核对。核验通过后才计算执行期限，延期和逾期保留记录；实际执行并复核后才能结案。',
-  _ => '按当前获准记录办理，保留原规则与原请求。',
+  _ => '请从已有记录查看处理结果，未收到结果前请勿重复提交。',
 };

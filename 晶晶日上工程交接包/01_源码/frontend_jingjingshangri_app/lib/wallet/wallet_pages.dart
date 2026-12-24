@@ -272,7 +272,7 @@ class _WalletScreenState extends State<_WalletScreen> {
           if (notice != null) appNotice(notice!),
           if (ruleNotice != null) appNotice(ruleNotice!),
           if (missing) ...[
-            appNotice('本人尚未开立消费者账本。请先阅读并接受当前有效规则，不能将尚无账本显示成余额已经到账。'),
+            appNotice('本人尚未开立消费者账本。请先阅读并同意规则，开立后可查看余额和明细。'),
             tradeButton('阅读规则并开立本人账本', () => go('/wallet/rules'))
           ],
           if (widget.mode == 'summary' && s != null) ...[
@@ -357,7 +357,7 @@ class _WalletScreenState extends State<_WalletScreen> {
                   }
                 }),
             appNotice(
-                '评价与分享奖励尚未开放。抽奖暂停新增。兑换和投票须各自读取专用业务规则与资格，不用钱包旧汇总标志冒充已开放或永久关闭。'),
+                '评价与分享奖励尚未开放，抽奖暂停新增。能否兑换或投票，请在相应页面查看活动规则和参与资格。'),
             tradeSection('晶钻办理入口', [
               const Text('先读取各业务当前规则，不以钱包余额推断已经取得参加资格。',
                   style: TextStyle(color: AccountTheme.muted, height: 1.6)),
@@ -463,7 +463,7 @@ class _WalletScreenState extends State<_WalletScreen> {
           ],
           if (widget.mode == 'rules') ...[
             if (!busy && rules.isEmpty && error == null)
-              appNotice('尚无本人可接受的有效规则；未配置时不开账户、不发奖励。'),
+              appNotice('暂无适用规则，暂时无法开户或领取奖励。请稍后刷新。'),
             DropdownButtonFormField<String>(
                 initialValue: ruleId,
                 isExpanded: true,
@@ -692,7 +692,7 @@ class _WalletScreenState extends State<_WalletScreen> {
     final rule = rules.where((r) => r.id == s.raw['rule_id']).firstOrNull;
     if (rule == null) {
       return [
-        if (ruleNotice == null) appNotice('当前未返回与本人账本对应的规则，成长和续年进度比例待核对。')
+        if (ruleNotice == null) appNotice('暂时无法查看成长和续期进度，请稍后刷新。')
       ];
     }
     final growth = s.raw['qualifying_growth'] as int;
