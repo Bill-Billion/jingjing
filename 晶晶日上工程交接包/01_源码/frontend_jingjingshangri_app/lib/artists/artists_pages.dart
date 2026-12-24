@@ -171,6 +171,7 @@ class _Person extends StatefulWidget {
 
 class _PersonState extends State<_Person> {
   late final api = ArtistsApi(widget.session);
+  int readTicket = 0;
   bool catalogUnavailable = false;
   ArtistDetail? detail;
   ArtistServices? services;
@@ -184,6 +185,8 @@ class _PersonState extends State<_Person> {
   }
 
   Future<void> load() async {
+    final ticket = ++readTicket;
+    bool current() => mounted && ticket == readTicket;
     setState(() {
       busy = true;
       error = null;
@@ -195,9 +198,10 @@ class _PersonState extends State<_Person> {
     final epoch = widget.session.epoch, party = widget.session.partyId;
     try {
       final d = await api.person(widget.id);
+      if (!current()) return;
       final a = await api.actions(d);
       api.check(epoch, party);
-      if (!mounted) return;
+      if (!current()) return;
       setState(() {
         detail = d;
         actions = a;
@@ -207,16 +211,16 @@ class _PersonState extends State<_Person> {
       try {
         final catalog = await api.services();
         api.check(epoch, party);
-        if (mounted) setState(() => services = catalog);
+        if (current()) setState(() => services = catalog);
       } on AccountError catch (e) {
         api.check(epoch, party);
         if (e.status == 401 || e.status == 403 || e.code == 'CONTEXT_CHANGED') {
           rethrow;
         }
-        if (mounted) setState(() => catalogUnavailable = true);
+        if (current()) setState(() => catalogUnavailable = true);
       }
     } on AccountError catch (e) {
-      if (mounted) {
+      if (current()) {
         setState(() {
           detail = null;
           actions = {};
@@ -227,7 +231,7 @@ class _PersonState extends State<_Person> {
         });
       }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (current()) setState(() => busy = false);
     }
   }
 

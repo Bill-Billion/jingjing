@@ -322,7 +322,8 @@ class _NoticeScreenState extends State<_NoticeScreen> {
       'LINKED' => '已关联原报价。由对应买家查看并确认，关联本身不代表付款成功。',
       'APPROVED' => '审核已通过，实际可办理范围仍以当前资格、有效期和服务器返回为准。',
       'REJECTED' => '请查看下方独立审核说明；如需再次办理，请按当前规则重新准备材料。',
-      'DECLINED' || 'WITHDRAWN' || 'CLOSED' => '本次办理已结束，保留原记录供核对。',
+      'CLOSED' => '合作工单已关闭，沟通已结束。原办理记录保留供核对。',
+      'DECLINED' || 'WITHDRAWN' => '本次办理已结束，保留原记录供核对。',
       _ => '当前结果以本记录为准；重新读取可获取服务器最新进度。',
     };
   }
@@ -1106,7 +1107,9 @@ class _NoticeScreenState extends State<_NoticeScreen> {
               ),
             ]),
           tradeSection('本次对接', [
-            Text(r.status == 'WAITING_SUPPORT'
+            Text(r.status == 'CLOSED'
+                ? '合作沟通已结束。'
+                : r.status == 'WAITING_SUPPORT'
                 ? '等待有权客服核对双方、具体数字人和已审商单报价。'
                 : '客服办理状态以本记录为准；报价另由买家确认。',
                 style: const TextStyle(fontSize: 15, height: 1.7)),

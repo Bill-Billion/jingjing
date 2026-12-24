@@ -242,6 +242,35 @@ void main() {
     expect(s.gigsPending, isEmpty);
   });
 
+  for (final status in [409, 403, 503]) {
+    testWidgets('Q1-25 会话重读失败清除旧内容，关闭后不再发送或重试 $status', (t) async {
+      var denied = false;
+      final a = FakeAccountAdapter(handler: (r) {
+        if (!r.path.endsWith('/conversation/messages')) {
+          return FakeAccountAdapter().defaultReply(r);
+        }
+        if (!denied) return envelope(conversation());
+        return envelope({'code': {409: 'COMMERCIAL_CASE_CLOSED',
+          403: 'GIG_PARTY_FORBIDDEN', 503: 'SERVICE_UNAVAILABLE'}[status]},
+            error: true, status: status);
+      });
+      final s = (await t.runAsync(() => buyerSession(a)))!;
+      await host(t, s, const GigConversationPage(orderId: orderId));
+      expect(find.text('这笔原商业订单的私有业务说明'), findsOneWidget);
+      denied = true;
+      final retry = find.text('按实际权限重新读取本单');
+      await reveal(t, retry);
+      await t.tap(retry);
+      await t.pumpAndSettle();
+      expect(find.text('这笔原商业订单的私有业务说明'), findsNothing);
+      expect(find.text('发送本单商业消息'), findsNothing);
+      expect(retry, status == 503 ? findsOneWidget : findsNothing);
+      if (status == 403) expect(find.textContaining('权限已失效'), findsOneWidget);
+      expect(find.textContaining('合作工单已关闭'), status == 409 ? findsOneWidget : findsNothing);
+      expect(t.takeException(), isNull);
+    });
+  }
+
   for (final status in ['FROZEN', 'ARCHIVED']) {
     testWidgets('$status 可读原历史，无自动联系卡、附件请求和继续写入', (t) async {
       final a = FakeAccountAdapter(
