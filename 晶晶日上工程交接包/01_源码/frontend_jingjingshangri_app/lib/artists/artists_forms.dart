@@ -828,6 +828,42 @@ class _ArtistFormState extends State<_ArtistForm> {
     }
   }
 
+  String? verifiedGranteeId, verifiedGranteeName;
+  bool readingGrantee = false;
+
+  Future<void> checkGrantee() async {
+    final id = controller('grantee').text.trim();
+    if (!artistId(id) || readingGrantee) return;
+    final epoch = widget.session.epoch;
+    setState(() => readingGrantee = true);
+    try {
+      final name = await consentGranteeName(id);
+      if (!mounted || epoch != widget.session.epoch ||
+          controller('grantee').text.trim() != id) return;
+      setState(() {
+        verifiedGranteeId = id;
+        verifiedGranteeName = name;
+      });
+    } finally {
+      if (mounted) setState(() => readingGrantee = false);
+    }
+  }
+
+  Widget granteeSummary() => ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller('grantee'),
+      builder: (context, value, _) {
+        final id = value.text.trim();
+        final own = id.isNotEmpty && id == detail?.person.owner;
+        final name = own ? '本人' : id == verifiedGranteeId ? verifiedGranteeName : null;
+        return Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text(name == null ? '使用方名称待核验，请核对完整编号。' : '使用方 · $name'),
+          if (!own && artistId(id))
+            TextButton(
+                onPressed: readingGrantee || busy ? null : checkGrantee,
+                child: Text(readingGrantee ? '正在核验' : '核对使用方名称')),
+        ]);
+      });
+
   Future<String?> consentGranteeName(String id) async {
     final session = widget.session;
     if (id == detail?.person.owner) return '本人';
@@ -931,7 +967,9 @@ class _ArtistFormState extends State<_ArtistForm> {
             backLabel: '返回修改',
             confirmLabel: retry ? '继续提交' : '确认并提交',
           )
-        : await tradeConfirm(context, retry ? '恢复上次艺人操作' : '确认这次办理内容', [
+        : await tradeConfirm(context, retry ? '恢复上次艺人操作' :
+            mode == 'AVATAR' ? '确认建立数字人档案' : '确认这次办理内容', [
+      if (mode == 'AVATAR') tradeFact('数字人名称', data['display_name']),
       if (detail != null) tradeFact('真人本人', detail!.person.name),
       tradeFact('办事身份', widget.session.party?['display_name']),
       if (mode == 'SERVICE' && freeOffer != null)
@@ -942,7 +980,10 @@ class _ArtistFormState extends State<_ArtistForm> {
                   .firstOrNull?['specification']['service']['failure_policy'] ==
               'REVIEW_FEE_NON_REFUNDABLE')
         const Text('10元为一次人工审核费，不支持常规退款，付款不代表通过。'),
-      const Text('本次仅提交所列事项，付款、审核批准、公开展示和长期模型分别核对。'),
+      if (mode == 'AVATAR')
+        const Text('基础建档和托管免费。建档不会生成模型或公开形象，后续使用仍需本人授权。')
+      else
+        const Text('本次仅提交所列事项，付款、审核批准、公开展示和长期模型分别核对。'),
       ExpansionTile(
           title: const Text('核对本次完整提交内容'),
           children: [ContractText(value: data)]),
@@ -1227,6 +1268,7 @@ class _ArtistFormState extends State<_ArtistForm> {
             ]
           ]),
           text('grantee', '使用方主体编号', max: 36),
+          granteeSummary(),
           text('territories', '适用地区', hint: '多个地区以逗号分隔', max: 2000),
           date('from', '开始时间'),
           date('until', '截止时间'),

@@ -6,8 +6,10 @@ function methods({db,actor,owner,operator,insert,save,command}) {
  async function caseScope(tx,a,i,{write,join}){
   const N=require('../notices/context');
   const c=await N.load(tx,i.order_id,'CASE','FOR UPDATE');
-  if(c.data.cooperation!=='MUTUAL_V3'||c.current_status==='CLOSED')throw error('COMMERCIAL_ACCEPTANCE_REQUIRED',409);
+  // Verify access before disclosing closure. Keep the historical conversation intact.
   await N.access(tx,a,c,i.party_id);
+  if(c.data.cooperation!=='MUTUAL_V3')throw error('COMMERCIAL_ACCEPTANCE_REQUIRED',409);
+  if(c.current_status==='CLOSED')throw error('COMMERCIAL_CASE_CLOSED',409);
   const source=await N.load(tx,c.parent_id,'SUBMISSION','FOR SHARE');
   if(source.current_status!=='INTERESTED'||source.data.case_id!==c.id||
      source.owner_party_id!==c.owner_party_id||source.counterparty_id!==c.counterparty_id)

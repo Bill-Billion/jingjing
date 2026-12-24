@@ -68,18 +68,32 @@ async function freshQuote() {
 let approvedQuote
 try {
   await check('实际390×844 App短信登录并选择买方负责人身份', async () => {
-    await go('/orders', true); await click('前往账号与身份'); await text('手机号登录')
+    await go('/orders', true); await click('前往账号与身份'); await page.getByRole('button', { name: '获取验证码', exact: true }).waitFor()
     await page.getByRole('textbox', { name: /手机号/ }).click(); await page.waitForTimeout(300); await page.keyboard.type(buyer.phone, { delay: 40 })
-    await click('获取验证码'); await text('验证码已发送')
+    const sms = page.waitForResponse(r => r.request().method() === 'POST' &&
+      r.url().endsWith('/sms-challenges'))
+    await click('获取验证码')
+    assert.ok((await sms).ok())
     await page.getByRole('textbox', { name: /验证码/ }).click(); await page.waitForTimeout(300); await page.keyboard.type((await control('/code?phone=' + buyer.phone, 'GET')).code, { delay: 40 })
-    await click('同意用户协议与隐私政策'); await click('登录 / 注册')
+    const consent = page.getByRole('checkbox', { name: /同意用户协议与隐私政策/ })
+    const login = page.getByRole('button', { name: '登录并继续', exact: true })
+    await consent.waitFor()
+    assert.equal(await consent.isChecked(), false)
+    assert.equal(await login.isDisabled(), true)
+    await consent.click({ position: { x: 12, y: 12 } })
+    await page.getByRole('checkbox', { name: /同意用户协议/, checked: true }).waitFor()
+    const ownOrders = page.waitForResponse(r => r.request().method() === 'GET' &&
+      new URL(r.url()).pathname === '/api/v1/trade/records' &&
+      r.request().headers()['x-acting-party'] === buyer.personalPartyId && r.ok())
+    await login.click()
+    await page.waitForURL(url => url.hash.split('?')[0] === '#/orders')
     await text('订单与报价')
     // The login return page asks the user to select the active OWNER identity.
     if (await page.getByRole('button', { name: '前往账号与身份', exact: true }).count()) {
-      await click('前往账号与身份'); await text('选择办事身份'); await page.getByRole('button', { name: /个人 ·/ }).click()
+      await click('前往账号与身份'); await page.getByRole('button', { name: /个人/ }).first().click()
       await page.getByRole('button', { name: /^Back/ }).first().click()
     }
-    await text('当前身份：'); await page.waitForTimeout(4500); await shot('orders')
+    await ownOrders; await text('当前身份：'); await page.waitForTimeout(4500); await shot('orders')
   })
   if (!onlyDisplay) {
   await check('报价原金额和规格；买方按原指纹确认，合同尚未签署', async () => {
@@ -141,9 +155,15 @@ try {
     await (await scrollButton('查看关联许可')).click(); await text('许可预留与合同')
     await go('/orders?kind=GRANT'); await text('我的许可与项目')
     await go('/my'); await page.getByRole('tab', { name: '我的', exact: true }).waitFor()
-    for (const label of ['首页', '入戏', '培育', '成角', '我的']) {
+    for (const [label, route] of [
+      ['广场', '/square'], ['试镜', '/audition'], ['通告', '/notices'], ['消息', '/messages'], ['我的', '/my'],
+    ]) {
       await page.getByRole('tab', { name: label, exact: true }).click()
+      await page.waitForURL(url => url.hash.split('?')[0] === '#' + route)
+      await page.getByRole('tab', { name: label, exact: true, selected: true }).waitFor()
+      assert.equal(await page.getByRole('tab', { selected: true }).count(), 1)
       assert.equal(await page.getByRole('tab').count(), 5)
+      routes.push(route)
     }
     await shot('mine')
     await page.setViewportSize({ width: 320, height: 693 }); await go('/trade/record?recordId=' + state.records.pendingPayment.id); await text('付款详情'); await shot('payment-320')

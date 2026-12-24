@@ -1,15 +1,5 @@
 <script setup lang="ts">
-/**
- * 请求出错的提示。
- *
- * 排版分两层：
- *   第一层给人看 —— 一句话说清出了什么事、下一步怎么办。
- *   第二层给联调用 —— 错误码和请求号，灰色等宽小字放在下面。
- *
- * 第二层不能删。项目硬约束要求错误如实展示，不许笼统说一句"操作失败"；
- * 但也用不着把机器值摆在用户脸前，所以做成视觉上明显次要的一行。
- */
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { ApiError } from '@/api/client'
 import { explainError, type ErrorLike } from '@/api/errors'
 
@@ -21,17 +11,33 @@ const props = defineProps<{
 
 const plain = computed(() => (props.error ? explainError(props.error as ErrorLike) : null))
 const code = computed(() => props.error?.code || (props.error ? `HTTP ${props.error.status}` : ''))
+const copied=ref('')
+watch(()=>props.error,()=>{copied.value=''})
+async function copy(){
+  const current=props.error
+  if(!current)return
+  try{
+    await navigator.clipboard.writeText([`HTTP ${current.status}`,current.code,current.requestId].filter(Boolean).join(' · '))
+    if(current===props.error)copied.value='已复制'
+  }catch{if(current===props.error)copied.value='请选中上方文字手动复制。'}
+}
 </script>
 
 <template>
   <div v-if="props.error" class="err" role="alert" :data-testid="props.testid || 'api-error'">
     <p class="msg">{{ plain || '请求失败，请稍后重试。' }}</p>
-    <p class="trace">
+    <details :key="props.error.requestId || code">
+      <summary>技术详情</summary>
+      <p class="trace">
+      <span v-if="props.error.status && props.error.code">HTTP {{ props.error.status }}</span>
       <span class="code">{{ code }}</span>
       <span v-if="props.error.requestId" class="rid" :title="props.error.requestId">
         {{ props.error.requestId }}
       </span>
-    </p>
+      </p>
+      <button type="button" class="outline" @click="copy">复制技术详情</button> {{copied}}
+    </details>
+    <RouterLink v-if="props.error.status===403" to="/workspace">返回工作台切换身份</RouterLink>
     <RouterLink v-if="props.error.code==='CONSUMER_MONTHLY_LIMIT_EXCEEDED'" to="/consumer/settings">查看个人月度限额与待确认金额</RouterLink>
   </div>
 </template>
@@ -50,6 +56,7 @@ const code = computed(() => props.error?.code || (props.error ? `HTTP ${props.er
   color: var(--ops-danger);
 }
 
+summary {cursor:pointer;font-size:13px;margin:6px 0}
 .trace {
   display: flex;
   flex-wrap: wrap;

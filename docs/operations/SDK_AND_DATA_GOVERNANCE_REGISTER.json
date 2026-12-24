@@ -1,6 +1,6 @@
 {
   "date": "2026-10-20",
-  "scope": "当前分支后端直接依赖锁定版本、源码引用与12条已登记数据流；客户端仅静态依赖登记，历史PR24/26不代表当前运行证据。未证明穷尽全部调用、政策审定或真实开通",
+  "scope": "当前分支后端直接依赖锁定版本、源码引用与13条已登记数据流；客户端仅静态依赖登记，历史PR24/26不代表当前运行证据。未证明穷尽全部调用、政策审定或真实开通",
   "source": "晶晶日上工程交接包/01_源码/backend_server/package-lock.json",
   "items": [
     {
@@ -121,7 +121,7 @@
       "name": "alipay-sdk",
       "locked_version": "4.14.0",
       "declared_range": "^4.14.0",
-      "purpose_from_code": "支付适配器；真实产品和权限未验",
+      "purpose_from_code": "支付适配器，正式应用和产品已获报批通过，查单权限待核实",
       "source_references": [
         "src/modules/trade/providers.js",
         "services/alipay.js",
@@ -323,6 +323,20 @@
       "log_retention_rule_reference": null,
       "assessment_status": "NOT_REVIEWED",
       "note": "安装或引用不证明实际向第三方传输数据；未据此宣布已合规或已开通"
+    },
+    {
+      "name": "urllib",
+      "locked_version": "4.9.2",
+      "declared_range": "4.9.2",
+      "purpose_from_code": "支付宝退款请求使用独立 Agent 限制单次发送。连接中断后按原退款请求号查询结果。",
+      "source_references": [
+        "src/modules/trade/providers.js"
+      ],
+      "privacy_policy_reference": null,
+      "personal_information_assessment_reference": null,
+      "log_retention_rule_reference": null,
+      "assessment_status": "NOT_REVIEWED",
+      "note": "仅用于后端请求传输，沿用支付宝退款的数据接收方。隐私政策、评估及留存规则待审。"
     }
   ],
   "pending": [
@@ -519,13 +533,14 @@
       "fields": [
         "订单/交易/退款编号",
         "金额和币种",
+        "退款原因",
         "商品标题或产品编号",
         "商户/应用标识",
         "Apple订单关联token或签名回执"
       ],
       "gate": "配置快照、当前环境/配置摘要/验证历史、原订单金额与商户/产品绑定；回调签名核验，未知查原单",
       "retention": "业务钱账与精简验证凭据保留，实际期限和供应商政策待审；不在日志输出密钥/原始错误",
-      "live_status": "本机RSA签名与合成SDK/验签回复复验；无真实支付退款。网页收银产品、托管与自动分账未接通"
+      "live_status": "支付宝正式网关只读查单的响应验签通过，返回 40006 权限拒绝。没有真实支付或退款。网页收银、储值和新增自动分账保持关闭。"
     },
     {
       "name": "实名与活体绑定入口",
@@ -601,5 +616,5 @@
       ]
     }
   },
-  "updated_at": "2026-11-14"
+  "updated_at": "2026-12-23"
 }

@@ -1,0 +1,1206 @@
+{
+  "synthetic": true,
+  "entry": "scripts/pm01-w01-w09-browser-check.mjs",
+  "steps": [
+    "synthetic preconditions: accounts, operator grants and one old-snapshot order prepared outside UI",
+    "actual App widget submits same request to isolated API (login session pre-seeded)",
+    "browser operator starts the same request",
+    "browser reads same-account and same-order copies and assembles actual text file",
+    "browser uploads assembled file",
+    "explicit selection survives a fresh authorized read, no implicit selection",
+    "injected candidate read denial clears the private record, selection and submit action",
+    "browser submits file snapshot; lost response recovers with original key and unchanged record",
+    "missing actual file blocks browser approval; restored bytes can be reread",
+    "independent browser reads actual bytes and verifies same order/source quote; approval was blocked before reading",
+    "actual reviewer permission revoked: private preview cleared and approval blocked; restored role must reread",
+    "another operator approves same file; lost review response recovers once and remaining items stay open",
+    "applicant browser downloads byte-identical approved file",
+    "actual App widget receives byte-identical file from same database; OS save dialog simulated",
+    "browser reopens same request; App still retrieves byte-identical historical reviewed file",
+    "ungranted account cannot read operator file",
+    "synthetic institution approval and MCN capability prepared outside UI",
+    "actual MCN browser selects authorized project/member, previews two items and presents success plus stale-version rejection"
+  ],
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/src/api/pendingWrites.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/client.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/account.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/trade.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/rights.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/supply.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/contracts.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/licensing.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/finance.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/gigs.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customizationDelivery.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/business.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customization.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/procurement.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/projects.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/phase3.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/phase3Transfer.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customizationOwn.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/artists.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/originalOperation.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/stockEligibility.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/stockMedia.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/clientServices.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/errors.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/sha256Stream.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/phase3TransferRecovery.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/parties",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/usage",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/requests/{id}",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/client.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/account.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/pendingWrites.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/trade.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/rights.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/contracts.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/supply.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/licensing.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customizationDelivery.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/gigs.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/finance.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/business.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/procurement.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customization.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/projects.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/phase3.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/phase3Transfer.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/originalOperation.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/artists.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customizationOwn.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/stockMedia.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/clientServices.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/stockEligibility.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/errors.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/sha256Stream.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/phase3TransferRecovery.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/parties",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/usage",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/operations/requests/{id}",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/privacy/operations/requests/{id}/start",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/operations/requests/{id}/copy-options",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/operations/requests/{id}/account-data",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/operations/requests/{id}/transaction-data",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/operations/requests/{id}/transaction-data",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/operations/requests/{id}/copy-options",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/supply/assets",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/operations/requests/{id}/response-file-options",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/operations/requests/{id}/response-file-options",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/operations/requests/{id}/response-file-options",
+      "status": 403
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/client.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/pendingWrites.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/account.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/trade.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/rights.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/contracts.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customizationDelivery.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/licensing.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/supply.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/gigs.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/finance.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/business.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/procurement.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customization.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/projects.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/phase3.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/phase3Transfer.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/originalOperation.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customizationOwn.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/stockMedia.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/stockEligibility.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/clientServices.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/artists.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/sha256Stream.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/phase3TransferRecovery.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/errors.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/parties",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/usage",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/operations/requests/{id}",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/operations/requests/{id}/response-file-options",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/operations/requests/{id}",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/privacy/operations/requests/{id}/response",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/client.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/trade.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/account.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/pendingWrites.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/rights.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/contracts.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/licensing.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/supply.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/finance.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customizationDelivery.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/gigs.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/procurement.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/projects.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/business.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customization.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/phase3Transfer.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/phase3.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customizationOwn.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/stockEligibility.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/clientServices.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/stockMedia.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/originalOperation.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/artists.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/phase3TransferRecovery.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/sha256Stream.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/errors.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/parties",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/usage",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/operations/requests/{id}",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/operations/requests/{id}/evidence/{id}/content",
+      "status": 503
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/operations/requests/{id}/evidence/{id}/content",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/operations/requests/{id}/evidence/{id}/content",
+      "status": 403
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/operations/requests/{id}/evidence/{id}/content",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/operations/requests/{id}",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/privacy/operations/requests/{id}/review",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/client.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/trade.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/account.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/pendingWrites.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/rights.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/contracts.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/supply.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/licensing.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customizationDelivery.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/finance.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/gigs.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/procurement.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/business.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customization.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/projects.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/phase3Transfer.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/phase3.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/originalOperation.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/stockEligibility.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/stockMedia.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/clientServices.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customizationOwn.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/artists.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/phase3TransferRecovery.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/sha256Stream.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/errors.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/parties",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/usage",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/requests/{id}",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/requests/{id}/evidence/{id}/content",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/client.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/trade.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/pendingWrites.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/account.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/rights.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/contracts.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/licensing.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customizationDelivery.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/supply.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/gigs.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/finance.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/procurement.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customization.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/projects.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/business.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/phase3Transfer.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/phase3.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/originalOperation.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/stockEligibility.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/clientServices.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/stockMedia.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customizationOwn.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/artists.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/phase3TransferRecovery.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/sha256Stream.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/errors.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/parties",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/usage",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/requests/{id}",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/privacy/requests/{id}/reopen",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/client.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/account.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/trade.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/pendingWrites.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/rights.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/contracts.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/supply.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/licensing.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/gigs.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customizationDelivery.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/finance.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/procurement.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/business.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customization.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/projects.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/phase3Transfer.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/phase3.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/originalOperation.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/customizationOwn.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/artists.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/stockEligibility.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/stockMedia.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/modules/clientServices.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/errors.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/sha256Stream.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/src/api/phase3TransferRecovery.ts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/parties",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy/usage",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/engagement/mcn/dashboard",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/production/projects",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/production/records/{id}",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/parties/{id}/members",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/engagement/mcn/batches",
+      "status": 200
+    }
+  ],
+  "cleanup": {
+    "database_removed": true,
+    "services_stopped": true
+  },
+  "result": "PASS"
+}

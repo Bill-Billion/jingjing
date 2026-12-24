@@ -171,6 +171,8 @@ class _Person extends StatefulWidget {
 
 class _PersonState extends State<_Person> {
   late final api = ArtistsApi(widget.session);
+  int readTicket = 0;
+  bool catalogUnavailable = false;
   ArtistDetail? detail;
   ArtistServices? services;
   Set<String> actions = {};
@@ -183,28 +185,53 @@ class _PersonState extends State<_Person> {
   }
 
   Future<void> load() async {
+    final ticket = ++readTicket;
+    bool current() => mounted && ticket == readTicket;
     setState(() {
       busy = true;
       error = null;
       detail = null;
       services = null;
+      catalogUnavailable = false;
       actions = {};
     });
+    final epoch = widget.session.epoch, party = widget.session.partyId;
     try {
-      final d = await api.person(widget.id),
-          a = await api.actions(d),
-          s = await api.services();
-      if (mounted) {
-        setState(() {
-          detail = d;
-          actions = a;
-          services = s;
-        });
+      final d = await api.person(widget.id);
+      if (!current()) return;
+      final a = await api.actions(d);
+      api.check(epoch, party);
+      if (!current()) return;
+      setState(() {
+        detail = d;
+        actions = a;
+      });
+      // Delegates use only the authorized profile and their current grants.
+      if (d.person.owner != party) return;
+      try {
+        final catalog = await api.services();
+        api.check(epoch, party);
+        if (current()) setState(() => services = catalog);
+      } on AccountError catch (e) {
+        api.check(epoch, party);
+        if (e.status == 401 || e.status == 403 || e.code == 'CONTEXT_CHANGED') {
+          rethrow;
+        }
+        if (current()) setState(() => catalogUnavailable = true);
       }
     } on AccountError catch (e) {
-      if (mounted) setState(() => error = artistError(e));
+      if (current()) {
+        setState(() {
+          detail = null;
+          actions = {};
+          services = null;
+          error = e.status == 503
+              ? '艺人档案服务暂时不可用，请稍后重试。'
+              : artistError(e);
+        });
+      }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (current()) setState(() => busy = false);
     }
   }
 
@@ -235,6 +262,10 @@ class _PersonState extends State<_Person> {
       if (busy) const LinearProgressIndicator(),
       if (error != null) appNotice(error!),
       artistPendingNotice(c, widget.session),
+      if (catalogUnavailable) ...[
+        appNotice('服务目录暂时无法加载。你仍可查看档案，依赖目录的服务暂不可用。'),
+        tradeButton('重试服务目录', busy ? null : load, outline: true),
+      ],
       if (d != null) ...[
         tradeBanner(self ? '本人档案' : '当前为机构获托办理',
             self ? '你的形象、声音与数字人始终归你本人所有。' : '仅能办理下列有效委托事项，不能代签或替本人作出形象、声音同意。',
@@ -267,7 +298,8 @@ class _PersonState extends State<_Person> {
                     NativeArtistIdentityPage(session: widget.session, person: widget.id)));
                 if (mounted) await load();
               }),
-            appNotice(
+            if (services != null)
+              appNotice(
                 services?.raw['identity']['current_status'] == 'SERVICE_READY'
                     ? '实名核验由服务方返回可信结果，不能自行标记通过。'
                     : '实名服务暂未启用。已建档不等于已实名。'),
@@ -342,7 +374,8 @@ class _PersonState extends State<_Person> {
               outline: true),
           records('SERVICE'),
           tradeButton(
-              '查看已审创建与托管服务', !can || busy ? null : () => form('SERVICE'),
+              '查看已审创建与托管服务',
+              !can || busy || services == null ? null : () => form('SERVICE'),
               outline: true),
           appNotice('L1免费；L2审核费用以已审商品和原订单为准。补件沿用原申请与费用。L3所需真实业务事实暂未具备。'),
         ] else

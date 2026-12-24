@@ -33,7 +33,28 @@ try{
  current='collect-order';await panel.getByLabel('选择本次资料',{exact:true}).selectOption('trade:SUMMARY');await panel.getByRole('button',{name:'读取本申请可选订单',exact:true}).click();await panel.getByLabel('具体订单',{exact:true}).selectOption(original.order.id);await panel.getByRole('button',{name:'读取此类第一页',exact:true}).click();await panel.getByText('已读取 1 页。',{exact:false}).waitFor();await panel.getByRole('button',{name:'加入本次整理文件',exact:true}).click();await panel.getByRole('button',{name:'生成待核对文件，带入下方上传',exact:true}).click();await op.getByText('同一申请的整理文件已带入下方上传',{exact:false}).waitFor();record('browser reads same-account and same-order copies and assembles actual text file');
  current='upload';await op.getByText('准备本次私有材料',{exact:true}).click();const asset=await post(op,'/supply/assets',()=>op.getByRole('button',{name:'上传私有材料',exact:true}).click());result.records.asset=asset.id;record('browser uploads assembled file',{asset_id:asset.id,sha256:asset.content_sha256});
  current='propose';await op.locator('.business-actions').getByRole('button',{name:'登记逐项答复待独审',exact:true}).click();await op.locator('#response-result-response').fill('账户和原订单摘要副本已整理，其他类别和原件尚待核对。');await op.locator('#response-result-outcome').selectOption('INFORMATION_PROVIDED');
- const ids=op.locator('#response-result-evidence_asset_ids');if(await ids.count()&&await ids.evaluate(e=>['INPUT','TEXTAREA'].includes(e.tagName)))await ids.fill(asset.id);else{await op.getByRole('button',{name:'读取可选已脱敏实际答复文件',exact:true}).click();await op.locator('#response-result-evidence_asset_ids-field input[type=checkbox]').first().check()}
+ const readFiles=op.getByRole('button',{name:'读取可选已脱敏实际答复文件',exact:true});
+ const choice=op.locator('#response-result-evidence_asset_ids-field input[type=checkbox]').first();
+ const recheck=async()=>{
+  const loaded=op.waitForResponse(r=>r.request().method()==='GET'&&r.url().includes('/response-file-options'));
+  await readFiles.click();await loaded;await op.waitForLoadState('networkidle');
+ };
+ await recheck();assert.equal(await choice.isChecked(),false);
+ await choice.check();await recheck();assert.equal(await choice.isChecked(),true);
+ record('explicit selection survives a fresh authorized read, no implicit selection');
+ const deny=async route=>{
+  const response=await route.fetch();
+  assert.equal(response.status(),200);
+  await route.fulfill({response,status:403,json:{error:{code:'FORBIDDEN',message:'Permission revoked'}}});
+ };
+ await op.route('**/response-file-options*',deny,{times:1});
+ await recheck();await op.locator('.business-current').waitFor({state:'detached',timeout:5000});
+ assert.equal(await choice.count(),0);assert.equal(await op.getByTestId('business-response').count(),0);
+ record('injected candidate read denial clears the private record, selection and submit action');
+ await go(op,'/privacy/operations/'+application.id+'?action=response');
+ await op.locator('#response-result-response').fill('账户和原订单摘要副本已整理，其他类别和原件尚待核对。');
+ await op.locator('#response-result-outcome').selectOption('INFORMATION_PROVIDED');
+ await recheck();assert.equal(await choice.isChecked(),false);await choice.check();
  await op.locator('#response-result-remaining_actions').fill('继续核对未选择类别和原件；本文件不表示全申请完成。');await agree(op);const proposed=await loseAndRecover(op,'/response',()=>op.getByTestId('business-response').click());assert.equal(proposed.current_status,'AWAITING_REVIEW');record('browser submits file snapshot; lost response recovers with original key and unchanged record');await shot(op,'01-proposed');
  current='independent-file';const rv=await actor(reviewer,'/privacy/operations/'+application.id+'?action=response-review');await rv.locator('#response-review-decision').selectOption('APPROVED');await rv.locator('#response-review-reason').fill('合成独立核对同一申请、原文件、第三方脱敏与待办。');for(const f of ['evidence_verified','third_party_data_redacted','remaining_actions_checked'])await rv.locator('#response-review-'+f).check();await agree(rv);assert.equal(await rv.getByTestId('business-response-review').isDisabled(),true);
  const [[stored]]=await db.execute('SELECT object_key FROM supply_assets WHERE id=?',[asset.id]);const storedBytes=S.files.get(stored.object_key);S.files.delete(stored.object_key);await rv.getByTestId('privacy-evidence-review').getByRole('button',{name:'读取本版实际文件',exact:true}).click();await rv.getByTestId('privacy-evidence-review').getByRole('alert').waitFor();assert.equal(await rv.getByTestId('business-response-review').isDisabled(),true);S.files.set(stored.object_key,storedBytes);record('missing actual file blocks browser approval; restored bytes can be reread');

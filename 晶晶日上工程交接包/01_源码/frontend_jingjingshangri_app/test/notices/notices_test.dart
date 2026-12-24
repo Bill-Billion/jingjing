@@ -195,6 +195,44 @@ void main() {
     });
   }
 
+  testWidgets('关闭工单不再提示等待开放会话，保留原投稿', (t) async {
+    final record = noticeRecord(status: 'CLOSED')
+      ..['kind'] = 'CASE'
+      ..['chat_enabled'] = false
+      ..['data'] = {'submission_id': noticeId, 'cooperation': 'MUTUAL_V3'};
+    final a = FakeAccountAdapter(
+        handler: (r) => r.path.endsWith('/records/$submissionId')
+            ? envelope(record)
+            : FakeAccountAdapter().defaultReply(r));
+    final s = (await t.runAsync(() => buyerSession(a)))!;
+    await host(t, s, const NoticesPage(mode: 'record', id: submissionId));
+    await frames(t);
+    await reveal(t, find.text('合作沟通已结束。'));
+    expect(find.text('合作沟通已结束。'), findsOneWidget);
+    expect(find.textContaining('尚未开放会话'), findsNothing);
+    expect(find.text('进入双方确认的工单会话'), findsNothing);
+    await reveal(t, find.text('查看原投稿'));
+    expect(find.text('查看原投稿'), findsOneWidget);
+  });
+
+  testWidgets('已回应的意向指向客服工单，投稿页不直接提供会话或支付', (t) async {
+    final record = noticeRecord(status: 'INTERESTED');
+    record['data']['case_id'] = consentId;
+    final a = FakeAccountAdapter(
+        handler: (r) => r.path.endsWith('/records/$submissionId')
+            ? envelope(record)
+            : FakeAccountAdapter().defaultReply(r));
+    final s = (await t.runAsync(() => buyerSession(a)))!;
+    await host(t, s, const NoticesPage(mode: 'record', id: submissionId));
+    await frames(t);
+    await reveal(t, find.textContaining('请查看下方客服工单'));
+    expect(find.textContaining('请查看下方客服工单'), findsOneWidget);
+    expect(find.textContaining('双方确认且获准后'), findsOneWidget);
+    await reveal(t, find.text('查看同一客服工单'));
+    expect(find.text('进入双方确认的工单会话'), findsNothing);
+    expect(find.text('立即付款'), findsNothing);
+  });
+
   for (final mode in ['catalog', 'records']) {
     for (final failed in [true, false]) {
       testWidgets('$mode 读取${failed ? '失败不显示成功空态' : '成功空列表有明确空态'}', (t) async {

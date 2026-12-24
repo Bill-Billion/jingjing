@@ -116,9 +116,27 @@ export async function productionReadiness(i:SupplyIdentity,id:string,signal?:Abo
 export async function productionJob(i:SupplyIdentity,id:string,signal?:AbortSignal){return checked(await request(`/production/generations/${id}/job`,options(i,signal)),i,(v):v is Job=>isJob(v)&&v.record_id===id)}
 export const productionContent=(i:SupplyIdentity,id:string,variant:'preview'|'final',signal?:AbortSignal,contentType?:'text/plain')=>requestBytes(`/production/versions/${id}/content?variant=${variant}`,options(i,signal),contentType)
 export const productionEvidence=(i:SupplyIdentity,id:string,signal?:AbortSignal)=>requestBytes(`/production/projects/${id}/evidence`,options(i,signal))
-export const labels:Record<string,string>={IN_REVIEW:'待独立核验',READY:'开工依据已核验',IN_PROGRESS:'制作进行中',ACCEPTED:'当前成片已验收',REJECTED:'已拒绝',UPLOADING:'上传结果待核实',FAILED:'已确认失败',APPROVED:'内部审片已通过，待客户决定',RECORDED:'已保存本版反馈',QUEUED:'请求已排队，未完成生成',PENDING:'等待实际服务结果',SUCCEEDED:'已核实服务结果',DELETE_REQUIRED:'需删除，尚未删除',DELETING:'删除处理中',DELETED:'已获实际删除确认'}
+export const labels:Record<string,string>={IN_REVIEW:'待独立核验',READY:'开工依据已核验',IN_PROGRESS:'制作进行中',ACCEPTED:'当前成片已验收',REJECTED:'已拒绝',UPLOADING:'上传结果待核实',FAILED:'已确认失败',APPROVED:'内部审片已通过',RECORDED:'已保存本版反馈',QUEUED:'请求已排队，未完成生成',PENDING:'等待实际服务结果',SUCCEEDED:'已核实服务结果',DELETE_REQUIRED:'需删除，尚未删除',DELETING:'删除处理中',DELETED:'已获实际删除确认'}
 export const productionStatus=(r:Pick<ProductionRecord,'kind'|'current_status'>)=>r.kind==='FILE'&&r.current_status==='READY'?'私有文件可引用':r.kind==='DIGITAL_ASSET'&&r.current_status==='READY'?'长期资产已获服务确认':labels[r.current_status]||r.current_status
 export function canStage(p:ProductionRecord,stage:Stage){if(p.kind!=='PROJECT'||!['READY','IN_PROGRESS'].includes(p.current_status))return false;const prev=Object.keys(stages)[Object.keys(stages).indexOf(stage)-1] as Stage|undefined;return !prev||!!p.data.current[prev]&&p.data.current[prev]===p.data.accepted[prev]}
+// The project's effective acceptance may be reset by a revision. Historical
+// decisions remain scoped to the exact version and never grant delivery.
+export function versionDecision(p:ProductionRecord,v:ProductionRecord,feedbacks:ProductionRecord[]){
+ if(p.kind!=='PROJECT'||v.kind!=='VERSION'||v.project_id!==p.id)return '版本归属待核对'
+ const stage=v.data.stage, current=p.data.current[stage]===v.id
+ const prefix=current?'当前版 · ':'历史版 · '
+ if(current&&p.data.accepted[stage]===v.id)return prefix+'已验收'
+ let accepted=false,changes=false
+ for(const f of feedbacks){
+  if(f.kind!=='FEEDBACK'||f.project_id!==p.id||f.data.version_id!==v.id||f.data.stage!==stage)continue
+  if(f.data.decision==='ACCEPT')accepted=true
+  if(f.id===v.data.last_feedback_id&&f.data.decision==='REQUEST_CHANGES')changes=true
+ }
+ if(changes)return prefix+(accepted?'曾验收，后要求修改':'客户要求修改')
+ if(accepted)return prefix+'曾验收，当前不生效'
+ if(!current)return prefix+'非当前验收依据'
+ return prefix+(v.current_status==='APPROVED'?'尚未验收':'尚未通过内部审片')
+}
 export function currentApproved(p:ProductionRecord,v:ProductionRecord){return p.kind==='PROJECT'&&v.kind==='VERSION'&&v.project_id===p.id&&v.current_status==='APPROVED'&&p.data.current[v.data.stage]===v.id}
 export function checkedStage(stage:Stage,checks:Record<string,boolean>):Verification|null{if(!checks.script_reviewed)return null;if(stage==='SCRIPT')return {script_reviewed:true};return ['specification_reviewed','audio_reviewed','branding_reviewed'].every(k=>checks[k])?{script_reviewed:true,specification_reviewed:true,audio_reviewed:true,branding_reviewed:true}:null}
 /** These are existing private supply lists, not a public account or avatar directory. */

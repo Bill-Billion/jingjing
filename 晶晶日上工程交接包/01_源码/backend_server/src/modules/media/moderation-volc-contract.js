@@ -44,11 +44,35 @@ function parseContract(doc) {
   return doc;
 }
 
+const {approvalId,validationDatabase}=require('../providers/volc-controlled');
+function parseProductionApproval(doc) {
+  if(doc?.environment!=='PRODUCTION'||doc.status!=='AUTHORIZED'||!approvalId(doc.id)
+    ||doc.database?.name!==validationDatabase||doc.limits?.once_per_sample!==true
+    ||!/^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:\d\d)$/.test(doc.expires_at||''))
+    throw failure('VOLC_CONTENT_APPROVAL_REQUIRED');
+  // Operating approval and supplier entitlement are independent. Never
+  // infer postpaid service from the legacy trial package timestamps.
+  const billing=doc.billing;
+  if(!object(billing)||!validId(billing.basis_ref)
+    ||!['FREE_PACKAGE','POSTPAID'].includes(billing.mode))
+    throw failure('VOLC_CONTENT_APPROVAL_REQUIRED');
+  const postpaid=billing.mode==='POSTPAID';
+  if(postpaid && (billing.service_status!=='ACTIVE'||!int(billing.budget_fen)
+      ||Object.hasOwn(doc,'package_ends_at')))
+    throw failure('VOLC_CONTENT_APPROVAL_REQUIRED');
+  if(!postpaid && (billing.budget_fen!==0||Object.hasOwn(billing,'service_status')))
+    throw failure('VOLC_CONTENT_APPROVAL_REQUIRED');
+  return parseLimits(doc, Date.parse(doc.expires_at), postpaid);
+}
 function parseApproval(doc) {
+  if(doc?.environment==='PRODUCTION'||doc?.billing!==undefined||approvalId(doc?.id))throw failure('VOLC_CONTENT_APPROVAL_REQUIRED');
+  return parseLimits(doc, hardStop);
+}
+function parseLimits(doc, deadline, postpaid=false) {
   if(doc?.app_id!==appId||!validId(doc.id)||!validId(doc.evidence_ref)||doc.query_costs_included!==true
     ||(doc.status!==undefined&&doc.status!=='AUTHORIZED')||!Array.isArray(doc.samples)
     ||!validId(doc.database?.name)||!/^[0-9a-f-]{36}$/i.test(doc.database?.server_uuid||'')
-    ||doc.samples.length<1||doc.samples.length>11||!object(doc.quota)||!object(doc.package_ends_at))
+    ||doc.samples.length<1||doc.samples.length>11||!object(doc.quota)||(!postpaid&&!object(doc.package_ends_at)))
     throw failure('VOLC_CONTENT_APPROVAL_REQUIRED');
   const limits=doc.limits??{submissions:11,queries_per_item:8,once_per_sample:false};
   if(!int(limits.submissions)||limits.submissions>11||!int(limits.queries_per_item,0)
@@ -57,18 +81,20 @@ function parseApproval(doc) {
       ||Object.entries(limits.modality_caps).some(([modality,cap])=>!Object.hasOwn(modes,modality)||!int(cap)
         ||cap>Math.min(limits.submissions,modes[modality].cap+(modality==='image'?1:0))))))
     throw failure('VOLC_CONTENT_APPROVAL_REQUIRED');
-  const ends=units.map(unit=>Date.parse(doc.package_ends_at[unit]));
+  const ends=postpaid?[]:units.map(unit=>Date.parse(doc.package_ends_at[unit]));
   const expires=Date.parse(doc.expires_at);
   if(!Number.isFinite(expires)||!ends.every(Number.isFinite)||!units.every(unit=>int(doc.quota[unit],0)))
     throw failure('VOLC_CONTENT_APPROVAL_REQUIRED');
   const seen=new Set();
   for(const sample of doc.samples){
     const mode=modes[sample?.modality],key=sample?.modality+':'+sample?.sha256;
-    if(!mode||!validSha(sample.sha256)||seen.has(key)||!mode.units.every(unit=>int(sample.debits?.[unit])))
+    if(!Object.hasOwn(modes,sample?.modality)||!validSha(sample.sha256)||seen.has(key)
+      ||(postpaid&&(!int(sample.max_cost_fen)||sample.max_cost_fen>doc.billing.budget_fen))
+      ||!mode.units.every(unit=>int(sample.debits?.[unit])))
       throw failure('VOLC_CONTENT_APPROVAL_REQUIRED');
     seen.add(key);
   }
-  return {...doc,limits,stop_at:Math.min(hardStop,expires,...ends.map(end=>end-86400000))};
+  return {...doc,limits,stop_at:Math.min(deadline,expires,...ends.map(end=>end-86400000))};
 }
 
-module.exports={appId,modes,units,readConfig,parseContract,parseApproval,validId,validSha,object};
+module.exports={appId,modes,units,readConfig,parseContract,parseApproval,parseProductionApproval,validId,validSha,object};

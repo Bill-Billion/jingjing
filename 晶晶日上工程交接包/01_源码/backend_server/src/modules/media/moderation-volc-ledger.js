@@ -4,9 +4,10 @@ const { failure } = require('../providers/readiness');
 const { modes } = require('./moderation-volc-contract');
 
 const json = value=>typeof value==='string'?JSON.parse(value):value;
-const trialId = 'PM04-T2B-1094477-20261207';
+const historicTrialId = 'PM04-T2B-1094477-20261207';
 
 function createTrialLedger(db,approval,revision) {
+  const trialId=approval.environment==='PRODUCTION'?approval.id:historicTrialId;
   async function trial(tx) {
     const [[location]]=await tx.execute('SELECT DATABASE() AS db_name,@@server_uuid AS server_uuid');
     if(location.db_name!==approval.database.name||location.server_uuid!==approval.database.server_uuid)
@@ -42,6 +43,14 @@ function createTrialLedger(db,approval,revision) {
           const debit=sample.debits[unit], left=approval.quota[unit]-(totals.units[unit]||0);
           if(debit>left)throw failure('VOLC_CONTENT_TRIAL_BUDGET');
           totals.units[unit]=(totals.units[unit]||0)+debit;
+        }
+        if(approval.billing?.mode==='POSTPAID'){
+          // Reserve the approved upper estimate (including queries) under
+          // the same row lock. Unknown outcomes must not release this hold.
+          const used=totals.total===0?0:totals.reserved_cost_fen;
+          if(!Number.isSafeInteger(used)||used<0||sample.max_cost_fen>approval.billing.budget_fen-used)
+            throw failure('VOLC_CONTENT_TRIAL_BUDGET');
+          totals.reserved_cost_fen=used+sample.max_cost_fen;
         }
         totals.total++;
         totals.modalities[input.modality]=(totals.modalities[input.modality]||0)+1;

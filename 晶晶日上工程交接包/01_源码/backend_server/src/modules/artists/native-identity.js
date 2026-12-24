@@ -1,4 +1,5 @@
 'use strict';
+const {identityConfig,ready}=require('../providers/volc-controlled');
 
 const {randomUUID,createHash}=require('node:crypto');
 const {error,id,ref,shape}=require('../party/policy');
@@ -30,7 +31,7 @@ function dto(available,row,now){
   expires_at:new Date(Number(row.expires_ms)).toISOString(),artist_record_id:row.artist_record_id||null}:null};
 }
 function createArtistNativeIdentity({db,repo,resolvePrincipal,secure,env={},providerFactory=createNativeIdentityProvider,now=Date.now}){
- const cfg=config(env);
+ const cfg=env.NODE_ENV==='production'?identityConfig(env,db,'NATIVE',consentVersion):config(env);
  const provider=cfg&&providerFactory(cfg);
  const actor=C.createActor(resolvePrincipal);
  const active=(account)=>Boolean(cfg?.allowed.has(account)&&now()<cfg.ends);
@@ -60,7 +61,7 @@ function createArtistNativeIdentity({db,repo,resolvePrincipal,secure,env={},prov
     await expire(tx,a,p);
     const row=await C.one(tx,latestSql,[cfg.batch,a.id,p.id]);
     const trial=await C.one(tx,'SELECT revision,used_attempts FROM artist_native_identity_trials WHERE id=?',[cfg.batch]);
-    return dto(canStart(a.id)&&p.age_band!=='MINOR'&&(!trial||(trial.revision===cfg.revision&&trial.used_attempts<cfg.limit)),row,now());
+    return dto(canStart(a.id)&&await ready(tx,cfg)&&p.age_band!=='MINOR'&&(!trial||(trial.revision===cfg.revision&&trial.used_attempts<cfg.limit)),row,now());
    });
   },
   async start(ctx,{person,party,key,input}){
@@ -73,7 +74,7 @@ function createArtistNativeIdentity({db,repo,resolvePrincipal,secure,env={},prov
     throw error('NATIVE_IDENTITY_ADULT_INPUT_REQUIRED',400);
    const saved=await db.withTransaction(async tx=>{
     const {a,p}=await owner(tx,ctx,person,party);requireTestScope(a,p,ctx);
-    if(!canStart(a.id))throw error('NATIVE_IDENTITY_UNAVAILABLE',403);
+    if(!canStart(a.id)||!await ready(tx,cfg))throw error('NATIVE_IDENTITY_UNAVAILABLE',403);
     await tx.execute('INSERT INTO artist_native_identity_trials(id,revision) VALUES (?,?) ON DUPLICATE KEY UPDATE id=id',[cfg.batch,cfg.revision]);
     const trial=await C.one(tx,'SELECT * FROM artist_native_identity_trials WHERE id=? FOR UPDATE',[cfg.batch]);
     if(trial.revision!==cfg.revision)throw error('NATIVE_IDENTITY_UNAVAILABLE',403);
@@ -96,12 +97,13 @@ function createArtistNativeIdentity({db,repo,resolvePrincipal,secure,env={},prov
    const row=saved.row;
    if(!saved.submit)return dto(active(ctx.account.id),row,now());
    try {
+    if(!await ready(db,cfg)||!active(ctx.account.id)||now()>=row.expires_ms)throw error('NATIVE_IDENTITY_UNAVAILABLE',403);
     const result=await provider.start({name,number});
     const expires=Math.min(row.expires_ms,Date.parse(result.credentials.expires));
     const [updated]=await db.execute(`UPDATE artist_native_identity_sessions SET outcome='READY',expires_ms=?,token_box=?
       WHERE id=? AND outcome='STARTING' AND expires_ms>?`,
      [expires,secure.seal(result.token,row.id),row.id,now()]);
-    if(updated.affectedRows===1)return {...dto(active(ctx.account.id),{...row,outcome:'READY',expires_ms:expires},now()),
+    if(updated.affectedRows===1&&active(ctx.account.id)&&await ready(db,cfg))return {...dto(active(ctx.account.id),{...row,outcome:'READY',expires_ms:expires},now()),
       capture:{token:result.token,client_config:result.clientConfig,access_key:result.credentials.accessKeyId,
        secret_key:result.credentials.secretKey,session_token:result.credentials.sessionToken}};
    }catch{
@@ -120,15 +122,15 @@ function createArtistNativeIdentity({db,repo,resolvePrincipal,secure,env={},prov
     if(row.outcome!=='READY'||row.queries>=6||Number(row.next_query_ms)>now())return {row};
     requireTestScope(a,p,ctx);
     const trial=await C.one(tx,'SELECT revision FROM artist_native_identity_trials WHERE id=?',[cfg.batch]);
-    if(trial?.revision!==cfg.revision)throw error('NATIVE_IDENTITY_UNAVAILABLE',403);
+    if(trial?.revision!==cfg.revision||!await ready(tx,cfg))throw error('NATIVE_IDENTITY_UNAVAILABLE',403);
     await tx.execute('UPDATE artist_native_identity_sessions SET queries=queries+1,next_query_ms=? WHERE id=?',[now()+15000,row.id]);
     return {row,lookup:true};
    });
    const row=reservation.row;
    if(!reservation.lookup)return dto(active(ctx.account.id),row,now());
    let verdict;
-   try{verdict=await provider.query(secure.open(row.token_box,row.id));}catch{}
-   if(!verdict||!active(ctx.account.id)||now()>=Number(row.expires_ms))return dto(active(ctx.account.id),row,now());
+   try{if(await ready(db,cfg)&&active(ctx.account.id)&&now()<Number(row.expires_ms))verdict=await provider.query(secure.open(row.token_box,row.id));}catch{}
+   if(!verdict||!await ready(db,cfg)||!active(ctx.account.id)||now()>=Number(row.expires_ms))return dto(active(ctx.account.id),row,now());
    let outcome='REJECTED',recordId=null;
    if(verdict.matched){
     const art=await repo.prepareIdentity(ctx,{person_id:person,party_id:party,session_ref:row.id,operation_key:row.id});

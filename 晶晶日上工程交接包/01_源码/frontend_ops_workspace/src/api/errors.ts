@@ -222,6 +222,8 @@ const CODE_MESSAGES: Record<string, string> = {
   COMMERCIAL_AGREEMENT_CHANGED: '原提案、规则或直接关系已变化，请读取最新记录后重新确认。',
   COMMERCIAL_LINES_MISMATCH: '商单报价只能使用原提案的单项本人服务，数量必须为一。',
   COMMERCIAL_ORDER_EXISTS: '此提案已关联订单，请读取已有报价与订单。',
+  COMMERCIAL_CASE_CLOSED: '合作工单已关闭，沟通已结束。获准参与方可在原工单查看办理记录。',
+  COMMERCIAL_ACCEPTANCE_REQUIRED: '当前合作未满足沟通条件，请核对原工单或商单的确认状态。',
   COMMERCIAL_ORDER_REQUIRED: '此订单没有真实商单履约关联，不能核算商业佣金。',
   COMMISSION_MANUAL_REVIEW_REQUIRED: '订单收款、退款或状态存在需人工核实的事实，当前不能计算佣金。',
   INVALID_RANKING_DATE: '榜单日期须为已经完成的历史日期，按 UTC 零时生成。',

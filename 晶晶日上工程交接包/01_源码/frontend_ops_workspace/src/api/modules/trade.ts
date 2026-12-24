@@ -161,6 +161,32 @@ export function isTradeRecord(v:unknown):v is TradeRecord{
 const options=(i:SupplyIdentity,signal?:AbortSignal)=>({token:i.token,actingParty:i.partyId,cache:'no-store' as const,signal})
 const visible=(r:TradeRecord,i:SupplyIdentity)=>!i.partyId||r.merchant_party_id===i.partyId||r.buyer_party_id===i.partyId
 function checked<T>(r:ApiResult<unknown>,i:SupplyIdentity,guard:(v:unknown)=>v is T):T{if(!guard(r.data)||!r.meta?.request_id||r.meta.actor?.account_id!==i.accountId||r.meta.acting_party!==i.partyId)throw new ApiError({status:200,code:'UNEXPECTED_RESPONSE_SHAPE',message:'无法确认交易记录，请重新读取。',requestId:r.requestId});return r.data}
+export function installmentName(quote:QuoteData,key:string) {
+ const step=quote.installments.find(i=>i.key===key)
+ if(!step)return '原合同节点待核对'
+ const terms=quote.participation?.terms.installments
+ const named=Array.isArray(terms)?terms.find(t=>t?.key===key):null
+ return typeof named?.milestone==='string'&&named.milestone.trim()?named.milestone:triggers[step.trigger]
+}
+export interface QuoteRuleOption {id:string;rule_key:string;version:string;merchant_party_id:string;current_status:'EFFECTIVE'}
+export async function customizationRules(i:SupplyIdentity,signal?:AbortSignal){
+ const items:QuoteRuleOption[]=[],seen=new Set<string>()
+ let cursor:string|null=null
+ do{
+  const params=new URLSearchParams({limit:'100'})
+  if(cursor)params.set('cursor',cursor)
+  const page:{items:QuoteRuleOption[];next_cursor:string|null}=checked(await request(`/trade/customization-rule-options?${params}`,options(i,signal)),i,
+   (v):v is {items:QuoteRuleOption[];next_cursor:string|null}=>obj(v)&&Array.isArray(v.items)&&v.items.length<=100&&nullableId(v.next_cursor)&&
+   v.items.every(r=>obj(r)&&validSupplyId(r.id)&&text(r.rule_key,100)&&text(r.version,64)&&r.merchant_party_id===i.partyId&&r.current_status==='EFFECTIVE'))
+  for(const rule of page.items){
+   if(seen.has(rule.id))throw new ApiError({status:200,code:'UNEXPECTED_RESPONSE_SHAPE',message:'规则分页重复，请重新读取。'})
+   seen.add(rule.id);items.push(rule)
+  }
+  cursor=page.next_cursor
+  if(cursor&&cursor!==page.items.at(-1)?.id)throw new ApiError({status:200,code:'UNEXPECTED_RESPONSE_SHAPE',message:'规则分页异常，请重新读取。'})
+ }while(cursor)
+ return items
+}
 export async function listTrade(i:SupplyIdentity,kind:TradeKind,cursor:string|null=null,signal?:AbortSignal){const q=new URLSearchParams({kind,limit:'20'});if(cursor)q.set('cursor',cursor);return checked(await request(`/trade/records?${q}`,options(i,signal)),i,(v):v is TradePage=>obj(v)&&Array.isArray(v.items)&&v.items.length<=100&&v.items.every(r=>isTradeRecord(r)&&r.kind===kind&&visible(r,i))&&nullableId(v.next_cursor))}
 export async function getTrade(i:SupplyIdentity,id:string,kind?:TradeKind,signal?:AbortSignal){return checked(await request(`/trade/records/${encodeURIComponent(id)}`,options(i,signal)),i,(v):v is TradeRecord=>isTradeRecord(v)&&v.id===id&&(!kind||v.kind===kind)&&visible(v,i))}
 export async function postTrade(i:SupplyIdentity,c:TradeWrite,key:string,signal?:AbortSignal){return checked(await request(c.path,{...options(i,signal),method:'POST',body:c.body,idempotencyKey:key,ifMatch:c.version}),i,(v):v is TradeRecord=>isTradeRecord(v)&&v.kind===c.resultKind&&visible(v,i)&&(!c.targetId||v.id===c.targetId||c.resultKind==='ORDER'&&v.parent_id===c.targetId))}

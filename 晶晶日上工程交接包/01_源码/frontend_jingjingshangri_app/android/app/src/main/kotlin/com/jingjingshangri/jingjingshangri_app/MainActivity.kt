@@ -9,6 +9,7 @@ class MainActivity : FlutterActivity() {
     private var privateDocument: PrivateDocument? = null
     private var nativeIdentity: NativeIdentityBridge? = null
     private var auditionLocation: AuditionLocation? = null
+    private var alipaySandbox: AlipaySandbox? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -16,6 +17,7 @@ class MainActivity : FlutterActivity() {
         portraitJpeg = PortraitJpeg(flutterEngine.dartExecutor.binaryMessenger)
         privateDocument = PrivateDocument(this, flutterEngine.dartExecutor.binaryMessenger)
         auditionLocation = AuditionLocation(this, flutterEngine.dartExecutor.binaryMessenger)
+        alipaySandbox = AlipaySandbox(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     override fun onPostResume() {
@@ -37,6 +39,8 @@ class MainActivity : FlutterActivity() {
         privateDocument = null
         auditionLocation?.dispose()
         auditionLocation = null
+        alipaySandbox?.dispose()
+        alipaySandbox = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

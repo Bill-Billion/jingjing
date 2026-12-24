@@ -142,6 +142,10 @@ function toggleGroup(id:string) {
   if (query.value.trim()) searchCollapsed.value = searchCollapsed.value.includes(id) ? searchCollapsed.value.filter(value => value !== id) : [...searchCollapsed.value,id]
   else expanded.value = expanded.value.includes(id) ? expanded.value.filter(value => value !== id) : [...expanded.value,id]
 }
+function jumpToContent(e:Event) {
+  const main=(e.currentTarget as HTMLElement).closest('aside')?.parentElement?.querySelector('main') ?? (e.currentTarget as HTMLElement).closest('main')?.querySelector('section:not(.workspace-navigation)') as HTMLElement|null
+  if(main){main.tabIndex=-1;main.focus({preventScroll:true});main.scrollIntoView({block:'start'})}
+}
 function collapseAll() { query.value = ''; expanded.value = [] }
 watch(() => route.fullPath, () => {
   query.value = ''
@@ -153,6 +157,7 @@ watch(() => route.fullPath, () => {
 
 <template>
   <section class="workspace-navigation" aria-label="工作区入口">
+    <button type="button" class="outline jump-content" @click="jumpToContent">跳到正文</button>
     <div class="workspace-nav-heading"><h2>工作区入口</h2><button type="button" class="outline" @click="collapseAll">全部收起</button></div>
     <p class="workspace-nav-current"><span>当前位置</span><strong>{{ currentLabel }}</strong></p>
     <div class="workspace-nav-search"><label for="workspace-nav-query">查找工作区入口</label><input id="workspace-nav-query" v-model="query" type="search" autocomplete="off" placeholder="名称或分类" aria-controls="workspace-nav-results"><p v-if="query.trim()" role="status">找到 {{resultCount}} 个入口<button type="button" class="outline" @click="query=''">清除筛选</button></p></div>
@@ -177,5 +182,6 @@ watch(() => route.fullPath, () => {
 .workspace-nav{max-height:55dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}.workspace-nav-group{border-top:1px solid var(--ops-border)}
 .workspace-nav-parent{display:flex;align-items:center;gap:5px;width:100%;min-height:44px;padding:8px 2px;border:0;background:transparent;color:var(--ops-text);text-align:left;font-size:13px;line-height:1.5}.workspace-nav-parent>span:not(.workspace-nav-count){flex:1}.workspace-nav-parent.has-current{color:var(--ops-ink)}.workspace-nav-parent.has-current .workspace-nav-count{color:var(--editorial-accent,#aa352a)}.workspace-nav-count{font-size:10px;color:var(--ops-text-2);font-weight:400}.workspace-nav-parent svg{width:16px;height:16px;flex:none}.workspace-nav-parent .workspace-nav-chevron{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.5}.workspace-nav-chevron.expanded{transform:rotate(90deg)}
 .workspace-nav-children{margin:0 0 8px 9px;padding:0 0 0 9px;border-left:1px solid var(--ops-border-strong);list-style:none}.workspace-nav a{display:flex;align-items:center;gap:7px;min-height:40px;padding:8px 7px;color:var(--ops-text-2);text-decoration:none;font-size:12px;line-height:1.5}.workspace-nav a svg{width:16px;height:16px;flex:none}.workspace-nav a span{min-width:0;overflow-wrap:anywhere}.workspace-nav a.active{color:var(--ops-bg);background:var(--ops-ink);font-weight:600}.workspace-nav a.active svg{color:var(--editorial-accent,#aa352a)}.workspace-nav-parent:hover,.workspace-nav a:not(.active):hover{background:var(--ops-accent-soft)}.nav-empty{font-size:13px;line-height:1.7}
-@media(max-width:760px){.workspace-nav{max-height:320px}.workspace-nav-current{display:flex;align-items:baseline;gap:10px;margin:8px 0 12px}.workspace-nav-parent{font-size:14px;padding:8px 6px}.workspace-nav a{font-size:13px;min-height:44px}.workspace-nav-heading h2{font-size:16px}}
+.jump-content{display:none}
+@media(max-width:760px){.jump-content{display:block;margin-bottom:8px}.workspace-nav{max-height:320px}.workspace-nav-current{display:flex;align-items:baseline;gap:10px;margin:8px 0 12px}.workspace-nav-parent{font-size:14px;padding:8px 6px}.workspace-nav a{font-size:13px;min-height:44px}.workspace-nav-heading h2{font-size:16px}}
 </style>

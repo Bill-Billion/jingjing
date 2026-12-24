@@ -6,14 +6,28 @@ import '../stock/v5_support.dart';
 import 'gig_conversation_models.dart';
 
 class GigConversationApi extends V5Api {
-  GigConversationApi(AccountSession session, this.orderId)
+  GigConversationApi(AccountSession session, this.orderId, {this.onAccessLost})
       : super(session, 'gigs');
   final String orderId;
+  final void Function(AccountError)? onAccessLost;
+
+  Future<T> _guard<T>(Future<T> operation) async {
+    try {
+      return await operation;
+    } on AccountError catch (e) {
+      if (e.code == 'COMMERCIAL_CASE_CLOSED' ||
+          [401, 403, 404].contains(e.status)) {
+        onAccessLost?.call(e);
+      }
+      rethrow;
+    }
+  }
+
   String get conversation => '/orders/${key(orderId)}/conversation';
-  Future<CommercialConversation> messages({String? cursor}) => get(
+  Future<CommercialConversation> messages({String? cursor}) => _guard(get(
       '$conversation/messages',
       (d) => CommercialConversation(d, orderId, previous: cursor),
-      query: {'limit': 20, if (cursor != null) 'cursor': key(cursor)});
+      query: {'limit': 20, if (cursor != null) 'cursor': key(cursor)}));
   String? recoveryLabel(String path) {
     final prefix = '$base$conversation/';
     return switch (
@@ -51,7 +65,7 @@ class GigConversationApi extends V5Api {
     }
   }
 
-  Future<Map<String, dynamic>> contacts() => get('$conversation/contacts', (d) {
+  Future<Map<String, dynamic>> contacts() => _guard(get('$conversation/contacts', (d) {
         v5Require(d['order_id'] == orderId && d['status'] == 'OPEN');
         final rows = v5Map(d['contacts']);
         v5Require(rows.length <= 3);
@@ -64,7 +78,7 @@ class GigConversationApi extends V5Api {
               RegExp(r'^1[3-9]\d{9}$').hasMatch(contact['phone']));
         }
         return d;
-      });
+      }));
   @override
   Future<T> post<T>(String suffix, Map<String, dynamic> body,
       T Function(Map<String, dynamic>) parse,
@@ -77,7 +91,7 @@ class GigConversationApi extends V5Api {
             uncertain: true);
       }
     }
-    return super.post(suffix, body, parse, version: version);
+    return _guard(super.post(suffix, body, parse, version: version));
   }
 
   Future<CommercialMessage> currentMessage(String id,

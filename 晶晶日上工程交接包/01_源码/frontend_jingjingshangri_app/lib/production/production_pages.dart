@@ -446,8 +446,12 @@ class _ProjectDetailState extends State<_ProjectDetail> {
                 session: widget.session, project: p),
             tradeSection('制作项目 ${shortSupplyId(p.id)}', [
               tradeFact('当前状态', productionStatuses[p.status]),
-              tradeFact('用途', p.data['purpose']),
-              tradeFact('范围', p.data['territory']),
+              tradeFact('用途', p.data['purpose'] == 'PRIVATE'
+                  ? '私人使用（PRIVATE）'
+                  : p.data['purpose']),
+              tradeFact('范围', p.data['territory'] == 'CN'
+                  ? '中国（CN）'
+                  : p.data['territory']),
               tradeFact(
                   '办事角色',
                   p.buyer(api.participant())
@@ -1798,8 +1802,12 @@ class _PrivateWorkState extends State<_PrivateWork> {
                       : order == null
                           ? '请由买方负责人核对订单款项'
                           : '尚未付清或财务状态不满足交付'),
-              tradeFact('用途', p.data['purpose']),
-              tradeFact('范围', p.data['territory']),
+              tradeFact('用途', p.data['purpose'] == 'PRIVATE'
+                  ? '私人使用（PRIVATE）'
+                  : p.data['purpose']),
+              tradeFact('范围', p.data['territory'] == 'CN'
+                  ? '中国（CN）'
+                  : p.data['territory']),
               appNotice('公开分享或发行需另行办理项目与授权，不能自动继承私人作品约定。')
             ]),
             if (!deliverable)
