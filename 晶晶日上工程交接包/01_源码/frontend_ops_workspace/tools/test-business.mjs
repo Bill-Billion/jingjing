@@ -117,6 +117,24 @@ try{
    if(state==='FROZEN')assert.ok(html.includes('会话已冻结'))
   }
  })
+ test('撤回会话的旧链接只保留返回路径，不允许从关联查询或旧操作再次发送',async()=>{
+  const oldFetch=globalThis.fetch
+  try{
+   for(const section of ['messages','contacts']){
+    storage.clear()
+    const path='/gigs/orders/'+id(10)+'/conversation/'+section
+    const result=await render('/conversations/'+section+'/'+id(10),null,async vm=>{
+     globalThis.fetch=async()=>failure(409,'COMMERCIAL_CASE_CLOSED')
+     vm.ui.pending.value={path,key:id(5),label:'原操作',checked:true}
+     await vm.load()
+    })
+    assert.match(result.html,/合作工单已关闭/)
+    assert.match(result.html,/返回合作工单列表/)
+    assert.doesNotMatch(result.html,/读取当前列表|读取可选原成交订单|刷新当前记录|恢复同一次请求|办理下一步/)
+    assert.equal(result.vm.ui.pending.value,null)
+   }
+  }finally{globalThis.fetch=oldFetch;storage.clear()}
+ })
  test('联系卡仅在自身合法读取后取同单会话版本；失权不借其他GET，冻结时不显示发送和开放联系卡动作',async()=>{storage.clear();const {vm}=await render('/conversations/contacts/'+id(10)),calls=[];vm.reset();globalThis.fetch=async(url,o)=>{calls.push(url);return response(url.endsWith('/contacts')?{order_id:id(10),status:'OPEN',contacts:{}}:{order_id:id(10),status:'OPEN',object_version:7,items:[]})};await vm.load();assert.equal(vm.currentVersion,7);assert.equal(vm.currentId,id(10));assert.deepEqual(calls,['/api/v1/gigs/orders/'+id(10)+'/conversation/contacts','/api/v1/gigs/orders/'+id(10)+'/conversation/messages']);calls.length=0;globalThis.fetch=async(url)=>{calls.push(url);return failure(403,'FORBIDDEN')};await vm.load();assert.equal(calls.length,1);assert.equal(vm.details,null);const m=await render('/conversations/messages/'+id(10),{order_id:id(10),status:'FROZEN',object_version:8,items:[]});assert(!m.vm.actions.some(a=>a.key==='message'));const c=await render('/conversations/contacts/'+id(10),{order_id:id(10),status:'FROZEN',object_version:8,contacts:{}});assert(!c.vm.actions.some(a=>a.key==='contact'));vm.ui.data.value={order_id:id(10),private_story:'old'};vm.reset();assert.equal(vm.ui.data.value,null)})
  test('原请求恢复存储绑定账号主体会话，不额外保存token',async()=>{storage.clear();const {ui,scope}=state();globalThis.fetch=async()=>failure(503,'UNAVAILABLE');await ui.execute({path:'/redemption/draws',body:{count:1},method:'POST',party:'required',label:'synthetic'});assert(![...storage.values()].join('').includes('synthetic-secret-token'));scope.stop();const next=state();assert(next.ui.pending.value);next.context.partyId=id(99);assert.equal(next.ui.pending.value,null);assert.equal(storage.size,0);next.scope.stop()})
  test('412保留输入并要求重新核对，独立岗位请求不带主体头',async()=>{storage.clear();const {ui,scope}=state(),calls=[];globalThis.fetch=async(url,o)=>{calls.push(o);return failure(412,'VERSION_MISMATCH')};const body={decision:'REJECT',reason:'original'};await ui.execute({path:'/stock/listings/'+id(3)+'/reviews',body,method:'POST',party:'none',version:1,label:'synthetic'});assert.equal(ui.conflict.value,true);assert.equal(ui.confirmed.value,false);assert.deepEqual(body,{decision:'REJECT',reason:'original'});assert.equal(calls[0].headers['X-Acting-Party'],undefined);assert.equal(ui.pending.value,null);scope.stop()})

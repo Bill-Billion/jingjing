@@ -82,6 +82,30 @@ test('platform customization quote HTTP, story version and unique order transact
   const accept=(q,op=key())=>http('POST','/trade/quotes/'+q.id+'/acceptance',buyer,{quote_sha256:q.content_sha256},buyer.personal_party_id,q.object_version,op);
   const list=(r,p=buyer,acting=p.personal_party_id,suffix='')=>http('GET','/customization-requests/'+r.id+'/quotes'+suffix,p,undefined,acting);
   const specInput=(extra={})=>({party_id:merchantOrg.party_id,previous_spec_id:null,title:'合成商品分类测试',provider_party_id:merchantOrg.party_id,line_kind:'PRODUCTION',unit_minor:10001,currency:'CNY',specification,operation_key:key(),...extra});
+  await t.test('Q1-10 rule pages are scoped, a retired selection is rejected again at submit',async()=>{
+   const url='/trade/customization-rule-options?limit=1';
+   const more=key(),future=key(),foreign=key();
+   const seedRule=async(id,principal,starts)=>{
+    const value=createRuleContent({id,rule_key:'q14.'+id,version:'1',terms:{customization_finance:{...financePolicy,platform_party_id:principal}}});
+    await db.execute('INSERT INTO governance_rules(id,rule_key,version_label,content_json,effective_at,created_by,current_status) VALUES (?,?,?,?,?,?,?)',[id,value.rule_key,'1',JSON.stringify(value),starts,operator.account_id,'EFFECTIVE']);
+   };
+   await seedRule(more,merchantOrg.party_id,'2020-01-01 00:00:00');
+   await seedRule(future,merchantOrg.party_id,'2099-01-01 00:00:00');
+   await seedRule(foreign,buyer.personal_party_id,'2020-01-01 00:00:00');
+   const read=async path=>take(await http('GET',path,merchant,undefined,merchantOrg.party_id),'CustomizationQuoteRulesResponse');
+   const first=await read(url);
+   assert.equal(first.items.length,1);assert.equal(first.next_cursor,first.items[0].id);
+   const second=await read(url+'&cursor='+first.next_cursor);
+   assert.equal(second.next_cursor,null);
+   assert.deepEqual([...first.items,...second.items].map(r=>r.id),[ruleId,more].sort());
+   const body={...quoteBody(await ready()),rule_id:more};
+   await db.execute("UPDATE governance_rules SET current_status='RETIRED' WHERE id=?",[more]);
+   const [[before]]=await db.execute("SELECT COUNT(*) n FROM trade_records WHERE kind='QUOTE'");
+   assert.equal(denied(await http('POST','/trade/quotes',merchant,body,merchantOrg.party_id),409).code,'RULE_NOT_EFFECTIVE');
+   const [[after]]=await db.execute("SELECT COUNT(*) n FROM trade_records WHERE kind='QUOTE'");
+   assert.equal(after.n,before.n);
+   assert.equal((await read(url)).next_cursor,null);
+  });
   const legacy=await trade.createSpec(merchant.ctx,specInput());
   const legacyPublished=take(await review(legacy));
   await t.test('enabled V5 creation refuses unclassified specifications; no failed command or spec persists',async()=>{

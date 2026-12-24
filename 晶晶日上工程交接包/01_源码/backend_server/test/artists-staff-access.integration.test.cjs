@@ -26,6 +26,13 @@ test('artist employee list and effective actions retain person and delegation bo
   const person='/artists/people/'+seller.person.id;
   function ok(r){assert.equal(r.status,200,JSON.stringify(r.error));return r.data;}
   async function grant(actions){return ok(await call(owner,'/engagement/mcn/staff',{body:{account_id:employee.account_id,person_ids:[seller.person.id],actions,valid_until:relation.data.valid_until}}));}
+  await t.test('a mandate referencing supply evidence does not turn it into a linked artist asset',async()=>{
+   assert.deepEqual(mandate.data.evidence_asset_ids,[S.evidence.id]);
+   for(const suffix of ['', '/content']){
+    const r=await call(seller,'/artists/assets/'+S.evidence.id+suffix,{party:seller.personal_party_id});
+    assert.equal(r.status,404);
+   }
+  });
   await t.test('active member without any per-person grant has no delegated list',async()=>{assert.deepEqual(ok(await call(employee,'/artists/people')).items,[]);assert.equal((await call(employee,person)).status,403);});
   const readGrant=await grant(['READ_PROFILE']);
   await t.test('list and detail include assigned person without transferring ownership',async()=>{const list=ok(await call(employee,'/artists/people'));assert.deepEqual(list.items.map(p=>p.id),[seller.person.id]);const d=ok(await call(employee,person));assert.equal(d.person.owner_party_id,seller.personal_party_id);assert.deepEqual(d.allowed_actions,['READ_PROFILE']);assert(d.avatars.every(a=>a.owner_party_id===seller.personal_party_id));});

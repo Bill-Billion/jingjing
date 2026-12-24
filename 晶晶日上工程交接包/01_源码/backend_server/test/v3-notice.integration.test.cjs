@@ -27,8 +27,32 @@ test('V3 mutual submission permits a case-scoped conversation without payment',{
  assert.ok(opened.conversation_id);
  assert.equal(ok(await call('GET',chat,party(seller))).conversation_id,opened.conversation_id);
  assert.ok([403,404].includes((await call('GET',chat,party(manager))).status));
- ok(await call('POST',chat,party(buyer,{kind:'TEXT',body:'Synthetic role logistics'})));
+ const original={...party(buyer,{kind:'TEXT',body:'Synthetic role logistics'}),op:key()};
+ ok(await call('POST',chat,original));
  assert.equal(ok(await call('GET',chat,party(seller))).items.length,1);
+ // Closing the mutual case invalidates even an old message key, without destroying history.
+ const close={...party(seller,{reason:'synthetic withdrawal'}),record:sub,op:key()};
+ const withdrawn=ok(await call('POST','/notices/records/'+sub.id+'/close',close));
+ assert.equal(withdrawn.current_status,'WITHDRAWN');
+ assert.equal(ok(await call('POST','/notices/records/'+sub.id+'/close',close)).object_version,withdrawn.object_version);
+ for(const user of [buyer,seller]){
+  const closed=ok(await call('GET','/notices/records/'+record.id,party(user)));
+  assert.equal(closed.current_status,'CLOSED');assert.notEqual(closed.chat_enabled,true);
+  const replay={...party(user,{kind:'TEXT',body:'No delivery after close'}),op:key()};
+  for(const [method,options] of [['GET',party(user)],['POST',replay],['POST',replay]]){
+   const rejected=await call(method,chat,options);
+   assert.equal(rejected.status,409);bad(rejected,'COMMERCIAL_CASE_CLOSED');
+  }
+ }
+ bad(await call('POST',chat,original),'COMMERCIAL_CASE_CLOSED');
+ for(const options of [party(manager),{user:buyer,party:seller.personal_party_id}]){
+  for(const method of ['GET','POST']){
+   const rejected=await call(method,chat,method==='GET'?options:{...options,body:{kind:'TEXT',body:'Out of scope'}});
+   assert.ok([403,404].includes(rejected.status));assert.notEqual(rejected.error.code,'COMMERCIAL_CASE_CLOSED');
+  }
+ }
+ const [[history]]=await db.execute("SELECT current_status,(SELECT COUNT(*) FROM gig_records WHERE kind='COMMERCIAL_MESSAGE' AND parent_id=?) n FROM gig_records WHERE id=?",[opened.conversation_id,opened.conversation_id]);
+ assert.equal(history.current_status,'OPEN');assert.equal(Number(history.n),1);
  const dest=path.resolve(__dirname,'../../../..','.local/v3-notice-http.json');
  await fs.mkdir(path.dirname(dest),{recursive:true});await fs.writeFile(dest,JSON.stringify({synthetic_only:true,cases}));
  }finally{if(server)await new Promise(r=>server.close(r));if(db)await db.close();await control.query('DROP DATABASE IF EXISTS '+mysql.escapeId(name));await control.end();}

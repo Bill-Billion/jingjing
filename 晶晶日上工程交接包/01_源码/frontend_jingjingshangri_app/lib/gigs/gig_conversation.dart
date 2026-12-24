@@ -38,7 +38,26 @@ class _Conversation extends StatefulWidget {
 
 class _ConversationState extends State<_Conversation>
     with WidgetsBindingObserver {
-  late final api = GigConversationApi(widget.session, widget.orderId);
+  late final api = GigConversationApi(widget.session, widget.orderId,
+      onAccessLost: clearConversation);
+  bool closed = false;
+
+  void clearConversation(AccountError problem) {
+    if (!mounted || closed) return;
+    setState(() {
+      ticket++;
+      busy = false;
+      closed = problem.code == 'COMMERCIAL_CASE_CLOSED';
+      conversation = null;
+      cursor = null;
+      contacts = null;
+      rows.clear();
+      uploadedIds.clear();
+      mediaGeneration++;
+      messageForm++;
+      error = v5Error(problem);
+    });
+  }
   CommercialConversation? conversation;
   final rows = <CommercialMessage>[];
   final uploadedIds = <String>{};
@@ -55,7 +74,7 @@ class _ConversationState extends State<_Conversation>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) load();
+    if (state == AppLifecycleState.resumed && mounted && !closed) load();
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       if (mounted) {
@@ -79,7 +98,7 @@ class _ConversationState extends State<_Conversation>
   }
 
   Future<void> load({bool more = false}) async {
-    if (more && cursor == null) return;
+    if (closed || (more && cursor == null)) return;
     final currentTicket = ++ticket;
     setState(() {
       busy = true;
@@ -105,7 +124,10 @@ class _ConversationState extends State<_Conversation>
       });
     } on AccountError catch (e) {
       if (mounted && currentTicket == ticket) {
-        setState(() => error = v5Error(e));
+        setState(() {
+          if (!more) conversation = null;
+          error = v5Error(e);
+        });
       }
     } finally {
       if (mounted && currentTicket == ticket) setState(() => busy = false);
@@ -113,8 +135,9 @@ class _ConversationState extends State<_Conversation>
   }
 
   Future<int?> latest() async {
+    final request = ticket;
     final page = await api.messages();
-    if (mounted) {
+    if (mounted && request == ticket && !closed) {
       setState(() {
         conversation = page;
         rows.clear();
@@ -128,7 +151,7 @@ class _ConversationState extends State<_Conversation>
   }
 
   void snapshot(CommercialConversation current) {
-    if (!mounted) return;
+    if (!mounted || closed || conversation == null) return;
     setState(() {
       if (conversation?.version != current.version || !current.writable) {
         contacts = null;
@@ -149,6 +172,7 @@ class _ConversationState extends State<_Conversation>
   }
 
   Future<void> readContacts() async {
+    final request = ++ticket;
     setState(() {
       busy = true;
       contacts = null;
@@ -156,21 +180,22 @@ class _ConversationState extends State<_Conversation>
     });
     try {
       final current = await api.messages();
+      if (!mounted || request != ticket) return;
       snapshot(current);
       if (!current.writable) {
         throw AccountError(409, 'COMMERCIAL_CONVERSATION_${current.status}');
       }
       final result = await api.contacts();
-      if (mounted) setState(() => contacts = result);
+      if (mounted && request == ticket) setState(() => contacts = result);
     } on AccountError catch (e) {
-      if (mounted) {
+      if (mounted && request == ticket) {
         setState(() {
           contacts = null;
           error = v5Error(e);
         });
       }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted && request == ticket) setState(() => busy = false);
     }
   }
 
@@ -226,6 +251,13 @@ class _ConversationState extends State<_Conversation>
       ];
   @override
   Widget build(BuildContext context) {
+    if (closed) {
+      return V5Frame(api: api, title: '合作沟通已结束', children: [
+        appNotice(error!),
+        tradeButton('返回原工单记录',
+            () => go('/notices/record?recordId=${widget.orderId}')),
+      ]);
+    }
     final c = conversation;
     return V5Frame(api: api, title: '商业订单专属会话', children: [
       tradeHeading('只谈这一笔合作', eyebrow: '原商业订单 / 明确参与人 / 独立客服'),

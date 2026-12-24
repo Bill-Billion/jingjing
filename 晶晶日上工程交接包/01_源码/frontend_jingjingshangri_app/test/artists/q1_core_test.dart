@@ -88,6 +88,67 @@ void main() {
     expect(a.requests.where((r) => r.path.endsWith('/services')), hasLength(1));
   });
 
+  testWidgets('Q1-01 同页第二次读取已成功，第一次失败不得清空新档案', (t) async {
+    final slow = Completer<ResponseBody>();
+    var reads = 0;
+    final a = artistAdapter(override: (r) =>
+        r.path.endsWith('/people/$personKey') && ++reads == 1
+            ? slow.future
+            : null);
+    final s = (await t.runAsync(() => artistSession(a)))!;
+    await t.pumpWidget(ChangeNotifierProvider.value(
+        value: s, child: const MaterialApp(home: page)));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(reads, 1);
+    final dynamic profile = t.state(find.byWidgetPredicate(
+        (w) => w.runtimeType.toString() == '_Person'));
+    unawaited(profile.load() as Future<void>);
+    await t.pumpAndSettle();
+    expect(reads, 2);
+    expect(find.text('本人档案'), findsOneWidget);
+    slow.complete(failure());
+    await t.pumpAndSettle();
+    expect(find.text('本人档案'), findsOneWidget);
+    expect(find.textContaining('艺人档案服务暂时'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  for (final logout in [false, true]) {
+    testWidgets('Q1-01 迟到目录不能恢复已失权档案 logout=$logout', (t) async {
+      final slow = Completer<ResponseBody>();
+      var revoked = false;
+      final a = artistAdapter(override: (r) {
+        if (r.path.endsWith('/services')) return slow.future;
+        if (revoked && r.path.endsWith('/people/$personKey')) {
+          return envelope({'code': 'FORBIDDEN'}, status: 403, error: true);
+        }
+        return null;
+      });
+      final s = (await t.runAsync(() => artistSession(a)))!;
+      await t.pumpWidget(ChangeNotifierProvider.value(
+          value: s, child: const MaterialApp(home: page)));
+      for (var i = 0; i < 12; i++) {
+        await t.pump(const Duration(milliseconds: 40));
+      }
+      expect(find.text('本人档案'), findsOneWidget);
+      if (logout) {
+        unawaited(s.logout());
+      } else {
+        revoked = true;
+        final dynamic profile = t.state(find.byWidgetPredicate(
+            (w) => w.runtimeType.toString() == '_Person'));
+        unawaited(profile.load() as Future<void>);
+      }
+      await t.pumpAndSettle();
+      expect(find.text('本人档案'), findsNothing);
+      slow.complete(failure());
+      await t.pumpAndSettle();
+      expect(find.text('重试服务目录'), findsNothing);
+      expect(find.text('本人档案'), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+  }
+
   for (final id in ['', 'bad']) {
     testWidgets('Q1-05 无效样片编号不读取或索要他人账号 [$id]', (t) async {
       final a = artistAdapter();
