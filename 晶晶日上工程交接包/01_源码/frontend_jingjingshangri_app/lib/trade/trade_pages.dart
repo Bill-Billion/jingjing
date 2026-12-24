@@ -296,6 +296,7 @@ class _TradeDetail extends StatefulWidget {
 class _TradeDetailState extends State<_TradeDetail> {
   late final api = TradeApi(widget.session);
   TradeRecord? record;
+  String? paymentStage;
   Map<String, dynamic>? couponPreview;
   String? couponQuoteHash;
   List<TradeRecord> payments = [], refunds = [];
@@ -374,6 +375,7 @@ class _TradeDetailState extends State<_TradeDetail> {
     setState(() {
       busy = true;
       record = null;
+      paymentStage = null;
       payments = [];
       refunds = [];
       projects = [];
@@ -385,6 +387,23 @@ class _TradeDetailState extends State<_TradeDetail> {
     try {
       final r = await api.record(widget.id);
       List<TradeRecord> ps = [], rs = [];
+      String? stage;
+      if (r.kind == 'PAYMENT' && r.orderId != null) {
+        try {
+          final order = await api.record(r.orderId!);
+          if (order.kind == 'ORDER' && order.id == r.orderId &&
+              order.buyer == r.buyer && order.merchant == r.merchant) {
+            for (final step in tradeInstallments(order.quote)) {
+              if (step['key'] == r.data['installment_key']) {
+                stage = installmentLabel(order, step);
+              }
+            }
+          }
+        } on AccountError {
+          // The payment remains readable without inferring terms from its key.
+          stage = null;
+        }
+      }
       if (r.kind == 'ORDER' && widget.section != 'contract') {
         ps =
             (await api.all('PAYMENT')).where((p) => p.orderId == r.id).toList();
@@ -411,6 +430,7 @@ class _TradeDetailState extends State<_TradeDetail> {
           couponQuoteHash = null;
         }
         record = r;
+        paymentStage = stage;
         payments = ps;
         refunds = rs;
         transaction.text =
@@ -1504,9 +1524,8 @@ class _TradeDetailState extends State<_TradeDetail> {
                   color: AccountTheme.text)),
           const Divider(),
           tradeFact('原订单', r.orderId),
-          tradeFact('付款节点',
-              tradePaymentLineLabels[r.data['installment_key']] ??
-                  r.data['installment_key']),
+          tradeFact('付款节点', paymentStage ?? '原合同节点待核对'),
+          tradeFact('节点标识', r.data['installment_key']),
           const Text('付款编号 · 保留原记录用于核对',
               style: TextStyle(fontSize: 12, color: AccountTheme.muted)),
           SelectableText(r.id, style: const TextStyle(fontSize: 12))

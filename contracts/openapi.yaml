@@ -4847,6 +4847,62 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/TradeLegacyRequest'
+  /api/v1/trade/customization-rule-options:
+    get:
+      operationId: listCustomizationQuoteRules
+      summary: 当前机构交易代表且具有定制受理权限，仅读取本机构已生效的定制报价规则标识
+      tags:
+      - trade
+      x-implementation-status: IMPLEMENTED_ISOLATED_TESTS
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: X-Acting-Party
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+      responses:
+        '200':
+          description: Committed result. Provider configuration and frontend integration still require separate
+            verification.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomizationQuoteRulesResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-actor-scope: ACTING_PARTY
   /api/v1/trade/records:
     get:
       operationId: listTradeRecords
@@ -51716,6 +51772,40 @@ components:
           $ref: '#/components/schemas/Meta'
         data:
           $ref: '#/components/schemas/TradeRecord'
+      required:
+      - meta
+      - data
+    CustomizationQuoteRulesResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          type: object
+          additionalProperties: false
+          properties:
+            items:
+              type: array
+              maxItems: 100
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, rule_key, version, merchant_party_id, current_status]
+                properties:
+                  id: {type: string, format: uuid}
+                  rule_key: {type: string, minLength: 1, maxLength: 100}
+                  version: {type: string, minLength: 1, maxLength: 64}
+                  merchant_party_id: {type: string, format: uuid}
+                  current_status: {type: string, const: EFFECTIVE}
+            next_cursor:
+              anyOf:
+              - type: string
+                format: uuid
+              - type: 'null'
+          required:
+          - items
+          - next_cursor
       required:
       - meta
       - data

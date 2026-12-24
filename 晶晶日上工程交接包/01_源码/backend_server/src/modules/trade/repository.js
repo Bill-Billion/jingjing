@@ -78,6 +78,30 @@ if(listing.seller_party_id===input.party_id)throw error('STOCK_SELF_PURCHASE',40
  });});},
 
  async read(ctx,{record_id,party_id}){return db.withTransaction(async tx=>{const a=await actor(tx,ctx),r=await load(tx,record_id,null,'FOR SHARE');await access(tx,a,r,party_id);return r.kind==='ORDER'?{...r,accounting:commerce.classify(r)}:r;});},
+ // Option labels only. Never return raw governance terms or use this read as quote authorization.
+ async customizationRules(ctx,{party_id,after='',limit=20}){
+  if(!Number.isInteger(limit)||limit<1||limit>100)throw error('INVALID_LIST',400);
+  if(after)id(after);
+  return db.withTransaction(async tx=>{
+   const a=await actor(tx,ctx);
+   await owner(tx,a,party_id);
+   // A direct external supplier may also quote. Settlement/collection eligibility
+   // is checked separately in quote(), including the configured platform merchant.
+   await customizationAuthority(tx,a,party_id,true);
+   const [rows]=await tx.execute(
+    `SELECT id,content_json FROM governance_rules
+     WHERE current_status='EFFECTIVE' AND effective_at<=CURRENT_TIMESTAMP(3) AND id>?
+      AND JSON_UNQUOTE(JSON_EXTRACT(content_json,'$.terms.customization_finance.platform_party_id'))=?
+      AND JSON_UNQUOTE(JSON_EXTRACT(content_json,'$.terms.customization_finance.model'))='V5_SELF_OPERATED'
+     ORDER BY id LIMIT ?`,[after,party_id,limit+1]);
+   const items=rows.slice(0,limit).map(row=>{
+    const content=require('../governance/content').verifyRuleContent(parsed(row.content_json));
+    if(content.id!==row.id||content.terms.customization_finance.platform_party_id!==party_id)throw error('STORED_CONTENT_MISMATCH',503);
+    return {id:row.id,rule_key:content.rule_key,version:content.version,merchant_party_id:party_id,current_status:'EFFECTIVE'};
+   });
+   return {items,next_cursor:rows.length>limit?items[limit-1].id:null};
+  });
+ },
  async list(ctx,{kind,party_id,after='',limit=20}){if(!['SPEC','QUOTE','ORDER','PAYMENT','REFUND','LEGACY'].includes(kind)||!Number.isInteger(limit)||limit<1||limit>100)throw error('INVALID_LIST',400);if(after)id(after);return db.withTransaction(async tx=>{const a=await actor(tx,ctx);if(party_id)await owner(tx,a,party_id);else await reviewer(tx,a,null,kind==='ORDER'?'FINANCE_REVIEW':'TRADE_REVIEW');const financeQueue=!party_id&&kind==='ORDER';
  const where=party_id?'AND (buyer_party_id=? OR merchant_party_id=?) ':financeQueue?
   "AND JSON_LENGTH(data_json,'$.contract_facts')>0 AND created_by<>? AND NOT EXISTS (SELECT 1 FROM party_memberships m WHERE m.account_id=? AND m.current_status='ACTIVE' AND m.party_id IN (trade_records.buyer_party_id,trade_records.merchant_party_id)) ":'';
