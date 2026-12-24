@@ -61,6 +61,15 @@ test('platform customization quote HTTP, story version and unique order transact
   }
   function take(r,schema='TradeRecordResponse'){assert.equal(r.status,200,JSON.stringify(r.body));fixtures.push({schema,value:r.body});return r.body.data;}
   function denied(r,status){assert.equal(r.status,status,JSON.stringify(r.body));fixtures.push({schema:'ErrorResponse',value:r.body});return r.body.error;}
+  await t.test('customization quote options require the acting merchant and intake grant and expose no terms',async()=>{
+   const url='/trade/customization-rule-options';
+   denied(await http('GET',url,merchant,undefined,null),400);
+   denied(await http('GET',url,stranger,undefined,merchantOrg.party_id),403);
+   denied(await http('GET',url,merchant),403);
+   const page=take(await http('GET',url,merchant,undefined,merchantOrg.party_id),'CustomizationQuoteRulesResponse');
+   assert.deepEqual(page,{items:[{id:ruleId,rule_key:rule.rule_key,version:'1',current_status:'EFFECTIVE',merchant_party_id:merchantOrg.party_id}],next_cursor:null});
+   denied(await http('GET',url+'?limit=0',merchant,undefined,merchantOrg.party_id),400);
+  });
   const review=q=>http('POST','/trade/records/'+q.id+'/reviews',reviewer,{decision:'APPROVED',reason:'合成报价独立复核'},null,q.object_version);
   const specification={version:'synthetic-1',service_tier:'隔离测试，不是真实商品',sample_seconds:23,final_seconds:119,revision_limit:2,deliverables:['合成测试文件'],terms:'仅供测试；不作为正式价格、权利或改稿承诺'};
   const spec=take(await review(take(await http('POST','/trade/specifications',merchant,{previous_spec_id:null,title:'合成定制',provider_party_id:merchantOrg.party_id,line_kind:'PRODUCTION',unit_minor:10001,currency:'CNY',specification,product_profile:{version:'V5',type:'PRIVATE_CUSTOMIZATION'}},merchantOrg.party_id))));

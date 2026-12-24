@@ -828,6 +828,42 @@ class _ArtistFormState extends State<_ArtistForm> {
     }
   }
 
+  String? verifiedGranteeId, verifiedGranteeName;
+  bool readingGrantee = false;
+
+  Future<void> checkGrantee() async {
+    final id = controller('grantee').text.trim();
+    if (!artistId(id) || readingGrantee) return;
+    final epoch = widget.session.epoch;
+    setState(() => readingGrantee = true);
+    try {
+      final name = await consentGranteeName(id);
+      if (!mounted || epoch != widget.session.epoch ||
+          controller('grantee').text.trim() != id) return;
+      setState(() {
+        verifiedGranteeId = id;
+        verifiedGranteeName = name;
+      });
+    } finally {
+      if (mounted) setState(() => readingGrantee = false);
+    }
+  }
+
+  Widget granteeSummary() => ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller('grantee'),
+      builder: (context, value, _) {
+        final id = value.text.trim();
+        final own = id.isNotEmpty && id == detail?.person.owner;
+        final name = own ? '本人' : id == verifiedGranteeId ? verifiedGranteeName : null;
+        return Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text(name == null ? '使用方名称待核验，请核对完整编号。' : '使用方 · $name'),
+          if (!own && artistId(id))
+            TextButton(
+                onPressed: readingGrantee || busy ? null : checkGrantee,
+                child: Text(readingGrantee ? '正在核验' : '核对使用方名称')),
+        ]);
+      });
+
   Future<String?> consentGranteeName(String id) async {
     final session = widget.session;
     if (id == detail?.person.owner) return '本人';
@@ -1232,6 +1268,7 @@ class _ArtistFormState extends State<_ArtistForm> {
             ]
           ]),
           text('grantee', '使用方主体编号', max: 36),
+          granteeSummary(),
           text('territories', '适用地区', hint: '多个地区以逗号分隔', max: 2000),
           date('from', '开始时间'),
           date('until', '截止时间'),

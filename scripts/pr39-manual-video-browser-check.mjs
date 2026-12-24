@@ -91,7 +91,8 @@ try{
   await operator.getByTestId('trade-quote-spec-0').selectOption(old.spec.id);assert.match(await operator.locator('body').innerText(),/历史定制中间条件确认（补至累计90%）/)
   assert.deepEqual(oldSnapshot.data.quote.installments.map(i=>i.allocations[0].amount_minor),[3000,6000,1001])
   await operator.getByTestId('trade-quote-spec-0').selectOption(model.spec.id)
-  for(const [test,value] of Object.entries({'trade-quote-rule':model.quote.data.rule_id,'trade-quote-line-0':'film','trade-quote-quantity-0':'1','trade-quote-expires':'2099-01-01T00:00','trade-quote-window':'30'}))await operator.getByTestId(test).fill(value)
+  await operator.getByTestId('trade-quote-rule').selectOption(model.quote.data.rule_id)
+  for(const [test,value] of Object.entries({'trade-quote-line-0':'film','trade-quote-quantity-0':'1','trade-quote-expires':'2099-01-01T00:00','trade-quote-window':'30'}))await operator.getByTestId(test).fill(value)
   await operator.getByTestId('trade-quote-channel').selectOption('ALIPAY')
   for(const [n,amount] of originalParts.map(n=>(n/100).toFixed(2)).entries()){await operator.getByTestId('trade-quote-installment-key-'+n).fill(['first','interim','last'][n]);await operator.getByTestId('trade-quote-allocation-line-'+n+'-0').selectOption('film');await operator.getByTestId('trade-quote-allocation-amount-'+n+'-0').fill(amount)}
   quote=await post(operator,'/trade/quotes',()=>operator.getByTestId('trade-quote-submit').click());ids.quote=quote.id;quote=await f.reviewTrade(quote)
