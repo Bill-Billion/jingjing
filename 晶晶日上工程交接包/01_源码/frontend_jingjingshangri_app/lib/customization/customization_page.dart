@@ -675,6 +675,7 @@ class _StoryEditorState extends State<_StoryEditor> {
       appBarTheme: base.appBarTheme.copyWith(backgroundColor: canvas,
           foregroundColor: const Color(0xFFF2F5EF), surfaceTintColor: Colors.transparent,
           titleTextStyle: const TextStyle(fontFamily: AccountTheme.sans,
+              color: Color(0xFFF2F5EF),
               fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w500)),
       inputDecorationTheme: base.inputDecorationTheme.copyWith(
           filled: true, fillColor: const Color(0xFF1C2420),

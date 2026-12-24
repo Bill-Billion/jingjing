@@ -220,6 +220,26 @@ test('Volcengine trial keeps four modalities, seven quotas and same-id recovery 
     await repository.record({...setup,config_revision:updated.inspect().config_revision,expected_version:1},{actor_ref:'synthetic-operator'});
     await assert.rejects(updated.run(input('text','reset-attempt')),{code:'VOLC_CONTENT_APPROVAL_CHANGED'});
     assert.equal(requests.filter(req=>req.method==='POST').length,4);
+
+    // Q1-03: one isolated approval, two concurrent transport-free reservations.
+    const {createTrialLedger}=require('../src/modules/media/moderation-volc-ledger');
+    const paid={...parseApproval(budget),environment:'PRODUCTION',id:'prod-q1-isolated',
+      billing:{mode:'POSTPAID',budget_fen:15},samples:candidates.map(s=>({...s,max_cost_fen:10}))};
+    const ledger=createTrialLedger(trialDb,paid,'1'.repeat(64));
+    const reserve=(i,id)=>ledger.start({data_id:id,modality:paid.samples[i].modality,
+      source_sha256:paid.samples[i].sha256},paid.samples[i],{});
+    const results=await Promise.allSettled([reserve(0,'q1-first'),reserve(1,'q1-second')]);
+    assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+    assert.equal(results.find(r=>r.status==='rejected').reason.code,'VOLC_CONTENT_TRIAL_BUDGET');
+    await assert.rejects(reserve(results[0].status==='fulfilled'?0:1,'q1-replay'),
+      {code:'VOLC_CONTENT_SAMPLE_ALREADY_SUBMITTED'});
+    const [[batch]]=await database.execute('SELECT totals FROM volc_content_trials WHERE approval_id=?',[paid.id]);
+    const used=typeof batch.totals==='string'?JSON.parse(batch.totals):batch.totals;
+    assert.equal(used.total,1);
+    assert.equal(used.reserved_cost_fen,10);
+    assert.equal(used.actual_cost_fen,undefined);
+    const expired=createTrialLedger(trialDb,{...paid,stop_at:during},'1'.repeat(64));
+    await assert.rejects(expired.resume({}),{code:'VOLC_CONTENT_TRIAL_ENDED'});
   } finally {
     await database.close();
   }
