@@ -145,7 +145,7 @@ void main() {
         .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
     await frames(t);
     expect(find.byType(LinearProgressIndicator), findsNothing);
-    expect(find.textContaining('当前未返回与本人账本对应的规则'), findsOneWidget);
+    expect(find.text('暂时无法查看成长和续期进度，请稍后刷新。'), findsOneWidget);
     expect(find.text('290'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
