@@ -68,6 +68,38 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('品类读取失败可原地恢复，不展示未发布或重试写入', (t) async {
+    const path = '/api/v1/customization-categories';
+    var reads = 0;
+    late FakeAccountAdapter a;
+    a = FakeAccountAdapter(handler: (r) {
+      if (r.path != path) return a.defaultReply(r);
+      expect(r.method, 'GET');
+      if (++reads == 1) {
+        return envelope({'code': 'SERVICE_UNAVAILABLE'},
+            status: 503, error: true);
+      }
+      return envelope({
+        'items': [story.category()]
+      });
+    });
+    final session = (await t.runAsync(() => story.storySession(a)))!;
+    await editor.host(t, session, create: true);
+    expect(find.text('未能加载故事品类'), findsOneWidget);
+    expect(find.text('暂未发布可用故事表单'), findsNothing);
+    expect(find.text('重试原操作'), findsNothing);
+    await t.tap(find.text('重新读取品类'));
+    await t.pumpAndSettle();
+    expect(reads, 2);
+    expect(find.text('未能加载故事品类'), findsNothing);
+    expect(find.byKey(const ValueKey('customization-category-FAMILY')),
+        findsOneWidget);
+    expect(
+        a.requests.where((r) =>
+            r.path.startsWith('/api/v1/customization') && r.method != 'GET'),
+        isEmpty);
+  });
+
   testWidgets('Q1-07/19 小屏大字下选品类定位首题，校验和放弃切换不写入', (t) async {
     late FakeAccountAdapter a;
     a = FakeAccountAdapter(

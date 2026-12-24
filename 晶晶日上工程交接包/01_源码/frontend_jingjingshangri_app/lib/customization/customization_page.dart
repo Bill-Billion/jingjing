@@ -882,6 +882,8 @@ class _StoryEditorState extends State<_StoryEditor> {
   @override
   Widget build(BuildContext context) {
     final pendingOperation = pending;
+    final categoryFailure = !denied && widget.id == null && record == null &&
+        template == null && categories.isEmpty && error != null && !locked;
     final existingDraft =
         !denied && record?.status == 'DRAFT' && !supplementOpen;
     final children = <Widget>[
@@ -904,7 +906,8 @@ class _StoryEditorState extends State<_StoryEditor> {
           _note('当前草稿仅可查看，暂不能保存修改。'),
       ],
       if (busy) const LinearProgressIndicator(),
-      if (error != null) appNotice(error!, icon: Icons.error_outline),
+      if (error != null && !categoryFailure)
+        appNotice(error!, icon: Icons.error_outline),
       if (notice != null) appNotice(notice!, icon: Icons.check_circle_outline),
       if (denied) ...[
         _note('私有内容已清空，请核对当前账号与身份。'),
@@ -923,10 +926,13 @@ class _StoryEditorState extends State<_StoryEditor> {
           ),
         ]),
       if (!denied && widget.id == null && record == null) ...[
-        _note('选择品类开始填写。草稿仅自己可见，暂不支持分享。保存不会提交或收费。'),
-        if (!busy && categories.isEmpty && error == null)
-          _section('暂未发布可用故事表单', [
-            _note('平台发布表单后即可选择，请稍后再试。'),
+        if (categories.isNotEmpty)
+          _note('选择品类开始填写。草稿仅自己可见，暂不支持分享。保存不会提交或收费。'),
+        if (categoryFailure || (!busy && categories.isEmpty && error == null))
+          _section(categoryFailure ? '未能加载故事品类' : '暂未发布可用故事表单', [
+            _note(categoryFailure
+                ? '请检查网络后重新读取，再选择要填写的品类。'
+                : '平台发布表单后即可选择，请稍后再试。'),
             OutlinedButton(
               onPressed: locked ? null : load,
               child: const Text('重新读取品类'),
