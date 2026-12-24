@@ -1,3 +1,5 @@
+> 2026-12-25 · [Q1-5 统一源码审查](Q1-5.md) · [26 项处置](q1-5/issues-final.csv) · [151 项证据](q1-5/acceptance-151.csv) · [S5 接续](q1-5/operations.md)。以下为前序记录。
+
 # 晶晶日上 Q1-0 全局质量诊断
 
 2026-12-24 · 待负责人审查 · [候选 87e1fe2e](https://github.com/Bill-Billion/jingjing/commit/87e1fe2ef315ea0c8476326c7c0028a057637d73) · 分支 `review/q1-0-quality-20261224`
