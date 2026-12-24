@@ -1114,9 +1114,10 @@ class _NoticeScreenState extends State<_NoticeScreen> {
                 : '客服办理状态以本记录为准；报价另由买家确认。',
                 style: const TextStyle(fontSize: 15, height: 1.7)),
             const Divider(height: 24),
-            if(r.raw['chat_enabled']==true)
+            if (r.status != 'CLOSED' && r.raw['chat_enabled'] == true)
               tradeButton('进入双方确认的工单会话',()=>go('/gigs/conversation?orderId=${r.id}'))
-            else const Text('尚未开放会话。双方确认并通过当前身份核验后方可沟通。'),
+            else if (r.status != 'CLOSED')
+              const Text('尚未开放会话。双方确认并通过当前身份核验后方可沟通。'),
             const Text('工单不代表已签约、授权、录用或付款。',
                 style: TextStyle(color: AccountTheme.muted, height: 1.6)),
           ]),
