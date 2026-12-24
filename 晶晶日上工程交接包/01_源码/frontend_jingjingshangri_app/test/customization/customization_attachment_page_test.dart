@@ -160,6 +160,12 @@ void main() {
     expect(adapter.requests.where((r) => r.path.endsWith('/submissions')),
         isEmpty);
     expect(find.textContaining('附件已上传。'), findsOneWidget);
+    final name = find.byKey(const ValueKey('story-attachment-value-proof'));
+    final selector = find.descendant(
+        of: find.byType(StoryAttachmentPanel),
+        matching: find.byType(DropdownButtonFormField<String>));
+    expect(tester.getTopLeft(selector).dy - tester.getBottomLeft(name).dy,
+        greaterThanOrEqualTo(12), reason: '为浮动标签留出空间');
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text('离开当前故事？'), findsOneWidget);

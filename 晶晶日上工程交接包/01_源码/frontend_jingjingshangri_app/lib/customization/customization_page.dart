@@ -269,6 +269,32 @@ class _StoryEditorState extends State<_StoryEditor> {
   String? error, notice;
   bool busy = false, dirty = false, conflict = false, denied = false;
   bool attachmentWorking = false;
+  final _top = GlobalKey();
+  final _form = GlobalKey();
+  final _attachments = GlobalKey();
+  final _questions = <String, GlobalKey>{};
+
+  GlobalKey _anchor(String field) =>
+      _questions.putIfAbsent(field, () => GlobalKey());
+
+  void _reveal(GlobalKey target) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final anchor = target.currentContext ?? _top.currentContext;
+      if (anchor != null) {
+        Scrollable.ensureVisible(anchor, alignment: 0.04);
+      }
+    });
+  }
+
+  void _showFeedback() {
+    // Match visual order: supplement replies, answers, then attachments.
+    final key = [
+      for (final item in supplement?.items ?? []) 'responses.${item.key}',
+      for (final item in template?.fields ?? []) 'answers.${item.key}',
+    ].where(fieldErrors.containsKey).firstOrNull;
+    _reveal(_questions[key] ?? (key == null ? _top : _attachments));
+  }
   StoryTemplate? get template => record?.template ?? selected?.template;
   StoryPending? get pending =>
       denied ? null : api.pending(id: record?.id ?? widget.id);
@@ -441,10 +467,15 @@ class _StoryEditorState extends State<_StoryEditor> {
       ) ??
       false;
   Future<void> choose(StoryCategory category) async {
-    if (selected?.id == category.id) return;
+    if (selected?.id == category.id) {
+      _reveal(_form);
+      return;
+    }
     if (dirty && !await confirm('更换故事品类？', '更换品类后，将清空当前尚未保存的填写内容。')) return;
-    if (!mounted) return;
+    if (!mounted || record != null || denied) return;
+    FocusScope.of(context).unfocus();
     setState(() {
+      _questions.clear();
       selected = category;
       replaceAnswers({});
       dirty = false;
@@ -452,6 +483,7 @@ class _StoryEditorState extends State<_StoryEditor> {
       error = null;
       notice = null;
     });
+    _reveal(_form);
   }
 
   Map<String, String> completeAnswers() => {
@@ -474,6 +506,7 @@ class _StoryEditorState extends State<_StoryEditor> {
       }
     }
     setState(() => fieldErrors = problems);
+    if (problems.isNotEmpty) _showFeedback();
     return problems.isEmpty;
   }
 
@@ -568,7 +601,10 @@ class _StoryEditorState extends State<_StoryEditor> {
     } on AccountError catch (e) {
       if (mounted) setState(() => onError(e));
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() => busy = false);
+        _showFeedback();
+      }
     }
   }
 
@@ -718,6 +754,7 @@ class _StoryEditorState extends State<_StoryEditor> {
     final canEdit = editable && !locked && !conflict;
     final label = '${field.label}${field.required ? ' · 必填' : ' · 选填'}';
     return Padding(
+      key: _anchor('answers.${field.key}'),
       padding: const EdgeInsets.only(bottom: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -845,67 +882,32 @@ class _StoryEditorState extends State<_StoryEditor> {
   @override
   Widget build(BuildContext context) {
     final pendingOperation = pending;
+    final categoryFailure = !denied && widget.id == null && record == null &&
+        template == null && categories.isEmpty && error != null && !locked;
     final existingDraft =
         !denied && record?.status == 'DRAFT' && !supplementOpen;
     final children = <Widget>[
-      Text(existingDraft ? '业务草稿 / 故事品类' : '人工定制 / 制作需求',
+      SizedBox(key: _top, height: 1),
+      Text(supplementOpen ? '补充故事' : existingDraft ? '业务草稿' : '人工定制 / 制作需求',
           style: const TextStyle(
-          fontSize: 12, height: 1.5, color: Color(0xFFB9F34A))),
-      const SizedBox(height: 18),
+              fontSize: 12, height: 1.5, color: Color(0xFFB9F34A))),
+      const SizedBox(height: 8),
       Text(
-        existingDraft
-            ? record!.title
-            : supplementOpen
-                ? '还需要你补充一些内容'
-                : record != null && record!.status != 'DRAFT'
-                    ? '故事已交给平台'
-                    : '写下你的故事',
-        style: const TextStyle(fontFamily: AccountTheme.sans,
-            fontSize: 28, height: 36 / 28, fontWeight: FontWeight.w700,
-            color: Color(0xFFF2F5EF)),
+        existingDraft ? record!.title
+            : supplementOpen ? '还需要你补充一些内容'
+            : record != null ? '故事已交给平台' : '写下你的故事',
+        style: const TextStyle(fontFamily: AccountTheme.sans, fontSize: 24,
+            height: 1.25, fontWeight: FontWeight.w700, color: Color(0xFFF2F5EF)),
       ),
-      const SizedBox(height: 18),
+      const SizedBox(height: 12),
       if (existingDraft) ...[
-        _editorCard('仅自己可见 · 尚未正式提交', [
-          const Text('这份业务草稿尚未送交平台，保存不会提交或收费；协作分享暂未开放。',
-              style: TextStyle(fontSize: 12, height: 1.5,
-                  color: Color(0xFFA5AEA8))),
-          if (!record!.allows('SAVE'))
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text('当前草稿仅可查看，暂不能保存修改。',
-                  style: TextStyle(fontSize: 12, height: 1.5,
-                      color: Color(0xFFA5AEA8))),
-            ),
-        ], compact: true),
-        const SizedBox(height: 10),
+        _note('仅自己可见 · 尚未正式提交。保存不收费，暂不支持分享。'),
+        if (!record!.allows('SAVE'))
+          _note('当前草稿仅可查看，暂不能保存修改。'),
       ],
-      if (!denied && (record == null || record!.status == 'DRAFT')) ...[
-        _editorCard('个人定制', [
-          const Text('按下方真实品类模板填写；仅本人可见，分享未开放。',
-              style: TextStyle(fontSize: 12, height: 1.5, color: Color(0xFFA5AEA8))),
-        ], compact: true),
-        _editorCard('多人共创另行办理', [
-          const Text('先提交故事，再从原记录进入共创流程核对开房条件。本页不切换房间或付款。',
-              style: TextStyle(fontSize: 12, height: 1.5, color: Color(0xFFA5AEA8))),
-        ], compact: true),
-        const SizedBox(height: 10),
-      ],
-      if (!denied) _editorCard('本次办理', [
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          Chip(label: Text(record == null ? '填写需求' : storyStatuses[record!.status]!)),
-          if (supplementOpen) const Chip(label: Text('需要补充')),
-        ]),
-        _note(supplementOpen
-            ? '请按平台提出的问题补充本次需求，再提交原记录。'
-            : record == null || record!.status == 'DRAFT'
-                ? '先选品类与真实用途，再完善内容；保存草稿不会提交或收费。'
-                : record!.status == 'SUBMITTED'
-                    ? '需求已提交，等待平台查看。报价、付款和制作开工分别确认。'
-                    : '平台正在受理，请查看本单的材料、补充要求及后续报价。'),
-      ]),
       if (busy) const LinearProgressIndicator(),
-      if (error != null) appNotice(error!, icon: Icons.error_outline),
+      if (error != null && !categoryFailure)
+        appNotice(error!, icon: Icons.error_outline),
       if (notice != null) appNotice(notice!, icon: Icons.check_circle_outline),
       if (denied) ...[
         _note('私有内容已清空，请核对当前账号与身份。'),
@@ -924,10 +926,13 @@ class _StoryEditorState extends State<_StoryEditor> {
           ),
         ]),
       if (!denied && widget.id == null && record == null) ...[
-        _note('选择故事品类，写下属于你的片段。不同品类有不同的问题，没写完也能先保存。'),
-        if (!busy && categories.isEmpty && error == null)
-          _section('暂未发布可用故事表单', [
-            _note('平台发布表单后即可选择，请稍后再试。'),
+        if (categories.isNotEmpty)
+          _note('选择品类开始填写。草稿仅自己可见，暂不支持分享。保存不会提交或收费。'),
+        if (categoryFailure || (!busy && categories.isEmpty && error == null))
+          _section(categoryFailure ? '未能加载故事品类' : '暂未发布可用故事表单', [
+            _note(categoryFailure
+                ? '请检查网络后重新读取，再选择要填写的品类。'
+                : '平台发布表单后即可选择，请稍后再试。'),
             OutlinedButton(
               onPressed: locked ? null : load,
               child: const Text('重新读取品类'),
@@ -960,26 +965,21 @@ class _StoryEditorState extends State<_StoryEditor> {
                             : const Color(0xFFF2F5EF),
                         fontSize: 14, height: 20 / 14,
                         fontWeight: FontWeight.w500)),
-                subtitle: Text(
-                  '${category.template.description}${category.submissionAvailable ? '' : '\n可保存草稿，当前暂不可正式提交'}',
-                  style: TextStyle(
-                      color: selected?.id == category.id
-                          ? const Color(0xFFF2F5EF)
-                          : const Color(0xFFA5AEA8),
-                      fontSize: 12,
-                      height: 1.5),
-                ),
+                subtitle: category.submissionAvailable
+                    ? null
+                    : const Text('可保存草稿，当前暂不可正式提交',
+                        style: TextStyle(color: Color(0xFFA5AEA8))),
                 onTap: locked ? null : () => choose(category),
               )),
             ),
           ),
       ],
-      if (record != null)
-        _section(storyStatuses[record!.status]!, [
+      if (record != null && !existingDraft && !supplementOpen) ...[
+        Align(alignment: Alignment.centerLeft,
+            child: Chip(label: Text(storyStatuses[record!.status]!))),
+        _section('提交进度', [
           _note(
-            record!.status == 'DRAFT'
-                ? '这是仅你本人可见的草稿，尚未送交平台。'
-                : record!.status == 'SUBMITTED'
+            record!.status == 'SUBMITTED'
                     ? '平台已收到正式提交内容，等待工作人员查看。'
                     : '工作人员已开始受理。受理不表示报价批准、收款、权利授权或制作开工。',
           ),
@@ -990,6 +990,7 @@ class _StoryEditorState extends State<_StoryEditor> {
           if (record!.data['intake_at'] != null)
             Text('开始受理：${_date(record!.data['intake_at'])}'),
         ]),
+      ],
       if (!denied && template != null) ...[
         if (supplement?.id != null)
           _section(supplementOpen ? '平台请你逐项补充' : '最近一次补充已送交', [
@@ -1000,6 +1001,7 @@ class _StoryEditorState extends State<_StoryEditor> {
               appNotice(fieldErrors['responses']!, icon: Icons.error_outline),
             for (final item in supplement!.items) ...[
               Text(template!.fields.firstWhere((f) => f.key == item.key).label,
+                  key: _anchor('responses.${item.key}'),
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.w600)),
               _note('原因：${item.data['reason']}'),
@@ -1032,8 +1034,15 @@ class _StoryEditorState extends State<_StoryEditor> {
         KeyedSubtree(
             key: const ValueKey('story-form-section'),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(template!.title, style: const TextStyle(fontSize: 14,
-                  height: 20 / 14, fontWeight: FontWeight.w500)),
+              if (record == null)
+                Row(key: _form, children: [
+                  Expanded(child: Text(template!.title, style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w600))),
+                  TextButton(onPressed: locked ? null : () => _reveal(_top),
+                      child: const Text('返回选品类')),
+                ])
+              else if (existingDraft || supplementOpen)
+                _note('故事品类：${template!.title} · 当前版本：${supplement?.version ?? record!.version}'),
               const SizedBox(height: 8),
               if (template!.description.isNotEmpty)
                 _note(template!.description),
@@ -1042,9 +1051,10 @@ class _StoryEditorState extends State<_StoryEditor> {
               for (final item in template!.fields
                   .where((f) => f.type != 'PRIVATE_ATTACHMENT'))
                 field(item),
-              if (template!.fields.any((f) => f.type == 'PRIVATE_ATTACHMENT'))
+              if (template!.fields.any((f) => f.type == 'PRIVATE_ATTACHMENT')) ...[
+                SizedBox(key: _attachments, height: 1),
                 if (record == null)
-                  appNotice('先保存故事草稿，再选择文件并上传。附件不会随文字自动提交；上传后仍须保存绑定并确认正式提交。')
+                  appNotice('先保存故事草稿，再选择文件并上传。上传后请保存附件关联，再确认提交。')
                 else
                   StoryAttachmentPanel(
                     key: ValueKey('story-attachments-${record!.id}'),
@@ -1080,13 +1090,14 @@ class _StoryEditorState extends State<_StoryEditor> {
                       notice = null;
                     }),
                   ),
+              ],
               _note(
                 record != null
                     ? '这里保留这份需求保存时的问题与故事内容。'
                     : '没写完也可以保存。正式提交时再检查必填项。',
               ),
             ])),
-        if (!submissionAvailable) appNotice('当前服务端模板暂不可正式提交，可以先保存草稿，稍后重新读取品类。'),
+        if (!submissionAvailable) appNotice('此品类暂不能提交，请先保存草稿，稍后再试。'),
       ],
       if (conflict) ...[
         appNotice('记录已有更新。本页输入已保留，先读取当前版本核对，再决定如何保存。'),
@@ -1135,10 +1146,10 @@ class _StoryEditorState extends State<_StoryEditor> {
               child: const Text('查看这份需求的报价与订单')),
         ]),
       _editorCard('需求提交后由平台对接', [
-        const Text('问题按已选品类模板显示；普通买家可直接填写故事，草稿保留绑定模板。专员核对用途、素材与阵容，再提供报价。提交不扣费，也不代替他人授权。',
+        const Text('专员核对用途、素材与阵容后提供报价。提交不扣费，也不代替他人授权。多人共创须在提交后、正式报价前从原需求发起。',
             style: TextStyle(fontSize: 12, height: 1.5, color: Color(0xFFF2F5EF))),
         const SizedBox(height: 8),
-        const Text('素材请仅使用已获权内容；AI或氛围参考应注明，不作为正式成片。先保存草稿再上传，上传后仍须保存绑定并正式提交。保存不自动开房或开放协作分享。',
+        const Text('仅使用已获授权的素材。请注明 AI 或氛围参考内容，不作为正式成片。保存不会创建共创房间或开放分享。',
             style: TextStyle(fontSize: 12, height: 1.5, color: Color(0xFFF2F5EF))),
       ], highlight: true),
     ];
@@ -1173,7 +1184,12 @@ class _StoryEditorState extends State<_StoryEditor> {
                 constraints: const BoxConstraints(maxWidth: 560),
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                  children: [...children, const SizedBox(height: 24)],
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  children: [
+                    Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: children),
+                    const SizedBox(height: 24),
+                  ],
                 ),
               ),
             ),

@@ -1,0 +1,2961 @@
+{
+  "candidate": "5e65ea734f24a1d15c6431e3a03ee91c135bc223",
+  "engine": "Edge + Flutter Web release · loopback only · simulated SMS, users and orders",
+  "legend": {
+    "local-before-notice": "初版工作区，通告文案调整前。含创建、搜索及同案确认操作",
+    "notice": "第二版工作区，已改通告，附件留白前",
+    "spacing": "第三版工作区，已加附件留白，首次分类读取错误修复前",
+    "candidate": "最终构建。五卡、断网恢复、正式提交丢回执、历史对照、窄屏搜索及原脚本均取该版本"
+  },
+  "notes": [
+    "本地浏览器抓取按构建分段，不把迭代截图全部算作最终 SHA 实测。早期构建无独立发布标识。",
+    "HTTP 为各会话两次截图之间的完成响应，不是累计请求总表。省略未选截图，丢回执另见 stories.json。路径中的 UUID 已归一化。",
+    "DH 使用独立制作集成夹具，浏览器仅将本地 API 端口转至该临时服务。其他页面使用同一个隔离库的多组数据。"
+  ],
+  "original_display": {
+    "build_sha256": "aa3895b6cd52697644bc647a5c3979bcfd399f84ec52e30fd6388e6cdd3f3f57",
+    "results": [
+      {
+        "label": "实际390×844 App短信登录并选择买方负责人身份",
+        "result": "PASS",
+        "elapsed_ms": 10178
+      },
+      {
+        "label": "旧单99/4901元保留原状态，私有材料不追认为到账",
+        "result": "PASS",
+        "elapsed_ms": 2603
+      },
+      {
+        "label": "关联许可仍独立办理；五主栏目、旧许可链接和返回均进入新版",
+        "result": "PASS",
+        "elapsed_ms": 5107
+      }
+    ],
+    "passed": 3,
+    "total": 3,
+    "routes": [
+      "/orders",
+      "/orders?kind=LEGACY",
+      "/trade/record?recordId={id}",
+      "/trade/record?recordId={id}",
+      "/orders?kind=GRANT",
+      "/my",
+      "/square",
+      "/audition",
+      "/notices",
+      "/messages",
+      "/my",
+      "/trade/record?recordId={id}"
+    ]
+  },
+  "pages": {
+    "square": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:30:36",
+      "route": "/square",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "e33b54c2f76e12717ffab99243841038eec3ee92485c7e687639585a8361874c",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/directory/featured-artists",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/notices/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/auditions/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/stock/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/stock/catalog/{id}/media",
+          503
+        ]
+      ]
+    },
+    "Aresult": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:31:43",
+      "route": "/search",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "fd27f515a0a860967a775c1553bf1aac78424379095097e392ac5f44bb30ce5f",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/directory/featured-artists",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/auditions/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/notices/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/stock/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/stock/catalog/{id}/media",
+          503
+        ],
+        [
+          "GET",
+          "/api/v1/discovery/cities",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/discovery/search",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/discovery/search",
+          200
+        ]
+      ]
+    },
+    "AresultD": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:31:44",
+      "route": "/artists/public?listingId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "d71b254af64c4df1089b4a43666eed1d5fb432f406c8e025bd53e0a19e924044",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/artists/catalog/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/catalog/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/catalog/{id}/media",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/collections/targets/ARTIST/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/collections/preferences",
+          200
+        ]
+      ]
+    },
+    "Astar": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:31:45",
+      "route": "/artists/public?listingId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "2c0f831368c8988be8619d1681f1d8940fd3661dbb138c9751d9fa7ca5bec91b",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/me/collections/favorites",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/collections/targets/ARTIST/{id}",
+          200
+        ]
+      ]
+    },
+    "Afavs": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:31:46",
+      "route": "/saved",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "ad9b84e197738023239d47d51337fb1eaeb2f758d028d163a362dffa0a273443",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/me/collections/preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/collections/favorites",
+          200
+        ]
+      ]
+    },
+    "Aback": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:31:47",
+      "route": "/saved",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "8f036288efd70d7167c86672525e1e3ed992f33458812e96eb7b017cff40d6f1",
+      "http_since_previous_capture": []
+    },
+    "Awork": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:31:09",
+      "route": "/stock/video?listingId={id}",
+      "size": [
+        430,
+        884
+      ],
+      "sha256": "138bac8feffb257b366c9bba70aa15bde5a8ad70b6aa7fa9181f20162bad9fe8",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/directory/featured-artists",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/auditions/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/notices/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/stock/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/stock/catalog/{id}/media",
+          503
+        ],
+        [
+          "GET",
+          "/api/v1/stock/catalog/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/collections/preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/collections/targets/STOCK/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/stock/catalog/{id}/media",
+          503
+        ]
+      ]
+    },
+    "Astarw": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:31:49",
+      "route": "/stock/video?listingId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "0be87ecae0c9387c923a673ebb6a2b0b2e2e9e5d6124b4002771e9ba3da277e4",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/directory/featured-artists",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/auditions/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/notices/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/stock/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/stock/catalog/{id}/media",
+          503
+        ],
+        [
+          "GET",
+          "/api/v1/stock/catalog/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/collections/targets/STOCK/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/collections/preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/stock/catalog/{id}/media",
+          503
+        ],
+        [
+          "POST",
+          "/api/v1/me/collections/favorites",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/collections/targets/STOCK/{id}",
+          200
+        ]
+      ]
+    },
+    "Asquareback": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:31:50",
+      "route": "/square",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "04f9cd65a7a377e3a437b4021e74ee8dbfd7b60f724dffa14fbf828a42f4f3e9",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/stock/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/stock/catalog/{id}/media",
+          503
+        ]
+      ]
+    },
+    "Amine": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:31:51",
+      "route": "/my",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "dcd8232742e59c38c06ab7e24eca44038e36bbd9b1d3515bdebe06dd13274e2b",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/wallet/summary",
+          404
+        ]
+      ]
+    },
+    "Aartist": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:31:11",
+      "route": "/artists/catalog",
+      "size": [
+        430,
+        884
+      ],
+      "sha256": "e67a153df90ea57eb0dfb592a83a1f2d74207e3253e30422c2aee4fb018c5e1b",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/artists/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/catalog/{id}/media",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/catalog/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/catalog/{id}/media",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/collections/preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/collections/targets/ARTIST/{id}",
+          200
+        ]
+      ]
+    },
+    "Fsearch320": {
+      "stage": "candidate",
+      "at_UTC8": "17:54:11",
+      "route": "/search",
+      "size": [
+        320,
+        660
+      ],
+      "sha256": "ab7140f884324539e4376c48e16cd964996b4c6906ba2e10813e1e5ce2e508f9",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/discovery/cities",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/discovery/search",
+          200
+        ]
+      ]
+    },
+    "Fsearchmore": {
+      "stage": "candidate",
+      "at_UTC8": "17:54:12",
+      "route": "/search",
+      "size": [
+        320,
+        660
+      ],
+      "sha256": "29f4c2c81b98c27e4745954aa4e4a5e835fcdc353fe16a4b96360bb850374da7",
+      "http_since_previous_capture": []
+    },
+    "profile": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:30:50",
+      "route": "/artists/person?personId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "fb2d98df1bd19aa2f7227b126aa79d29a5f021ab29dadb0a06b0301a6e5ede7a",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/artists/people/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/services",
+          200
+        ]
+      ]
+    },
+    "Bfirst": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:32:44",
+      "route": "/artists/form?mode=AVATAR&personId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "3986f4d7c8553d9301f77cff1775e27f7c635b03989e55647f1e9d92def54088",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/services",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}",
+          200
+        ]
+      ]
+    },
+    "Brename": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:32:46",
+      "route": "/artists/form?mode=AVATAR&personId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "2d5c561dd92fee7d520f5b8b2b5280854af1350e8cc2e6fa855d5f0bfc45cf7f",
+      "http_since_previous_capture": []
+    },
+    "Breturn": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:32:49",
+      "route": "/artists/person?personId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "b53a8bc8b39ea83a679728a0f9d25af82dafb4dea4c11f89ba47db95731e2d85",
+      "http_since_previous_capture": []
+    },
+    "Bscope": {
+      "stage": "spacing",
+      "at_UTC8": "17:48:34",
+      "route": "/artists/form?mode=CONSENT&personId={id}&avatarId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "83afdf8a81ef71475f9f24ca1cad73bbd275b9381843d5dc3fb58a819d58d6f6",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/services",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}",
+          200
+        ]
+      ]
+    },
+    "Bscope3": {
+      "stage": "spacing",
+      "at_UTC8": "17:48:36",
+      "route": "/artists/form?mode=CONSENT&personId={id}&avatarId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "335e8581df00045cc2de148f69ac06601bb5e4ec49f3932f4bce73263edf851b",
+      "http_since_previous_capture": []
+    },
+    "Bproof": {
+      "stage": "spacing",
+      "at_UTC8": "17:50:22",
+      "route": "/artists/form?mode=CONSENT&personId={id}&avatarId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "e99d0653b4193a662057ed186ad703cd5d716b23a45fbcd87f2d29538fbf94f4",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/artists/people/{id}/assets",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/assets/{id}",
+          200
+        ]
+      ]
+    },
+    "Bpending": {
+      "stage": "spacing",
+      "at_UTC8": "17:50:56",
+      "route": "/artists/record?personId={id}&recordId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "0524aaf849d43629da365f38c161eaf143f5d45d2b3974e54b5b4248250b6c3c",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/services",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}/records/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/assets/{id}",
+          200
+        ]
+      ]
+    },
+    "Bphoto": {
+      "stage": "spacing",
+      "at_UTC8": "17:48:40",
+      "route": "/artists/avatar?personId={id}&avatarId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "e0a3cf0139dbe57c16fdb2a553d8419d0c27adbb5481cfe43ed45896e68ec638",
+      "http_since_previous_capture": []
+    },
+    "Bmanage": {
+      "stage": "notice",
+      "at_UTC8": "17:43:44",
+      "route": "/artists/records?personId={id}&kind=SERVICE",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "7c95a6ffa2b67e43ea329e8a943eefc252d20c19cb12077d2e7b564dabba03c6",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/services",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}/avatars/{id}/foundation",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}/avatars/{id}/portraits",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}/avatars/{id}/card-imports",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/phase3/services",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}/records",
+          200
+        ]
+      ]
+    },
+    "Bvoice": {
+      "stage": "notice",
+      "at_UTC8": "17:42:42",
+      "route": "/artists/records?personId={id}&kind=VOICE",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "d48766b686ac324643cf25177fadadd63867aba40adfb192d4778395ddd131a5",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/services",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}/avatars/{id}/foundation",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}/avatars/{id}/portraits",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}/avatars/{id}/card-imports",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/phase3/services",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}/records",
+          200
+        ]
+      ]
+    },
+    "Bright": {
+      "stage": "notice",
+      "at_UTC8": "17:41:48",
+      "route": "/artists/record?personId={id}&recordId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "8c62c94b9b45f6b13fbcd54ec14cf91cbb03d3697c4698daf0abc33f6fe6a535",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/services",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/people/{id}/records/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/artists/assets/{id}",
+          404
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ]
+      ]
+    },
+    "Coffer": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:31:13",
+      "route": "/auditions/book?offerId={id}",
+      "size": [
+        430,
+        884
+      ],
+      "sha256": "f35189debbba8df747835786f61212abd7463151ae5d685f532a273d0adfe48f",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/auditions/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/auditions/catalog",
+          200
+        ]
+      ]
+    },
+    "Cdates": {
+      "stage": "spacing",
+      "at_UTC8": "17:48:34",
+      "route": "/auditions/book?offerId={id}",
+      "size": [
+        430,
+        884
+      ],
+      "sha256": "86c31a19cdb11dac64fdeb0ce10233cf304a6a41cecf8b2e6e0e7a9fa9ce8b3b",
+      "http_since_previous_capture": []
+    },
+    "Cnotice": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:31:15",
+      "route": "/notices/public?noticeId={id}",
+      "size": [
+        430,
+        884
+      ],
+      "sha256": "1d10670f979624aff36688bd8faaf6b646b9721bef27cb5d349a6814a4bcb96c",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/notices/catalog",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/notices/catalog/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/collections/targets/NOTICE/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/collections/preferences",
+          200
+        ]
+      ]
+    },
+    "Cdetail2": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:31:43",
+      "route": "/notices/record?recordId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "5a9a824f26983c63d2800a81647028a5fe81ede2862b037db239e99c5ff63b48",
+      "http_since_previous_capture": []
+    },
+    "Coptions": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:33:47",
+      "route": "/notices/record?recordId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "1dafc8408d61fac8f4a98cc4e7ce679111e137e3d47965fcde689900a2c6e342",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/notices/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/notices/records/{id}",
+          200
+        ]
+      ]
+    },
+    "Cconfirm": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:33:48",
+      "route": "/notices/record?recordId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "b0ea0760251932764d4e42c7381869c1dfac4c4f04ab9a29413f9d6f1d849c5a",
+      "http_since_previous_capture": []
+    },
+    "Cmutual": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:33:50",
+      "route": "/notices/record?recordId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "b772b2c4f2827d329990c2c7d0843b013c30da24fdeffcbda03451c640ffb3ff",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/notices/submissions/{id}/decision",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/notices/records/{id}",
+          200
+        ]
+      ]
+    },
+    "Ccase": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:33:51",
+      "route": "/notices/record?recordId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "a1fc2f3de3e8a75e2934522b77b679c8a6a716a2083cd08759ff4f1b73ebd8fa",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/notices/records/{id}",
+          200
+        ]
+      ]
+    },
+    "Csent": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:37:13",
+      "route": "/gigs/conversation?orderId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "f581b5592398ddc3fa95e2165b0675e117eea16e1ef02f267851c28d92579fc2",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/gigs/orders/{id}/conversation/messages",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/gigs/orders/{id}/conversation/messages",
+          200
+        ]
+      ]
+    },
+    "Cnew2": {
+      "stage": "notice",
+      "at_UTC8": "17:38:56",
+      "route": "/notices/record?recordId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "f9c29c6ec0ed1a82b62c5d8c00e5e7efd6bd076de0c6d6154ea8a6c2a4efaf6a",
+      "http_since_previous_capture": []
+    },
+    "Cread": {
+      "stage": "notice",
+      "at_UTC8": "17:38:59",
+      "route": "/gigs/conversation?orderId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "debaa820712d3e0d8b451a81fecf9ff44c3f9695a89d6f2d93e49fe246499d03",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/gigs/orders/{id}/conversation/messages",
+          200
+        ]
+      ]
+    },
+    "Cwithdraw": {
+      "stage": "notice",
+      "at_UTC8": "17:40:04",
+      "route": "/notices/record?recordId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "d0e4035424f5fdb5abdb4d7271f3f10a60bc3cbb1fe289840374cde59e924113",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/notices/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/notices/records/{id}",
+          200
+        ]
+      ]
+    },
+    "Cend": {
+      "stage": "notice",
+      "at_UTC8": "17:40:06",
+      "route": "/notices/record?recordId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "2efb701664d0e28f0e547d4ee93fd2700ca22245f93c755c473526b76a273367",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/notices/records/{id}/close",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/notices/records/{id}",
+          200
+        ]
+      ]
+    },
+    "Cendpub": {
+      "stage": "notice",
+      "at_UTC8": "17:40:44",
+      "route": "/notices/record?recordId={id}",
+      "size": [
+        430,
+        900
+      ],
+      "sha256": "2f770f22385765cf8b03879fe56fd7b27ff2efb361ccf2591a9c500725c3c23c",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/notices/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/notices/records/{id}",
+          200
+        ]
+      ]
+    },
+    "Cclosed": {
+      "stage": "notice",
+      "at_UTC8": "17:40:45",
+      "route": "/notices/record?recordId={id}",
+      "size": [
+        430,
+        900
+      ],
+      "sha256": "4324ff025cdf88ee42bb6584c5eedc3d551bc7e5cb66585bad54379f29e4b69f",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/notices/records/{id}",
+          200
+        ]
+      ]
+    },
+    "Dpick": {
+      "stage": "candidate",
+      "at_UTC8": "17:57:02",
+      "route": "/customization",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "d805614bbdfd1ec3afeb652e28da1891db896518dda8d1fa3abf71053e2928c6",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-categories",
+          200
+        ]
+      ]
+    },
+    "Dcategory0": {
+      "stage": "candidate",
+      "at_UTC8": "17:57:03",
+      "route": "/customization",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "6d77fe41424e563a7248d79ef6ae42c95dd5f45112ab1a913ed2392483200d40",
+      "http_since_previous_capture": []
+    },
+    "Dcategory1": {
+      "stage": "candidate",
+      "at_UTC8": "17:57:06",
+      "route": "/customization",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "f7f86255be26d1973118d5c69cbc1a72bb59b81e5ab1aa1aef1e025fb8f50d59",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/customization-requests",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-categories",
+          200
+        ]
+      ]
+    },
+    "Dcategory2": {
+      "stage": "candidate",
+      "at_UTC8": "17:57:09",
+      "route": "/customization",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "e752decdc332874e5a07d52bb421d14b36476b543b99438c63ecb2015c129523",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/customization-requests",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-categories",
+          200
+        ]
+      ]
+    },
+    "Dcategory3": {
+      "stage": "candidate",
+      "at_UTC8": "17:57:12",
+      "route": "/customization",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "0c34ea3668573e7c5b7e2caf626940396c37b1cf1e1741fdf0d2a92b340654a5",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/customization-requests",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-categories",
+          200
+        ]
+      ]
+    },
+    "Dcategory4": {
+      "stage": "candidate",
+      "at_UTC8": "17:57:15",
+      "route": "/customization",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "c25bd644b9375a07a99c7f2d017443a7ddfa753a5c64a3ad84b9f678d2564ec5",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/customization-requests",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-categories",
+          200
+        ]
+      ]
+    },
+    "Dcheck": {
+      "stage": "candidate",
+      "at_UTC8": "17:57:16",
+      "route": "/customization",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "1a85f928d2b770d5a6dc0b132203d3942849af895de7ebe6b5f68d220e73d3c7",
+      "http_since_previous_capture": []
+    },
+    "Dsaved": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:33:31",
+      "route": "/customization/new",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "905d597b42be604bac566c5bd1f21f208a70a1419c1061317a8e083126f21ea6",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/customization-requests",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}/attachments",
+          200
+        ]
+      ]
+    },
+    "Dreopen": {
+      "stage": "local-before-notice",
+      "at_UTC8": "17:33:33",
+      "route": "/customization",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "0ba39f810d865afaac23712000cfee015f807a49e5bac7455c4d994070af709c",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/customization-requests",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}/attachments",
+          200
+        ]
+      ]
+    },
+    "Dsup": {
+      "stage": "notice",
+      "at_UTC8": "17:40:02",
+      "route": "/customization",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "d0f6c7f17c2f4023893c9ac873327790467315256bbb51a28fe1ae29a2a9c948",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}/supplement",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}/attachments",
+          200
+        ]
+      ]
+    },
+    "Dsupsaved": {
+      "stage": "notice",
+      "at_UTC8": "17:40:41",
+      "route": "/customization",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "e07ce4aa3ec9a7e76d091c554f74d523e872f7922003bbe724a95844df82bd80",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}/supplement",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}/attachments",
+          200
+        ],
+        [
+          "PATCH",
+          "/api/v1/customization-requests/{id}/supplement",
+          200
+        ]
+      ]
+    },
+    "Dsupresume": {
+      "stage": "notice",
+      "at_UTC8": "17:40:43",
+      "route": "/customization",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "b4eca1137f41d0a50167ab425bdb48a73d2214ae9b17545093b2a2501dee41ec",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/customization-requests",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}/supplement",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}/attachments",
+          200
+        ]
+      ]
+    },
+    "Dsuppost": {
+      "stage": "notice",
+      "at_UTC8": "17:40:44",
+      "route": "/customization",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "b94f96ed8f3333c493b43c7224516aaa9d7a84c5bfb0001891e51778475323a4",
+      "http_since_previous_capture": []
+    },
+    "Dposted": {
+      "stage": "notice",
+      "at_UTC8": "17:41:15",
+      "route": "/customization",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "c54b8cb7c596cdfcf42e0adaaa6048b22caffc93ceef36b85e7dceef9950d14f",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}/supplement",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}/attachments",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/customization-requests/{id}/supplement-submissions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}/supplement",
+          200
+        ]
+      ]
+    },
+    "Dwrong": {
+      "stage": "notice",
+      "at_UTC8": "17:43:46",
+      "route": "/customization",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "d9252732e5ca38d794e2b56091c4158d99757540103190535d6aa4918c46a089",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}/attachments",
+          200
+        ]
+      ]
+    },
+    "Dfile": {
+      "stage": "notice",
+      "at_UTC8": "17:43:48",
+      "route": "/customization",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "63d9dc8104c5b477cdd831bdeea07aafad113f2ce0e4d4b5eec196d21fdcc890",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/customization-requests/{id}/attachments",
+          200
+        ]
+      ]
+    },
+    "Dgap": {
+      "stage": "spacing",
+      "at_UTC8": "17:46:52",
+      "route": "/customization",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "e94e997f29ff4f022a330657a1789a6e7eb4b9096404ca6d5bdf777bb16b010d",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}/attachments",
+          200
+        ]
+      ]
+    },
+    "Dgap2": {
+      "stage": "spacing",
+      "at_UTC8": "17:46:53",
+      "route": "/customization",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "471fd3157c26cb528ec09dbf2a982d73ad0ec2aa9af94d7d65723522b6c1d380",
+      "http_since_previous_capture": []
+    },
+    "Dloading": {
+      "stage": "candidate",
+      "at_UTC8": "17:54:11",
+      "route": "/customization/new",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "dbcdd725594ef6254a5a59d156b474feffc5bcce7583b5e621c3188d053b8e72",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ]
+      ]
+    },
+    "Doffline": {
+      "stage": "spacing",
+      "at_UTC8": "17:51:34",
+      "route": "/customization/new",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "3cfc1c450e661c28fddaf77e7022f01806799c4cb9f3ab8bc10df70a1883c7bc",
+      "http_since_previous_capture": []
+    },
+    "DofflineFix": {
+      "stage": "candidate",
+      "at_UTC8": "17:54:13",
+      "route": "/customization/new",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "b148c01d57917aa3186bf40e0d940404f07583b3bbd5b8ac7bacc72cc30601b9",
+      "http_since_previous_capture": []
+    },
+    "Drestored": {
+      "stage": "candidate",
+      "at_UTC8": "17:54:14",
+      "route": "/customization/new",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "2e6c9b37a844192b3f9147de666a15a4666574859e4abd8ecb61a44b282e1eaf",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/customization-categories",
+          200
+        ]
+      ]
+    },
+    "Dswitch": {
+      "stage": "candidate",
+      "at_UTC8": "17:54:18",
+      "route": "/customization/new",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "2074c9a147566cc9ab9c6fc1800d6260ee148c61fcb5285918e1dce0fa600bb3",
+      "http_since_previous_capture": []
+    },
+    "Dkeepform": {
+      "stage": "candidate",
+      "at_UTC8": "17:54:21",
+      "route": "/customization/new",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "0e6e96d6f2dc944d897f2b8b339cba1e5bf09fc32c60939de1d4f6389e173ff1",
+      "http_since_previous_capture": []
+    },
+    "Dleave": {
+      "stage": "candidate",
+      "at_UTC8": "17:54:22",
+      "route": "/customization/new",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "267bc6b31aa6206941668127390bfa951958b0406c1191bc4306318a26657e7e",
+      "http_since_previous_capture": []
+    },
+    "Dkept": {
+      "stage": "candidate",
+      "at_UTC8": "17:54:23",
+      "route": "/customization/new",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "fa0cfce2056c896b34d0410a808a679f1bf0e7e765d2bd77f859ad9377a986d2",
+      "http_since_previous_capture": []
+    },
+    "Dformal": {
+      "stage": "candidate",
+      "at_UTC8": "17:55:27",
+      "route": "/customization",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "b9863d405673935fb00d0bcf28dbd299e4cffe6095d5ad4219fdd3b3566e2779",
+      "http_since_previous_capture": []
+    },
+    "Dlost": {
+      "stage": "candidate",
+      "at_UTC8": "17:55:29",
+      "route": "/customization",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "842351f29278b44ce2b253ec766770bd83a97e2e232ef4fb8873428650eb5881",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}/attachments",
+          200
+        ],
+        [
+          "PATCH",
+          "/api/v1/customization-requests/{id}",
+          200
+        ]
+      ]
+    },
+    "Drecovered": {
+      "stage": "candidate",
+      "at_UTC8": "17:55:31",
+      "route": "/customization",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "f5d078382709850b6a2b756e4509cd3d8890026c077ca797873220383cd6e39b",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/customization-requests/{id}/submissions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}/supplement",
+          200
+        ]
+      ]
+    },
+    "Dold": {
+      "stage": "candidate",
+      "at_UTC8": "17:56:19",
+      "route": "/customization",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "337bfda7a6b412d7c48a813d374adf93ff8f83d86f1d47b2f26f517b4757983a",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}/supplement",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}/attachments",
+          200
+        ]
+      ]
+    },
+    "Dnewpost": {
+      "stage": "candidate",
+      "at_UTC8": "17:56:22",
+      "route": "/customization",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "43472e5507b94c71f113d055ae15cdf8c8c29f099191030ab8258c4849405f41",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/customization-requests",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}/supplement",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests/{id}/attachments",
+          200
+        ]
+      ]
+    },
+    "Eco": {
+      "stage": "notice",
+      "at_UTC8": "17:38:55",
+      "route": "/cocreation",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "625eb5319ddf83479c6a668d21b7dee86f8bb48ab6f4f9b767f4e77bd0095cbd",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/cocreation/rooms",
+          200
+        ]
+      ]
+    },
+    "Dcoform": {
+      "stage": "notice",
+      "at_UTC8": "17:41:17",
+      "route": "/cocreation?view=new",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "0c7632a6bee21aabb98bddd3c558d33775d556ff8e2318e1f0ccd6b9d49d1d78",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/cocreation/rooms",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/customization-requests",
+          200
+        ]
+      ]
+    },
+    "Dquotes": {
+      "stage": "notice",
+      "at_UTC8": "17:41:20",
+      "route": "/orders",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "75f0e687a77c9973eda0c8215b9c2d7fc6ef3c246422dd236d7e5e97a06b68fa",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ]
+      ]
+    },
+    "Dquote2": {
+      "stage": "notice",
+      "at_UTC8": "17:41:22",
+      "route": "/trade/record?recordId={id}",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "23debb1bee20e8788ca5fddcc5d0d874c824226e90805a77472e802378094075",
+      "http_since_previous_capture": []
+    },
+    "Dcontract": {
+      "stage": "notice",
+      "at_UTC8": "17:43:55",
+      "route": "/trade/record?recordId={id}&section=contract",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "b4ffaeb994cbaa5230404401270704c6901d7db17290798997da0347b4f8626d",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/trade/records/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records/{id}",
+          200
+        ]
+      ]
+    },
+    "Dblock2": {
+      "stage": "notice",
+      "at_UTC8": "17:41:25",
+      "route": "/trade/record?recordId={id}",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "70073d583641ac874c227dc2ca5e06bd58f8cfb5a0a479390012e549c10fff72",
+      "http_since_previous_capture": []
+    },
+    "Dproj": {
+      "stage": "notice",
+      "at_UTC8": "17:41:46",
+      "route": "/production?orderId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "e6e0d9b38bb542199bfc33bf1260d2a396d83d74646cddd30eb99504dfc9dc66",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/production/projects",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/production/projects",
+          200
+        ]
+      ]
+    },
+    "DHproject": {
+      "stage": "spacing",
+      "at_UTC8": "17:47:14",
+      "route": "/production",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "22ae431bb7d87c55b3db7ab0a2e63ff37f5f8d5c67c7e50e39a38d36479335ea",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/production/projects",
+          200
+        ]
+      ]
+    },
+    "DHstage3": {
+      "stage": "spacing",
+      "at_UTC8": "17:47:17",
+      "route": "/production/project?projectId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "9d35a328ec9948d934d220ef0c17cf5e9d1b3a015638a8dc2240ce305d744cdf",
+      "http_since_previous_capture": []
+    },
+    "DHworks": {
+      "stage": "spacing",
+      "at_UTC8": "17:47:19",
+      "route": "/production/works",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "8fccdcd833201189a1ee299355cbd29eb1522fda079d318ce956f585f8d2b3a0",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/production/projects",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records/{id}",
+          200
+        ]
+      ]
+    },
+    "DHfinal2": {
+      "stage": "spacing",
+      "at_UTC8": "17:47:21",
+      "route": "/production/work?projectId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "45ca03813911bfbca1077f4c72fa5d486d94ddcdf178eec5b69e1b021277303e",
+      "http_since_previous_capture": []
+    },
+    "Eorder": {
+      "stage": "notice",
+      "at_UTC8": "17:38:56",
+      "route": "/orders",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "71537847019dc7f66e74b5c07554f64dbe5f0258df7fe873f8c71bad7e7020e7",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ]
+      ]
+    },
+    "Epayment": {
+      "stage": "notice",
+      "at_UTC8": "17:41:26",
+      "route": "/trade/record?recordId={id}",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "545bb8ddbfc04ca6f3676e9d38c31832acc125f38edb3108034b51aa2fba8dd1",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/trade/records/{id}",
+          200
+        ]
+      ]
+    },
+    "Eunknown": {
+      "stage": "notice",
+      "at_UTC8": "17:41:27",
+      "route": "/trade/record?recordId={id}",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "189daf36bff1a0ea6b66a1525d508a2c0b7060a30085beca9f8d3aadca9dfe3e",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/trade/records/{id}",
+          200
+        ]
+      ]
+    },
+    "Epaid": {
+      "stage": "notice",
+      "at_UTC8": "17:41:28",
+      "route": "/trade/record?recordId={id}",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "bd16803c4df9966ae949ec54bed6a7a4aef1aa2ea7d8ec7be6c59296a1472af0",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/trade/records/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/production/projects",
+          200
+        ]
+      ]
+    },
+    "Esplit": {
+      "stage": "candidate",
+      "at_UTC8": "17:56:25",
+      "route": "/trade/record?recordId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "4c5f85f2d0e70c8e8314b5f418bf35af0bbf58d388888451c081377b4d690e7f",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/trade/records/{id}",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/production/projects",
+          200
+        ]
+      ]
+    },
+    "Esplit2": {
+      "stage": "candidate",
+      "at_UTC8": "17:56:26",
+      "route": "/trade/record?recordId={id}",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "70e30fd0364a6938d4443abc4f2dd4b720783af6c8e1c4f9d31e7eef9fda6ee4",
+      "http_since_previous_capture": []
+    },
+    "Erequest": {
+      "stage": "notice",
+      "at_UTC8": "17:41:30",
+      "route": "/trade/record?recordId={id}",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "d16739f3979b033f446d8d2a52a6e9490b4b516a0bfec7cd43183a54205bd0ea",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/trade/records/{id}",
+          200
+        ]
+      ]
+    },
+    "Erefund": {
+      "stage": "notice",
+      "at_UTC8": "17:41:31",
+      "route": "/trade/record?recordId={id}",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "7f693747f40890c1ee16e46fb33462f3c1a9cfb4570896be6344f9b9ad3762d6",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/trade/records/{id}",
+          200
+        ]
+      ]
+    },
+    "Elegacy": {
+      "stage": "notice",
+      "at_UTC8": "17:41:33",
+      "route": "/trade/record?recordId={id}",
+      "size": [
+        360,
+        800
+      ],
+      "sha256": "af56c553c3f22d4c938229e05cb1cbf7b78b6115ef42d4f234aab3df9c73fb99",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/trade/records/{id}",
+          200
+        ]
+      ]
+    },
+    "Eempty": {
+      "stage": "spacing",
+      "at_UTC8": "17:46:59",
+      "route": "/wallet",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "b99a8512b6aba848c7b322ad4bc7e1ab9a88eb04fbe8cfe3452222903d1f4dfb",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/wallet/summary",
+          404
+        ]
+      ]
+    },
+    "Efund": {
+      "stage": "notice",
+      "at_UTC8": "17:40:37",
+      "route": "/wallet",
+      "size": [
+        430,
+        900
+      ],
+      "sha256": "8db3082587d5ca88a45e53fb5e334c6ae761c73a664ca3c74b392f9658f22e30",
+      "http_since_previous_capture": [
+        [
+          "POST",
+          "/api/v1/auth/sms-challenges",
+          200
+        ],
+        [
+          "POST",
+          "/api/v1/auth/sessions",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/privacy/usage",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/me/parties",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/trade/records",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/wallet/summary",
+          200
+        ]
+      ]
+    },
+    "Escout": {
+      "stage": "notice",
+      "at_UTC8": "17:40:39",
+      "route": "/wallet/scout",
+      "size": [
+        430,
+        900
+      ],
+      "sha256": "d8528b7770b64cfb057c2d5f9eb26cd424abbb26805f374de2297caa450faef0",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/wallet/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/wallet/rules",
+          200
+        ]
+      ]
+    },
+    "Epoints2": {
+      "stage": "notice",
+      "at_UTC8": "17:40:40",
+      "route": "/wallet/points",
+      "size": [
+        430,
+        900
+      ],
+      "sha256": "a6df236579b1f1c14ad1451f3cf91b15778a048bd60b698b58cbdd11f1669626",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/wallet/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/v1/wallet/rules",
+          200
+        ]
+      ]
+    },
+    "Erecharges": {
+      "stage": "notice",
+      "at_UTC8": "17:40:41",
+      "route": "/wallet/records?kind=RECHARGE",
+      "size": [
+        430,
+        900
+      ],
+      "sha256": "efeb90c01c4bc2434953456d99fe9922b694e9e77be212e53a5d872ffdf41a94",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/wallet/records",
+          200
+        ]
+      ]
+    },
+    "Fguard390": {
+      "stage": "spacing",
+      "at_UTC8": "17:47:02",
+      "route": "/contract-six/guardians",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "1a6e1dff6adbaafbc48af673d637b26be7e311f33b6b3c9820211f1287509047",
+      "http_since_previous_capture": [
+        [
+          "GET",
+          "/api/v1/guardians/records",
+          200
+        ]
+      ]
+    },
+    "pr15-app-orders-mobile": {
+      "stage": "candidate",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "3bfbd2a75920d50e55253b03feb10b67378c22e6a31e65cb2b9bd259fcd88583",
+      "source": "pr15-app-browser-check.mjs --only-display"
+    },
+    "pr15-app-legacy-list-mobile": {
+      "stage": "candidate",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "e7dd58598273c069d8bb7067d3fb851bdf1974902da5593c34f11b3e768382e3",
+      "source": "pr15-app-browser-check.mjs --only-display"
+    },
+    "pr15-app-legacy-mobile": {
+      "stage": "candidate",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "d36cbd815712b83216791a91c74a17e9adf825a8f668f4d542b324235ce397a9",
+      "source": "pr15-app-browser-check.mjs --only-display"
+    },
+    "pr15-app-mine-mobile": {
+      "stage": "candidate",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "6877f1242eafe2563cdec0986f4980da42bab9447f3e0cd99c4f367dbeb328b4",
+      "source": "pr15-app-browser-check.mjs --only-display"
+    },
+    "pr15-app-payment-320-mobile": {
+      "stage": "candidate",
+      "size": [
+        320,
+        693
+      ],
+      "sha256": "259f2832383deaff8f7e33200271a9cf4be5c0a98af8f15f23095fd67ae9b581",
+      "source": "pr15-app-browser-check.mjs --only-display"
+    }
+  }
+}

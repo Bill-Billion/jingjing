@@ -206,7 +206,7 @@ class _NoticesSubmissionState extends State<NoticesSubmission> {
                   context, '/notices/record?recordId=${r['id']}')),
           if (busy) const LinearProgressIndicator(),
           if (error != null) appNotice(error!, icon: Icons.error_outline),
-          appNotice('投稿或邀约经过独立审核后单向送达。感兴趣只进入客服处理，不自动成交、付款、授角或开放自由聊天。'),
+          appNotice('投稿或邀约经独立审核后单向送达。双方确认且获准后，可在工单内沟通。不会自动成交、付款或授角。'),
           if (invitation &&
               source == null &&
               widget.listingId == null &&
@@ -381,7 +381,7 @@ class _NoticesSubmissionState extends State<NoticesSubmission> {
                   onChanged: (ids) => set('material_asset_ids', ids.join(', '))),
             ]),
             tradeSection('提交后的联系与处理', [
-              const Text('对方可表示感兴趣或婉拒；感兴趣后由客服对接。',
+              const Text('对方可表示感兴趣或婉拒。双方确认且获准后，可在客服工单内沟通。',
                   style: TextStyle(fontSize: 15, height: 1.6)),
               const Divider(height: 24),
               const Text('提交意向不等于授权、签约或开放双向聊天。',
@@ -472,10 +472,10 @@ class _NoticesSubmissionState extends State<NoticesSubmission> {
                   onChanged: (ids) => set('material_asset_ids', ids.join(', ')))
             ]),
             tradeSection('单向投稿说明', [
-              const Text('本次材料经独立审核后单向递交；接收方表示感兴趣仅生成客服待办。',
+              const Text('材料经独立审核后单向递交。接收方表示感兴趣后可查看客服工单，双方确认且获准后才能在工单内沟通。',
                   style: TextStyle(fontSize: 14, height: 1.6)),
               const Divider(height: 24),
-              const Text('没有自动付款、签约、授角或自由聊天。未提交内容只保留在本页，暂不提供独立草稿保存。',
+              const Text('不会自动付款、签约、授权或授角。未提交的内容仅保留在本页，无法保存为草稿。',
                   style: TextStyle(color: AccountTheme.muted, height: 1.6)),
             ]),
           ]);

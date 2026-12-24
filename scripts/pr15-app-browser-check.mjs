@@ -155,9 +155,15 @@ try {
     await (await scrollButton('查看关联许可')).click(); await text('许可预留与合同')
     await go('/orders?kind=GRANT'); await text('我的许可与项目')
     await go('/my'); await page.getByRole('tab', { name: '我的', exact: true }).waitFor()
-    for (const label of ['首页', '入戏', '培育', '成角', '我的']) {
+    for (const [label, route] of [
+      ['广场', '/square'], ['试镜', '/audition'], ['通告', '/notices'], ['消息', '/messages'], ['我的', '/my'],
+    ]) {
       await page.getByRole('tab', { name: label, exact: true }).click()
+      await page.waitForURL(url => url.hash.split('?')[0] === '#' + route)
+      await page.getByRole('tab', { name: label, exact: true, selected: true }).waitFor()
+      assert.equal(await page.getByRole('tab', { selected: true }).count(), 1)
       assert.equal(await page.getByRole('tab').count(), 5)
+      routes.push(route)
     }
     await shot('mine')
     await page.setViewportSize({ width: 320, height: 693 }); await go('/trade/record?recordId=' + state.records.pendingPayment.id); await text('付款详情'); await shot('payment-320')

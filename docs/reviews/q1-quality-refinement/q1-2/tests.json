@@ -1,0 +1,108 @@
+{
+  "base": "eecae134d550701d787b08eee4a446c5883a7ef4",
+  "candidate": "5e65ea734f24a1d15c6431e3a03ee91c135bc223",
+  "changed": [
+    "scripts/pr15-app-browser-check.mjs",
+    "晶晶日上工程交接包/01_源码/frontend_jingjingshangri_app/lib/artists/artists_forms.dart",
+    "晶晶日上工程交接包/01_源码/frontend_jingjingshangri_app/lib/contract_six/contract_six_pages.dart",
+    "晶晶日上工程交接包/01_源码/frontend_jingjingshangri_app/lib/customization/customization_attachment_panel.dart",
+    "晶晶日上工程交接包/01_源码/frontend_jingjingshangri_app/lib/customization/customization_page.dart",
+    "晶晶日上工程交接包/01_源码/frontend_jingjingshangri_app/lib/discovery/public_discovery.dart",
+    "晶晶日上工程交接包/01_源码/frontend_jingjingshangri_app/lib/notices/notices_models.dart",
+    "晶晶日上工程交接包/01_源码/frontend_jingjingshangri_app/lib/notices/notices_pages.dart",
+    "晶晶日上工程交接包/01_源码/frontend_jingjingshangri_app/lib/notices/notices_submission.dart",
+    "晶晶日上工程交接包/01_源码/frontend_jingjingshangri_app/lib/wallet/wallet_pages.dart",
+    "晶晶日上工程交接包/01_源码/frontend_jingjingshangri_app/test/artists/q12_app_test.dart",
+    "晶晶日上工程交接包/01_源码/frontend_jingjingshangri_app/test/customization/customization_attachment_page_test.dart",
+    "晶晶日上工程交接包/01_源码/frontend_jingjingshangri_app/test/engagement/figma_business_state_test.dart",
+    "晶晶日上工程交接包/01_源码/frontend_jingjingshangri_app/test/notices/notices_test.dart"
+  ],
+  "scope": "独立工作树和隔离库，所有业务主体、媒体、交易与渠道均为测试数据。没有真实设备或厂商联测。",
+  "tests": [
+    {
+      "name": "Flutter 定向回归",
+      "command": "flutter test --no-pub -r expanded test/customization test/artists test/discovery test/wallet test/engagement test/wallet_error_state_test.dart test/notices test/auditions test/gigs test/cocreation",
+      "passed": 341,
+      "failed": 0,
+      "log_sha256": "4c81d8c91756cff12188359f4aa6a6f52227d694ec579cda282d7146d1c68915"
+    },
+    {
+      "name": "Flutter Web 本机 release",
+      "command": "flutter build web --release --no-pub --no-web-resources-cdn --dart-define=JX_ACCOUNT_API_URL=http://127.0.0.1:3262",
+      "result": "PASS",
+      "main_dart_js_sha256": "aa3895b6cd52697644bc647a5c3979bcfd399f84ec52e30fd6388e6cdd3f3f57",
+      "note": "使用本地资源，不请求外部字体。Wasm dry run 成功，本次构建目标是 JS。"
+    },
+    {
+      "name": "PR15 展示路径",
+      "command": "node scripts/pr15-app-browser-check.mjs --only-display",
+      "passed": 3,
+      "failed": 0,
+      "details": "browser.json / original_display"
+    },
+    {
+      "name": "Node 隔离 MySQL 定向集成",
+      "command": "node --test --test-concurrency=1 --test-reporter=tap test/v3-notice.integration.test.cjs test/v3-audition.integration.test.cjs test/v3-commerce.integration.test.cjs test/customization.integration.test.cjs test/customization-trade.integration.test.cjs test/customization-delivery.integration.test.cjs test/artists.integration.test.cjs test/wallet-cross-period.integration.test.cjs test/discovery.integration.test.cjs",
+      "passed": 161,
+      "failed": 0,
+      "skipped": 0,
+      "log_sha256": "6cbcdb87d2676d5912b964eb64e618eb1b3f4755b71016485e879d2d92b9c3a0",
+      "note": "施工期间执行，后端、迁移与原测试文件相对基线无变化。最终候选以远端作业另核。"
+    },
+    {
+      "name": "历史制作状态装载与浏览器取证",
+      "fixture": "production.integration.test.cjs 到原测试完成历史升级及成片可读的检查点，临时注入浏览器观察，再由原清理逻辑回收。",
+      "note": "仅为 DH 组提供项目状态。没有把临时脚本当成完整原套件，不叠加测试数。",
+      "log_sha256": "58fd0d4bd3610588365d3a876d4615fee852f3a62e89a4c9999f81b502029a36"
+    }
+  ],
+  "intermediate": [
+    "通告首个控件测试尚未滚动到延迟构建的进度区，改为按现有测试辅助方法滚动后断言。",
+    "a5b5a041 远端 Flutter 仍断言旧的星探提示，作业 159344156917 失败。66767256 同步当前提示，保留成长值与加载态检查。",
+    "附件间距测试首次同时命中风格和附件两个下拉框，改为限定附件区域。",
+    "66767256 首次加载中断时无重读按钮。5e65ea73 修复，补失败、空态与只读恢复断言。",
+    "早期本地浏览器中的并行验证码、按钮与复选框定位、文件选择等待问题按正确控件复核，不作为产品故障或通过记录。"
+  ],
+  "app_ci_info": [
+    {
+      "location": "lib/artists/artists_files.dart:71:50",
+      "rule": "curly_braces_in_flow_control_structures",
+      "source": "f6a48d638"
+    },
+    {
+      "location": "lib/artists/artists_files.dart:100:46",
+      "rule": "curly_braces_in_flow_control_structures",
+      "source": "f6a48d638"
+    },
+    {
+      "location": "lib/artists/artists_forms.dart:469:9",
+      "rule": "curly_braces_in_flow_control_structures",
+      "source": "f912c776a"
+    },
+    {
+      "location": "lib/auditions/audition_distance_offer.dart:128:49",
+      "rule": "curly_braces_in_flow_control_structures",
+      "source": "f6a48d638"
+    },
+    {
+      "location": "lib/trade/trade_models.dart:797:49",
+      "rule": "curly_braces_in_flow_control_structures",
+      "source": "b745aded4"
+    },
+    {
+      "location": "test/artists/q1_core_test.dart:21:9",
+      "rule": "prefer_function_declarations_over_variables",
+      "source": "73a3a20ae"
+    },
+    {
+      "location": "test/production/phase3_contract_test.dart:237:9",
+      "rule": "curly_braces_in_flow_control_structures",
+      "source": "f6a48d638"
+    },
+    {
+      "location": "test/production/phase3_contract_test.dart:335:9",
+      "rule": "curly_braces_in_flow_control_structures",
+      "source": "f6a48d638"
+    }
+  ]
+}

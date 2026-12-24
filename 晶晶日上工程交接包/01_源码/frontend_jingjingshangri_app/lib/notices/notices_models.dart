@@ -20,7 +20,7 @@ const noticeStates = {
   'APPROVED': '资质已通过',
   'PUBLISHED': '已公开发布',
   'SENT': '已单向送达',
-  'INTERESTED': '感兴趣，等待客服',
+  'INTERESTED': '已表示感兴趣',
   'DECLINED': '已婉拒',
   'REJECTED': '未通过审核',
   'WITHDRAWN': '已撤回',

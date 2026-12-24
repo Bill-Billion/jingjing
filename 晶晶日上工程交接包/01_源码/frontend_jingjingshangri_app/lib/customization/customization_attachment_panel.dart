@@ -350,6 +350,7 @@ class _StoryAttachmentPanelState extends State<StoryAttachmentPanel>
           Text(widget.fieldErrors['answers.${field.key}']!,
               style: const TextStyle(color: AccountTheme.danger)),
         if (widget.editable && !widget.readOnly) ...[
+          const SizedBox(height: 16),
           DropdownButtonFormField<String>(
               key: ValueKey(
                   'story-attachment-select-${field.key}-${widget.answers[field.key]}'),
@@ -369,6 +370,7 @@ class _StoryAttachmentPanelState extends State<StoryAttachmentPanel>
               onChanged: locked || !verified
                   ? null
                   : (id) => widget.onBind?.call(field.key, id ?? '')),
+          const SizedBox(height: 8),
           OutlinedButton.icon(
               key: ValueKey('story-upload-${field.key}'),
               onPressed: locked || !verified || items.length >= 40
