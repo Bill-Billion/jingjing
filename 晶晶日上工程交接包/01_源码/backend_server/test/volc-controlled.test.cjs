@@ -79,16 +79,28 @@ test('production moderation isolates historic quotas, sample scope and authoriza
     samples:[{modality:'text',sha256:'b'.repeat(64),debits:{text:1}}],
     quota:Object.fromEntries(units.map(u=>[u,u==='text'?1:0])),
     package_ends_at:Object.fromEntries(units.map(u=>[u,'2027-01-06T00:00:00Z']))};
-  const approval=parseProductionApproval(budget);
+  const free={...budget,billing:{mode:'FREE_PACKAGE',budget_fen:0,basis_ref:'synthetic-package'}};
+  assert.throws(()=>parseProductionApproval(budget),{code:'VOLC_CONTENT_APPROVAL_REQUIRED'});
+  assert.equal(parseProductionApproval(free).stop_at,Date.parse(ends));
+  const {package_ends_at,...rest}=budget;
+  const paid={...rest,billing:{mode:'POSTPAID',basis_ref:'synthetic-rate',service_status:'ACTIVE',budget_fen:15},
+    samples:budget.samples.map(s=>({...s,max_cost_fen:10}))};
+  for(const invalid of [{...paid,package_ends_at},{...paid,samples:budget.samples},
+    {...paid,expires_at:undefined},{...paid,billing:{...paid.billing,basis_ref:''}},
+    {...paid,billing:{...paid.billing,service_status:'DISABLED'}},
+    {...paid,billing:{...paid.billing,budget_fen:9}}])
+    assert.throws(()=>parseProductionApproval(invalid),{code:'VOLC_CONTENT_APPROVAL_REQUIRED'});
+  assert.throws(()=>parseApproval({...paid,environment:'SANDBOX',id:'old'}));
+  const approval=parseProductionApproval(paid);
   assert.equal(approval.stop_at,Date.parse(ends));
   assert.throws(()=>parseApproval(budget));
-  assert.throws(()=>parseProductionApproval({...budget,status:undefined}));
-  assert.throws(()=>parseProductionApproval({...budget,limits:{...budget.limits,once_per_sample:false}}));
+  assert.throws(()=>parseProductionApproval({...paid,status:undefined}));
+  assert.throws(()=>parseProductionApproval({...paid,limits:{...paid.limits,once_per_sample:false}}));
   assert.equal(parseApproval({...budget,id:'old',environment:'SANDBOX'}).stop_at,Date.parse('2026-12-18T16:00:00Z'));
   const env={...base,VOLC_CONTENT_CREDENTIAL_SOURCE:'app-server',MEDIA_MODERATION_PROVIDER:'volcengine-content-risk',
     VOLC_CONTENT_PRODUCTION_ENABLED:'true',TOS_BUCKET:'jingjing-private',TOS_REGION:'cn-shanghai',
     TOS_ENVIRONMENT:'PRODUCTION',MEDIA_FFPROBE:'synthetic',VOLC_CONTENT_CONTRACT_FILE:await file('contract',contract),
-    VOLC_CONTENT_PRODUCTION_APPROVAL_FILE:await file('approval',budget)};
+    VOLC_CONTENT_PRODUCTION_APPROVAL_FILE:await file('approval',paid)};
   const db={database:validationDatabase};
   let row;
   const create=extra=>createVolcModeration(db,{...env,...extra},{repository:{read:async()=>row},now,transport:assert.fail});

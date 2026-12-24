@@ -151,8 +151,16 @@ class ManualSamplePage extends StatelessWidget {
   final String requestId;
   @override
   Widget build(BuildContext context) => ProductionGate(
-      returnRoute: '/production/manual-sample?requestId=$requestId',
-      builder: (s) => _ManualSample(session: s, requestId: requestId));
+      returnRoute: isContractId(requestId)
+          ? '/production/manual-sample?requestId=$requestId'
+          : '/customization',
+      builder: (s) => isContractId(requestId)
+          ? _ManualSample(session: s, requestId: requestId)
+          : tradeScaffold(context, '人工样片本人约定', [
+              appNotice('这个样片链接缺少有效的需求编号，请从原制作需求重新进入。'),
+              tradeButton('返回我的需求',
+                  () => Navigator.pushReplacementNamed(context, '/customization')),
+            ]));
 }
 
 class _ManualSample extends StatefulWidget {

@@ -44,6 +44,14 @@ function createTrialLedger(db,approval,revision) {
           if(debit>left)throw failure('VOLC_CONTENT_TRIAL_BUDGET');
           totals.units[unit]=(totals.units[unit]||0)+debit;
         }
+        if(approval.billing?.mode==='POSTPAID'){
+          // Reserve the approved upper estimate (including queries) under
+          // the same row lock. Unknown outcomes must not release this hold.
+          const used=totals.total===0?0:totals.reserved_cost_fen;
+          if(!Number.isSafeInteger(used)||used<0||sample.max_cost_fen>approval.billing.budget_fen-used)
+            throw failure('VOLC_CONTENT_TRIAL_BUDGET');
+          totals.reserved_cost_fen=used+sample.max_cost_fen;
+        }
         totals.total++;
         totals.modalities[input.modality]=(totals.modalities[input.modality]||0)+1;
         const firstQueryDelay=mode.query?Math.max(15,Math.ceil(inspection.duration_ms/1000)):15;
