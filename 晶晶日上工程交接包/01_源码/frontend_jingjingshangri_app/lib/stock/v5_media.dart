@@ -179,17 +179,20 @@ class _V5MediaState extends State<V5Media> {
         ] else if (widget.type == 'video')
           AspectRatio(
               aspectRatio: 16 / 9,
-              child: ColoredBox(
-                  color: AccountTheme.text,
+              child: DecoratedBox(
+                  decoration: BoxDecoration(color: AccountTheme.surface,
+                      borderRadius: BorderRadius.circular(15),
+                      border: Border.all(color: AccountTheme.border)),
                   child: Center(
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      child: Padding(padding: const EdgeInsets.all(10),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
                     const Icon(Icons.play_arrow_outlined,
-                        size: 36, color: AccountTheme.canvas),
+                        size: 32, color: AccountTheme.accent),
                     const SizedBox(height: 8),
                     Text(widget.isPreview ? '尚未读取预览' : '尚未播放已购影片',
-                        style: const TextStyle(
-                            color: AccountTheme.canvas, fontSize: 12)),
-                  ])))),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AccountTheme.muted, fontSize: 12)),
+                  ]))))),
         if (widget.caption != null) widget.caption!,
         if (video?.controller.value.isInitialized == true)
           tradeButton(widget.isPreview ? '暂停预览' : '暂停播放',

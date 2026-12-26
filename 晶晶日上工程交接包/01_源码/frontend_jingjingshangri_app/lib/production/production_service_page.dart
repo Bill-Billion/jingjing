@@ -7,11 +7,11 @@ import '../trade/trade_widgets.dart';
 class ProductionServicePage extends StatelessWidget {
   const ProductionServicePage({super.key});
 
-  // Node 4016:10878 local visual values; shared account theme is unchanged.
-  static const _surface = Color(0xFF1C2420);
-  static const _text = Color(0xFFF2F5EF);
-  static const _muted = Color(0xFFA5AEA8);
-  static const _accent = Color(0xFFB9F34A);
+  // Current V5.2 shared palette; no local legacy color scheme.
+  static const _surface = AccountTheme.surface;
+  static const _text = AccountTheme.text;
+  static const _muted = AccountTheme.muted;
+  static const _accent = AccountTheme.accent;
 
   @override
   Widget build(BuildContext context) => _frame(
@@ -25,29 +25,24 @@ class ProductionServicePage extends StatelessWidget {
                   style: TextStyle(color: _accent, fontSize: 12, height: 1.5)),
               const SizedBox(height: 20),
               Semantics(header: true, child: const Text('把故事拍成片',
-                  style: TextStyle(fontFamily: AccountTheme.sans,
+                  style: TextStyle(fontFamily: AccountTheme.sans, fontFamilyFallback: AccountTheme.sansFallback,
                       color: _text, fontSize: 28, fontWeight: FontWeight.w700,
                       height: 36 / 28))),
               const SizedBox(height: 20),
               ClipRRect(borderRadius: BorderRadius.circular(16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Container(
-                    height: 180, alignment: Alignment.center,
-                    padding: const EdgeInsets.all(16), color: _surface,
-                    child: const Column(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.movie_outlined, size: 36, color: _muted),
-                      SizedBox(height: 12),
-                      Text('本页尚未提供可播放的服务介绍媒体',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: _muted, fontSize: 12, height: 1.5)),
+                    padding: const EdgeInsets.all(14), color: _surface,
+                    child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Icon(Icons.movie_outlined, size: 24, color: _muted),
+                      SizedBox(width: 10),
+                      Expanded(child: Text('本页尚未提供可播放的服务介绍媒体',
+                          style: TextStyle(color: _muted, fontSize: 12, height: 1.5))),
                     ])),
                   Container(color: _surface, padding: const EdgeInsets.all(14),
                     child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('平台制作服务', style: TextStyle(color: _text,
                           fontSize: 20, fontWeight: FontWeight.w700, height: 1.4)),
-                      SizedBox(height: 5),
-                      Text('把一个念头，拍成一段完整故事',
-                          style: TextStyle(color: _text, fontSize: 12, height: 1.5)),
                     ])),
                 ])),
               const SizedBox(height: 20),
@@ -69,7 +64,7 @@ class ProductionServicePage extends StatelessWidget {
                   Text('具体按已确认方案、交付范围与报价办理。填写或提交需求不会收款，也不表示授权通过或制作开工。',
                       style: TextStyle(color: _muted, fontSize: 12, height: 1.5)),
                   SizedBox(height: 6),
-                  Divider(height: 1, color: Color(0xFF34403A)),
+                  Divider(height: 1, color: AccountTheme.border),
                 ])),
               const SizedBox(height: 20),
               _section('制作包含什么',
@@ -85,7 +80,7 @@ class ProductionServicePage extends StatelessWidget {
               _step('3', '分阶段审阅', '样片确认、成片验收、付款和下载分别办理'),
               const SizedBox(height: 20),
               Container(padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(color: const Color(0xFF202C23),
+                decoration: BoxDecoration(color: AccountTheme.selectedSurface,
                     borderRadius: BorderRadius.circular(16)),
                 child: _section('平台专员全程对接',
                     '制作沟通在平台客服服务单中进行。需要邀请艺人时，由专员协助整理授权与参演约定。具体制作人、进度和办理条件以本单记录为准。',
@@ -106,19 +101,19 @@ class ProductionServicePage extends StatelessWidget {
             final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
             final help = OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 48), foregroundColor: _accent,
+                    minimumSize: const Size(44, 52), foregroundColor: _accent,
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
                     side: const BorderSide(color: _accent), shape: shape,
-                    textStyle: const TextStyle(fontFamily: AccountTheme.sans,
+                    textStyle: const TextStyle(fontFamily: AccountTheme.sans, fontFamilyFallback: AccountTheme.sansFallback,
                         fontSize: 14, fontWeight: FontWeight.w500, height: 20 / 14)),
                 onPressed: () => Navigator.pushNamed(context, '/help'),
                 child: const Text('平台帮助与反馈'));
             final create = FilledButton(
                 style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 48), backgroundColor: _accent,
-                    foregroundColor: const Color(0xFF101513), shape: shape,
+                    minimumSize: const Size(44, 52), backgroundColor: _accent,
+                    foregroundColor: AccountTheme.canvas, shape: shape,
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                    textStyle: const TextStyle(fontFamily: AccountTheme.sans,
+                    textStyle: const TextStyle(fontFamily: AccountTheme.sans, fontFamilyFallback: AccountTheme.sansFallback,
                         fontSize: 14, fontWeight: FontWeight.w500, height: 20 / 14)),
                 onPressed: () => Navigator.pushNamed(context, '/customization/new'),
                 child: const Text('填写制作需求'));
@@ -141,16 +136,16 @@ class ProductionServicePage extends StatelessWidget {
   // an outer Theme, so an outer override alone cannot change its canvas.
   Widget _frame(BuildContext context, String title, List<Widget> children,
       {required Widget footer, required VoidCallback onBack}) {
-    const canvas = Color(0xFF101513);
+    const canvas = AccountTheme.canvas;
     final theme = AccountTheme.data.copyWith(
         scaffoldBackgroundColor: canvas,
         colorScheme: AccountTheme.data.colorScheme.copyWith(
             primary: _accent, onPrimary: canvas, surface: _surface,
-            onSurface: _text, outline: const Color(0xFF34403A)),
+            onSurface: _text, outline: AccountTheme.border),
         appBarTheme: AccountTheme.data.appBarTheme.copyWith(
             backgroundColor: canvas, foregroundColor: _text,
             surfaceTintColor: Colors.transparent,
-            titleTextStyle: const TextStyle(fontFamily: AccountTheme.sans,
+            titleTextStyle: const TextStyle(fontFamily: AccountTheme.sans, fontFamilyFallback: AccountTheme.sansFallback,
                 color: _text, fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w500)));
     return Theme(data: theme, child: Scaffold(
       appBar: AppBar(toolbarHeight: 52, title: Text(title),

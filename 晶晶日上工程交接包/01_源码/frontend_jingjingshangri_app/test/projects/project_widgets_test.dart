@@ -31,7 +31,7 @@ void main() {
     await t.tap(find.text('公开项目与角色'));
     await nav.frames(t);
     expect(find.byType(NavigationBar), findsNothing);
-    expect(find.text('让好角色找到合适的你'), findsOneWidget);
+    expect(find.text('公开项目与角色'), findsOneWidget);
     await reveal(t, find.text('查看项目'));
     await t.tap(find.text('查看项目'));
     await nav.frames(t);

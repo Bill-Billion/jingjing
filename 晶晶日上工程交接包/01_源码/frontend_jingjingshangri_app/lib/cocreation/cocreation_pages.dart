@@ -587,7 +587,7 @@ class _CocreationState extends CommunityPageState<_Cocreation> {
         ]
       : [
           communityHeading('发起多人共创', '选择自己的已提交故事，确认本次承制方与规则。建房后再逐人邀请。'),
-          cocreationGuide('从一个故事开始',
+          cocreationGuide('共创办理',
               '选择故事 → 核对承制方与条款 → 保存房间。邀请、本人参加与授权在建房后分别办理，建房不产生费用。'),
           communitySelect(
               '本人已提交故事',

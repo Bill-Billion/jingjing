@@ -8,9 +8,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jingjingshangri_app/app.dart';
+import 'package:jingjingshangri_app/account/account_session.dart';
+import '../stock/stock_test.dart' as stock;
+import '../plaza/plaza_data_test.dart' show plazaArtist, plazaNotice;
+import '../support/collections_tickets_test.dart' show prefs;
 import 'package:jingjingshangri_app/services/user_provider.dart';
 import '../account/fake_account_api.dart';
-import '../contracts/contract_fixtures.dart' show contractSession;
+import '../contracts/contract_fixtures.dart'
+    show contractSession, snapshotId, snapshotData;
+import '../auditions/auditions_fixtures.dart' as audition;
+import '../notices/notices_test.dart' as notices;
+import '../finance/finance_fixtures.dart' as finance;
+import '../projects/project_fixtures.dart' as projects;
+import '../customization/customization_fixtures.dart' as customization;
+import '../production/fulfillment_fixtures.dart' as fulfillment;
 import '../artists/artists_fixtures.dart' as artists;
 import '../gigs/gig_fixtures.dart' as gigs;
 import '../trade/trade_fixtures.dart' as trade;
@@ -26,7 +37,7 @@ import '../wallet/wallet_fixtures.dart';
 import '../stock/v5_test_host.dart' show reveal;
 import 'app_navigation_test.dart' show frames;
 import 'v52_current_shell_visual_test.dart'
-    show capture, loadVisualFonts, saveCurrent;
+    show capture, loadVisualFonts, saveCurrent, visualAdapter;
 
 FakeAccountAdapter _wallet() => FakeAccountAdapter(handler: (r) {
       if (r.path == '/api/v1/wallet/summary') return envelope(walletSummary());
@@ -104,6 +115,301 @@ FakeAccountAdapter _redemption(bool fail) => FakeAccountAdapter(handler: (r) {
             : envelope({'items': [], 'next_cursor': null});
       }
       return FakeAccountAdapter().defaultReply(r);
+    });
+
+FakeAccountAdapter _tradeState({String? paymentStatus, String? refundStatus}) =>
+    FakeAccountAdapter(handler: (r) {
+      if (r.path.endsWith(trade.orderId)) return envelope(approvedOrder());
+      if (r.path.endsWith(trade.paymentId)) {
+        return envelope(
+            trade.tradeData('PAYMENT', status: paymentStatus ?? 'SUCCEEDED'));
+      }
+      if (r.path.endsWith(trade.refundId)) {
+        return envelope(
+            trade.tradeData('REFUND', status: refundStatus ?? 'REQUESTED'));
+      }
+      if (r.path == '/api/v1/trade/records') {
+        return envelope({'items': [], 'next_cursor': null});
+      }
+      return FakeAccountAdapter().defaultReply(r);
+    });
+FakeAccountAdapter _refundForm() {
+  final order = trade.tradeData('ORDER', status: 'PARTIALLY_PAID');
+  order['data']['quote']['customization'] =
+      fulfillment.fulfillmentData()['source'];
+  order['data']['quote']['lines'][0]
+      ['product_profile'] = {'version': 'V5', 'type': 'PRIVATE_CUSTOMIZATION'};
+  order['data']['quote']['lines'][0]['specification']
+      ['customization_delivery'] = fulfillment.fulfillmentTerms();
+  final other = trade.tradeData('REFUND', status: 'REQUESTED');
+  other['data']['payment_id'] = otherVersionId;
+  other['data']['amount_minor'] = 1500;
+  other['data']['allocations'] = [
+    {'line_id': 'production', 'amount_minor': 1500}
+  ];
+  return fulfillment.fulfillmentAdapter(override: (r) {
+    if (r.path.endsWith(trade.paymentId)) {
+      return envelope(trade.tradeData('PAYMENT', status: 'SUCCEEDED'));
+    }
+    if (r.path.endsWith(trade.orderId)) return envelope(order);
+    if (r.path == '/api/v1/trade/records') {
+      return envelope({
+        'items': r.queryParameters['kind'] == 'REFUND' ? [other] : [],
+        'next_cursor': null
+      });
+    }
+    if (r.path.endsWith('/fulfillment')) {
+      return envelope(fulfillment.fulfillmentData(cancelled: true));
+    }
+    return null;
+  });
+}
+
+FakeAccountAdapter _auditionBooking() => FakeAccountAdapter(handler: (r) {
+      if (r.path.endsWith('/records/${audition.auditionId}')) {
+        return envelope(audition.auditionBooking());
+      }
+      if (r.path.endsWith('/supplements')) {
+        return envelope({'booking_id': audition.auditionId, 'items': []});
+      }
+      return FakeAccountAdapter().defaultReply(r);
+    });
+FakeAccountAdapter _noticeRecord(bool closed) =>
+    FakeAccountAdapter(handler: (r) {
+      if (r.path.endsWith('/records/${notices.submissionId}')) {
+        final record =
+            notices.noticeRecord(status: closed ? 'CLOSED' : 'INTERESTED');
+        if (closed) {
+          record['kind'] = 'CASE';
+          record['chat_enabled'] = false;
+          record['data'] = {
+            'submission_id': notices.noticeId,
+            'cooperation': 'MUTUAL_V3'
+          };
+        } else {
+          record['data']['case_id'] = notices.consentId;
+        }
+        return envelope(record);
+      }
+      return FakeAccountAdapter().defaultReply(r);
+    });
+FakeAccountAdapter _noticePublish() => FakeAccountAdapter(handler: (r) {
+      if (r.path.endsWith('/notices/rules')) {
+        return envelope({
+          'items': [
+            {
+              'id': notices.noticeId,
+              'content_sha256': 'c' * 64,
+              'rule': {
+                'version': '普通版',
+                'publishing_policy': 'VERIFIED_ADULT_20261111',
+                'terms': '成年实名普通发布',
+                'submission_days': 7,
+                'minimum_levels': {
+                  'EVENT': 3,
+                  'COMMERCIAL': 1,
+                  'RECRUITMENT': 1,
+                  'OFFICIAL': null
+                }
+              }
+            }
+          ],
+          'next_cursor': null
+        });
+      }
+      if (r.path.endsWith('/eligibility')) {
+        return envelope({
+          'rule_id': notices.noticeId,
+          'rule_sha256': 'c' * 64,
+          'active': true,
+          'level': 0,
+          'source_ids': <String>[],
+          'types': ['COMMERCIAL'],
+          'reason': null
+        });
+      }
+      return FakeAccountAdapter().defaultReply(r);
+    });
+FakeAccountAdapter _noticeInvite() => FakeAccountAdapter(handler: (r) {
+      if (r.path.endsWith('/notices/rules')) {
+        return envelope({
+          'items': [
+            {
+              'id': notices.noticeId,
+              'content_sha256': 'a' * 64,
+              'rule': {
+                'version': '已审测试规则',
+                'terms': '测试规则',
+                'submission_days': 30,
+                'minimum_levels': {
+                  'EVENT': 3,
+                  'COMMERCIAL': 1,
+                  'RECRUITMENT': 1,
+                  'OFFICIAL': null
+                }
+              }
+            }
+          ],
+          'next_cursor': null
+        });
+      }
+      if (r.path.endsWith('/invitation-context')) {
+        return envelope({
+          'rule_id': notices.noticeId,
+          'listing_id': notices.submissionId,
+          'person_id': personId,
+          'avatar_id': notices.avatarId,
+          'consent_id': notices.consentId,
+          'target_party_id': orgId,
+          'display_name': '本次公开艺人'
+        });
+      }
+      return FakeAccountAdapter().defaultReply(r);
+    });
+FakeAccountAdapter _licenseReader(bool expired) =>
+    FakeAccountAdapter(handler: (r) {
+      if (r.path.endsWith('/content')) {
+        return envelope({
+          'record_id': readingId,
+          'watermarked_text': '仅供阅读 | 水印\n私有正文',
+          'allows_generation': false
+        });
+      }
+      if (r.path.endsWith(readingId)) {
+        final data = licenseData('READING');
+        if (expired) data['data']['valid_until'] = '2020-01-01T00:00:00.000Z';
+        return envelope(data);
+      }
+      return FakeAccountAdapter().defaultReply(r);
+    });
+FakeAccountAdapter _contract() => FakeAccountAdapter(handler: (r) {
+      if (r.path.contains('/content')) return envelope(snapshotData());
+      return FakeAccountAdapter().defaultReply(r);
+    });
+FakeAccountAdapter _cocreation() => FakeAccountAdapter(handler: (r) {
+      if (r.path == '/api/v1/customization-requests') {
+        return envelope({
+          'items': [customization.summary(status: 'SUBMITTED')],
+          'next_cursor': null
+        });
+      }
+      if (r.path == '/api/v1/cocreation/creation-options') {
+        return envelope({
+          'items': [],
+          'next_cursor': null,
+          'unavailable_reason': r.queryParameters['kind'] == 'PRODUCER'
+              ? 'CUSTOMIZATION_MERCHANT_NOT_CONFIGURED'
+              : null
+        });
+      }
+      return FakeAccountAdapter().defaultReply(r);
+    });
+FakeAccountAdapter _participation(String kind) {
+  final record = projects.projectData(kind,
+      status: 'APPROVED', owner: kind == 'PARTICIPATION' ? personId : orgId);
+  final id = record['id'];
+  return FakeAccountAdapter(handler: (r) {
+    if (r.path == '/api/v1/projects/records/$id') return envelope(record);
+    if (r.path == '/api/v1/projects/records/$id/confirmations') {
+      return envelope({'items': []});
+    }
+    if (r.path == '/api/v1/projects/participations/$id/progress') {
+      return envelope({'agreement_id': id, 'order_id': null, 'milestones': []});
+    }
+    if (r.path == '/api/v1/projects/projects') {
+      return envelope({'items': [], 'next_cursor': null});
+    }
+    return FakeAccountAdapter().defaultReply(r);
+  });
+}
+
+FakeAccountAdapter _publicDetails() {
+  final base = visualAdapter();
+  return FakeAccountAdapter(handler: (r) {
+    if (r.path == '/api/v1/artists/catalog/${artists.listingKey}') {
+      return envelope(plazaArtist(name: '林知夏', city: '上海'));
+    }
+    if (r.path == '/api/v1/stock/catalog/${stock.stockId}') {
+      return envelope(stock.stockOffer()..['title'] = '雨巷来信');
+    }
+    if (r.path == '/api/v1/notices/catalog/${notices.noticeId}') {
+      return envelope(plazaNotice());
+    }
+    return base.handler!(r);
+  });
+}
+
+FakeAccountAdapter _stockPurchase(String status) =>
+    FakeAccountAdapter(handler: (r) {
+      if (r.path.endsWith('/purchases/${trade.orderId}')) {
+        return envelope(stock.stockPurchase(status: status));
+      }
+      if (r.path.endsWith('/content')) {
+        return envelope({'code': 'PRIVATE_CONTENT_MISMATCH'},
+            status: 503, error: true);
+      }
+      return FakeAccountAdapter().defaultReply(r);
+    });
+FakeAccountAdapter _story() => FakeAccountAdapter(handler: (r) {
+      if (r.path == '/api/v1/customization-categories') {
+        return envelope({
+          'items': [customization.category()]
+        });
+      }
+      if (r.path == '/api/v1/customization-requests') {
+        return envelope({
+          'items': [customization.summary()],
+          'next_cursor': null
+        });
+      }
+      if (r.path
+          .endsWith('/customization-requests/${customization.requestId}')) {
+        return envelope(customization.story());
+      }
+      return FakeAccountAdapter().defaultReply(r);
+    });
+FakeAccountAdapter _quote() => FakeAccountAdapter(handler: (r) {
+      if (r.path.endsWith(trade.quoteId)) {
+        return envelope(trade.tradeData('QUOTE'));
+      }
+      if (r.path.endsWith(trade.orderId)) {
+        return envelope(trade.tradeData('ORDER'));
+      }
+      if (r.path == '/api/v1/trade/records') {
+        return envelope({'items': [], 'next_cursor': null});
+      }
+      return FakeAccountAdapter().defaultReply(r);
+    });
+FakeAccountAdapter _collections() => FakeAccountAdapter(handler: (r) {
+      if (r.path.endsWith('/collections/preferences')) return envelope(prefs());
+      if (r.path.endsWith('/collections/favorites')) {
+        return envelope({
+          'items': [
+            {
+              'kind': 'STOCK',
+              'target_id': personId,
+              'recorded_at': '2026-10-30T00:00:00Z',
+              'availability': 'UNAVAILABLE',
+              'title': null,
+              'city': null
+            }
+          ],
+          'next_cursor': null
+        });
+      }
+      return FakeAccountAdapter().defaultReply(r);
+    });
+FakeAccountAdapter _haloSupplement() => artists.artistAdapter(override: (r) {
+      if (r.path ==
+          '${artists.artistRoot}/people/${artists.personKey}/records/${artists.recordKey}') {
+        final original =
+            artists.artistRecord(kind: 'HALO', status: 'NEEDS_MATERIAL');
+        original['data']['level'] = 2;
+        original['data']['service_id'] = artists.specKey;
+        original['data']['review'] = {'reason': '请补充本人的清晰全身照片，其他原材料继续沿用。'};
+        return envelope(original);
+      }
+      return null;
     });
 
 typedef Scenario = ({
@@ -291,6 +597,269 @@ void main() {
       adapter: () => FakeAccountAdapter(),
       organization: true
     ),
+    (
+      name: 'payment_unknown',
+      route: '/trade/record?recordId=${trade.paymentId}',
+      marker: '结果待核实',
+      adapter: () => _tradeState(paymentStatus: 'UNKNOWN'),
+      organization: false
+    ),
+    (
+      name: 'payment_closed',
+      route: '/trade/record?recordId=${trade.paymentId}',
+      marker: '付款已关闭',
+      adapter: () => _tradeState(paymentStatus: 'CLOSED'),
+      organization: false
+    ),
+    (
+      name: 'refund_requested',
+      route: '/trade/record?recordId=${trade.refundId}',
+      marker: '按原约定申请退回',
+      adapter: () => _tradeState(),
+      organization: false
+    ),
+    (
+      name: 'refund_form',
+      route: '/trade/refund?paymentId=${trade.paymentId}',
+      marker: '可申请 ¥5.00',
+      adapter: _refundForm,
+      organization: false
+    ),
+    (
+      name: 'audition_booking',
+      route: '/auditions/booking?bookingId=${audition.auditionId}',
+      marker: '明确确认本次全部取样已收到',
+      adapter: _auditionBooking,
+      organization: false
+    ),
+    (
+      name: 'notice_publish',
+      route: '/notices/new',
+      marker: '通告标题',
+      adapter: _noticePublish,
+      organization: false
+    ),
+    (
+      name: 'notice_invite',
+      route:
+          '/notices/submit?kind=INVITATION&listingId=${notices.submissionId}',
+      marker: '本次公开艺人',
+      adapter: _noticeInvite,
+      organization: false
+    ),
+    (
+      name: 'notice_replied',
+      route: '/notices/record?recordId=${notices.submissionId}',
+      marker: '请查看下方客服工单',
+      adapter: () => _noticeRecord(false),
+      organization: false
+    ),
+    (
+      name: 'notice_closed',
+      route: '/notices/record?recordId=${notices.submissionId}',
+      marker: '合作沟通已结束。',
+      adapter: () => _noticeRecord(true),
+      organization: false
+    ),
+    (
+      name: 'license_reading',
+      route: '/licensing/reading?recordId=$readingId',
+      marker: '私有正文',
+      adapter: () => _licenseReader(false),
+      organization: true
+    ),
+    (
+      name: 'license_expired',
+      route: '/licensing/reading?recordId=$readingId',
+      marker: '阅稿授权已失效或你不是指定读者，正文已清空。',
+      adapter: () => _licenseReader(true),
+      organization: true
+    ),
+    (
+      name: 'contract_original',
+      route: '/contract?snapshotId=$snapshotId',
+      marker: '仅供当前授权账号阅读',
+      adapter: _contract,
+      organization: true
+    ),
+    (
+      name: 'cocreation_missing_producer',
+      route: '/cocreation?view=new&recordId=${customization.requestId}',
+      marker: '保存共创房间',
+      adapter: _cocreation,
+      organization: false
+    ),
+    (
+      name: 'finance_agreement',
+      route: '/finance/agreement?agreementId=${finance.agreementKey}',
+      marker: '本约定累计已核实付款',
+      adapter: () => finance.financeAdapter(),
+      organization: false
+    ),
+    (
+      name: 'project_plan',
+      route: '/projects/record?recordId=${projects.planKey}',
+      marker: '六层权利、角色费用与责任按此完整方案办理。',
+      adapter: () => projects.projectsAdapter(),
+      organization: false
+    ),
+    (
+      name: 'project_release',
+      route: '/projects/record?recordId=${projects.releaseKey}',
+      marker: '尚无已核实结果',
+      adapter: () => projects.projectsAdapter(),
+      organization: false
+    ),
+    (
+      name: 'participation',
+      route:
+          '/projects/participation?view=agreement&recordId=${projects.projectData('PARTICIPATION')['id']}',
+      marker: '本人同意本次约定',
+      adapter: () => _participation('PARTICIPATION'),
+      organization: false
+    ),
+    (
+      name: 'income_agreement',
+      route:
+          '/projects/income?view=agreement&recordId=${projects.projectData('INCOME_AGREEMENT')['id']}',
+      marker: '本人同意本次约定',
+      adapter: () => _participation('INCOME_AGREEMENT'),
+      organization: false
+    ),
+    (
+      name: 'organization_account',
+      route: '/account',
+      marker: '机构成员',
+      adapter: () => FakeAccountAdapter(),
+      organization: true
+    ),
+    (
+      name: 'login',
+      route: '/login',
+      marker: '获取验证码',
+      adapter: () => FakeAccountAdapter(),
+      organization: false
+    ),
+    (
+      name: 'artist_identity',
+      route: '/artists/form?mode=IDENTITY&personId=${artists.personKey}',
+      marker: '实名认证免费',
+      adapter: () => artists.artistAdapter(),
+      organization: false
+    ),
+    (
+      name: 'artist_consent',
+      route: '/artists/form?mode=CONSENT&personId=${artists.personKey}',
+      marker: '确认使用授权',
+      adapter: () => artists.artistAdapter(),
+      organization: false
+    ),
+    (
+      name: 'artist_create_avatar',
+      route: '/artists/form?mode=AVATAR&personId=${artists.personKey}',
+      marker: '基础创建与托管永久免费',
+      adapter: () => artists.artistAdapter(),
+      organization: false
+    ),
+    (
+      name: 'halo_supplement',
+      route:
+          '/artists/form?mode=SUPPLEMENT&personId=${artists.personKey}&recordId=${artists.recordKey}',
+      marker: '本次实际补件意见',
+      adapter: _haloSupplement,
+      organization: false
+    ),
+    (
+      name: 'public_artist',
+      route: '/artists/public?listingId=${artists.listingKey}',
+      marker: '林知夏',
+      adapter: _publicDetails,
+      organization: false
+    ),
+    (
+      name: 'stock_product',
+      route: '/stock/video?listingId=${stock.stockId}',
+      marker: '雨巷来信',
+      adapter: _publicDetails,
+      organization: false
+    ),
+    (
+      name: 'stock_purchased',
+      route: '/stock/purchase?orderId=${trade.orderId}',
+      marker: '尚未播放已购影片',
+      adapter: () => _stockPurchase('ACTIVE'),
+      organization: false
+    ),
+    (
+      name: 'stock_revoked',
+      route: '/stock/purchase?orderId=${trade.orderId}',
+      marker: '作品许可已撤回',
+      adapter: () => _stockPurchase('REVOKED'),
+      organization: false
+    ),
+    (
+      name: 'stock_await_payment',
+      route: '/stock/purchase?orderId=${trade.orderId}',
+      marker: '合成现货作品',
+      adapter: () => _stockPurchase('AWAITING_PAYMENT'),
+      organization: false
+    ),
+    (
+      name: 'quote',
+      route: '/trade/record?recordId=${trade.quoteId}',
+      marker: '确认报价形成订单',
+      adapter: _quote,
+      organization: false
+    ),
+    (
+      name: 'wallet_recharge',
+      route: '/wallet/recharge',
+      marker: '充值服务暂未开放',
+      adapter: _wallet,
+      organization: false
+    ),
+    (
+      name: 'story_list',
+      route: '/customization',
+      marker: '家庭故事',
+      adapter: _story,
+      organization: false
+    ),
+    (
+      name: 'story_draft',
+      route: '/customization/request?requestId=${customization.requestId}',
+      marker: '故事内容',
+      adapter: _story,
+      organization: false
+    ),
+    (
+      name: 'story_new',
+      route: '/customization/new',
+      marker: '家庭故事',
+      adapter: _story,
+      organization: false
+    ),
+    (
+      name: 'collections',
+      route: '/saved',
+      marker: '内容已不可用',
+      adapter: _collections,
+      organization: false
+    ),
+    (
+      name: 'production_service',
+      route: '/production/services',
+      marker: '以本次确认报价为准',
+      adapter: () => FakeAccountAdapter(),
+      organization: false
+    ),
+    (
+      name: 'public_project_catalog',
+      route: '/projects/catalogue',
+      marker: '查看项目',
+      adapter: () => projects.projectsAdapter(),
+      organization: false
+    ),
   ];
   for (final variant in [
     (width: 390.0, scale: 1.0),
@@ -301,11 +870,14 @@ void main() {
           'V5.2 业务 ${scenario.name} ${variant.width.toInt()}/${variant.scale}',
           (t) async {
         final adapter = scenario.adapter();
-        final s = (await t.runAsync(() => scenario.organization
-            ? contractSession(adapter,
-                owner: scenario.name != 'organization_member')
-            : buyerSession(adapter)))!;
-        if (scenario.name.startsWith('organization_')) {
+        final s = scenario.name == 'login'
+            ? AccountSession(api: adapter.createApi())
+            : (await t.runAsync(() => scenario.organization
+                ? contractSession(adapter,
+                    owner: scenario.name != 'organization_member')
+                : buyerSession(adapter)))!;
+        if (scenario.name == 'organization_owner' ||
+            scenario.name == 'organization_member') {
           final organization = identity(orgId,
               owner: scenario.name == 'organization_owner', name: '青禾制作工作室');
           organization['party']['current_status'] = 'ACTIVE';
@@ -332,13 +904,48 @@ void main() {
               ChangeNotifierProvider.value(value: legacy)
             ], child: const JingjingShangriApp())));
         await frames(t);
+        if (capture &&
+            ['public_artist', 'stock_product'].contains(scenario.name)) {
+          for (var n = 0; n < 8; n++) {
+            await t.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 25)));
+            await t.pump(const Duration(milliseconds: 100));
+          }
+        }
         expect(t.takeException(), isNull, reason: '初始布局 ${scenario.name}');
         await saveCurrent(
             t, boundary, '${variant.width.toInt()}_${scenario.name}', size);
-        final target = scenario.name == 'guardian'
-            ? find.widgetWithText(
-                DropdownButtonFormField<String>, scenario.marker)
-            : find.textContaining(scenario.marker);
+        if (scenario.name == 'notice_publish' ||
+            scenario.name == 'notice_invite') {
+          final rule = scenario.name == 'notice_publish'
+              ? find.widgetWithText(
+                  DropdownButtonFormField<String>, '选择已生效发布规则')
+              : find.byType(DropdownButtonFormField<String>);
+          await reveal(t, rule);
+          await t.tap(rule.hitTestable().first);
+          await frames(t);
+          final selected = find
+              .text(scenario.name == 'notice_publish'
+                  ? '普通版 · 投稿7天 · 普通实名发布'
+                  : '已审测试规则')
+              .last;
+          await t.tap(selected);
+          await frames(t);
+          if (scenario.name == 'notice_publish') {
+            final category = find.widgetWithText(ListTile, '商单');
+            await reveal(t, category);
+            await t.tap(category.hitTestable());
+            await frames(t);
+          }
+        }
+        final target = scenario.name == 'story_draft'
+            ? find.byKey(const ValueKey('story-field-story'))
+            : scenario.name == 'notice_publish'
+                ? find.widgetWithText(TextFormField, scenario.marker)
+                : scenario.name == 'guardian'
+                    ? find.widgetWithText(
+                        DropdownButtonFormField<String>, scenario.marker)
+                    : find.textContaining(scenario.marker);
         if (target.evaluate().isEmpty) {
           await t.scrollUntilVisible(target, 250,
               scrollable: find.byType(Scrollable).first);
@@ -347,7 +954,8 @@ void main() {
         expect(target.hitTestable(), findsWidgets, reason: scenario.marker);
         await saveCurrent(t, boundary,
             '${variant.width.toInt()}_${scenario.name}_section', size);
-        if (scenario.name.startsWith('organization_')) {
+        if (scenario.name == 'organization_owner' ||
+            scenario.name == 'organization_member') {
           final owner = scenario.name == 'organization_owner';
           expect(find.text('当前身份 · 青禾制作工作室（${owner ? '机构负责人' : '机构成员'}）'),
               findsOneWidget);
@@ -361,6 +969,22 @@ void main() {
               isEmpty);
           await saveCurrent(t, boundary,
               '${variant.width.toInt()}_${scenario.name}_mcn', size);
+        }
+        if (scenario.name == 'story_draft') {
+          expect(t.widget<TextField>(target).controller!.text, '保存过的文字');
+        }
+        if (scenario.name == 'wallet_recharge') {
+          expect(
+              t
+                  .widget<FilledButton>(
+                      find.widgetWithText(FilledButton, '充值服务暂未开放'))
+                  .onPressed,
+              isNull);
+        }
+        if (scenario.name == 'license_expired') {
+          expect(find.textContaining('私有正文'), findsNothing);
+          expect(adapter.requests.where((r) => r.path.endsWith('/content')),
+              isEmpty);
         }
         if (scenario.name == 'cashier') {
           expect(cashierAction(t).onPressed, isNull, reason: '未明确核对金额不可办理');
@@ -381,7 +1005,15 @@ void main() {
                   '/api/v1/gigs/',
                   '/api/v1/support/',
                   '/api/v1/infringement/',
-                  '/api/v1/redemption/'
+                  '/api/v1/redemption/',
+                  '/api/v1/auditions/',
+                  '/api/v1/notices/',
+                  '/api/v1/cocreation/',
+                  '/api/v1/customization-',
+                  '/api/v1/finance/',
+                  '/api/v1/projects/',
+                  '/api/v1/stock/',
+                  '/api/v1/me/collections/'
                 ].any(r.path.startsWith)),
             isEmpty);
         await t.pumpWidget(const SizedBox.shrink());

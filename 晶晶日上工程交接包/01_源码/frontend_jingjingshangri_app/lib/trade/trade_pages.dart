@@ -1718,7 +1718,8 @@ class _TradeDetailState extends State<_TradeDetail> {
                         'PAYMENT' => r.status == 'SUCCEEDED'
                             ? r.data['environment'] == 'SANDBOX'
                                 ? '测试付款已核实' : '付款已核实'
-                            : '付款结果待核对',
+                            : r.status == 'CLOSED' ? '原付款已关闭'
+                            : r.status == 'FAILED' ? '付款未成功' : '付款结果待核对',
                         'REFUND' => '售后与退款',
                         _ => '保留原来的约定',
                       },

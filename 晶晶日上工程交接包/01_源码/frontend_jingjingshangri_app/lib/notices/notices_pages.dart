@@ -548,9 +548,9 @@ class _NoticeScreenState extends State<_NoticeScreen> {
             const Text('找通告', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
           ] else if (n == null)
-            tradeHeading(r == null ? title : noticeStates[r.status] ?? title,
-                fontSize: 28,
-                eyebrow: '通告与合作 · 每一步有据可查'),
+            tradeHeading(widget.mode == 'new' ? '发布通告' : r == null ? title
+                : r.kind == 'CASE' ? '客服工单' : r.kind == 'SUBMISSION' ? '投稿与意向详情' : title,
+                fontSize: 28),
           V5RecoveryPanel(
               api: api,
               label: api.recoveryLabel,
@@ -692,8 +692,8 @@ class _NoticeScreenState extends State<_NoticeScreen> {
                 }),
           ],
           if (widget.mode == 'new') ...[
-            _stageCard('发布权限', '成年实名可提交普通通告',
-                '选择已生效规则后，由服务器核对成年实名、账号状态及可发布类型。普通实名发布不要求充值星探；机构资格和历史规则分别核验。',
+            _stageCard('发布权限', '普通发布资格',
+                '成年实名、账号状态及可发布类型按已生效规则核验。普通发布无需充值星探；机构资格和历史规则分别核验。',
                 icon: Icons.campaign_outlined),
             appNotice('提交后仍需独立审核，不会立即公开。平台官方事项仅由有权运营在网页办理。'),
             DropdownButtonFormField<String>(

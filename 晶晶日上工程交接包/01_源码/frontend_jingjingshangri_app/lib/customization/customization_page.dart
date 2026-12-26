@@ -39,7 +39,7 @@ class CustomizationPage extends StatelessWidget {
                 : '/customization';
     if (!allowed) {
       return tradeScaffold(context, '我的定制故事', [
-        _heading('让故事从这里开始'),
+        _heading('我的定制需求'),
         appNotice(
           session.isLoggedIn
               ? '请选择当前有效的个人或机构身份。草稿仅本人可见，切换身份不会转移故事。'
@@ -696,41 +696,41 @@ class _StoryEditorState extends State<_StoryEditor> {
   }
 
 
-  // Official node 4016:10955. Scoped to this editor, not the shared theme.
+  // Current V5.2 shared design tokens, including Chinese font fallback.
   ThemeData _editorTheme() {
-    const accent = Color(0xFFB9F34A), canvas = Color(0xFF101513);
+    const accent = AccountTheme.accent, canvas = AccountTheme.canvas;
     final base = AccountTheme.data;
-    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
     final border = OutlineInputBorder(borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide.none);
     return base.copyWith(
       scaffoldBackgroundColor: canvas,
       colorScheme: base.colorScheme.copyWith(primary: accent, onPrimary: canvas,
-          surface: const Color(0xFF1C2420), onSurface: const Color(0xFFF2F5EF),
-          outline: const Color(0xFF34403A)),
+          surface: AccountTheme.surface, onSurface: AccountTheme.text,
+          outline: AccountTheme.border),
       appBarTheme: base.appBarTheme.copyWith(backgroundColor: canvas,
-          foregroundColor: const Color(0xFFF2F5EF), surfaceTintColor: Colors.transparent,
-          titleTextStyle: const TextStyle(fontFamily: AccountTheme.sans,
-              color: Color(0xFFF2F5EF),
+          foregroundColor: AccountTheme.text, surfaceTintColor: Colors.transparent,
+          titleTextStyle: const TextStyle(fontFamily: AccountTheme.sans, fontFamilyFallback: AccountTheme.sansFallback,
+              color: AccountTheme.text,
               fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w500)),
       inputDecorationTheme: base.inputDecorationTheme.copyWith(
-          filled: true, fillColor: const Color(0xFF1C2420),
+          filled: true, fillColor: AccountTheme.surface,
           contentPadding: const EdgeInsets.all(12),
           border: border, enabledBorder: border, disabledBorder: border,
           focusedBorder: border.copyWith(borderSide: const BorderSide(color: accent)),
-          labelStyle: const TextStyle(fontSize: 12, color: Color(0xFFA5AEA8)),
-          hintStyle: const TextStyle(fontSize: 14, color: Color(0xFFA5AEA8))),
+          labelStyle: const TextStyle(fontSize: 12, color: AccountTheme.muted),
+          hintStyle: const TextStyle(fontSize: 14, color: AccountTheme.muted)),
       filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 48), backgroundColor: accent,
+          minimumSize: const Size(44, 52), backgroundColor: accent,
           foregroundColor: canvas, shape: shape,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          textStyle: const TextStyle(fontFamily: AccountTheme.sans,
+          textStyle: const TextStyle(fontFamily: AccountTheme.sans, fontFamilyFallback: AccountTheme.sansFallback,
               fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w500))),
       outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 48), foregroundColor: accent,
+          minimumSize: const Size(44, 52), foregroundColor: accent,
           side: const BorderSide(color: accent), shape: shape,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-          textStyle: const TextStyle(fontFamily: AccountTheme.sans,
+          textStyle: const TextStyle(fontFamily: AccountTheme.sans, fontFamilyFallback: AccountTheme.sansFallback,
               fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w500))),
     );
   }
@@ -740,10 +740,10 @@ class _StoryEditorState extends State<_StoryEditor> {
       margin: EdgeInsets.only(bottom: compact ? 8 : 18),
       padding: EdgeInsets.all(compact ? 12 : 16),
       decoration: BoxDecoration(
-          color: highlight ? const Color(0xFF202C23) : const Color(0xFF1C2420),
+          color: highlight ? AccountTheme.selectedSurface : AccountTheme.surface,
           borderRadius: BorderRadius.circular(compact ? 12 : 16)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(title, style: const TextStyle(color: Color(0xFFF2F5EF),
+        Text(title, style: const TextStyle(color: AccountTheme.text,
             fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w500)),
         const SizedBox(height: 8),
         ...children,
@@ -761,7 +761,7 @@ class _StoryEditorState extends State<_StoryEditor> {
         children: [
           Text(
             label,
-            style: const TextStyle(fontSize: 12, height: 1.5, color: Color(0xFFA5AEA8)),
+            style: const TextStyle(fontSize: 12, height: 1.5, color: AccountTheme.muted),
           ),
           const SizedBox(height: 6),
           if (!editable && ['TEXT', 'CHOICE'].contains(field.type))
@@ -771,13 +771,13 @@ class _StoryEditorState extends State<_StoryEditor> {
                   : '（未填写）',
               key: ValueKey('story-answer-${field.key}'),
               style: const TextStyle(
-                  color: Color(0xFFF2F5EF), fontSize: 14, height: 22 / 14),
+                  color: AccountTheme.text, fontSize: 14, height: 22 / 14),
             ),
           if (editable && field.type == 'TEXT')
             TextField(
               key: ValueKey('story-field-${field.key}'),
               controller: controllers[field.key],
-              style: const TextStyle(fontSize: 14, height: 22 / 14, color: Color(0xFFF2F5EF)),
+              style: const TextStyle(fontSize: 14, height: 22 / 14, color: AccountTheme.text),
               enabled: canEdit,
               minLines: 3,
               maxLines: 7,
@@ -890,14 +890,14 @@ class _StoryEditorState extends State<_StoryEditor> {
       SizedBox(key: _top, height: 1),
       Text(supplementOpen ? '补充故事' : existingDraft ? '业务草稿' : '人工定制 / 制作需求',
           style: const TextStyle(
-              fontSize: 12, height: 1.5, color: Color(0xFFB9F34A))),
+              fontSize: 12, height: 1.5, color: AccountTheme.accent)),
       const SizedBox(height: 8),
       Text(
         existingDraft ? record!.title
-            : supplementOpen ? '还需要你补充一些内容'
-            : record != null ? '故事已交给平台' : '写下你的故事',
-        style: const TextStyle(fontFamily: AccountTheme.sans, fontSize: 24,
-            height: 1.25, fontWeight: FontWeight.w700, color: Color(0xFFF2F5EF)),
+            : supplementOpen ? '补充需求'
+            : record != null ? '已提交需求' : '填写制作需求',
+        style: const TextStyle(fontFamily: AccountTheme.sans, fontFamilyFallback: AccountTheme.sansFallback, fontSize: 24,
+            height: 1.25, fontWeight: FontWeight.w700, color: AccountTheme.text),
       ),
       const SizedBox(height: 12),
       if (existingDraft) ...[
@@ -943,8 +943,8 @@ class _StoryEditorState extends State<_StoryEditor> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Material(
               color: selected?.id == category.id
-                  ? const Color(0xFF293A22)
-                  : const Color(0xFF1C2420),
+                  ? AccountTheme.selectedSurface
+                  : AccountTheme.surface,
               borderRadius: BorderRadius.circular(12),
               clipBehavior: Clip.antiAlias,
               child: Material(type: MaterialType.transparency, child: ListTile(
@@ -955,20 +955,20 @@ class _StoryEditorState extends State<_StoryEditor> {
                   selected?.id == category.id ? Icons.check : Icons.add,
                   size: 20,
                   color: selected?.id == category.id
-                      ? const Color(0xFFB9F34A)
-                      : const Color(0xFFF2F5EF),
+                      ? AccountTheme.accent
+                      : AccountTheme.text,
                 ),
                 title: Text(category.template.title,
                     style: TextStyle(
                         color: selected?.id == category.id
-                            ? const Color(0xFFB9F34A)
-                            : const Color(0xFFF2F5EF),
+                            ? AccountTheme.accent
+                            : AccountTheme.text,
                         fontSize: 14, height: 20 / 14,
                         fontWeight: FontWeight.w500)),
                 subtitle: category.submissionAvailable
                     ? null
                     : const Text('可保存草稿，当前暂不可正式提交',
-                        style: TextStyle(color: Color(0xFFA5AEA8))),
+                        style: TextStyle(color: AccountTheme.muted)),
                 onTap: locked ? null : () => choose(category),
               )),
             ),
@@ -1147,10 +1147,10 @@ class _StoryEditorState extends State<_StoryEditor> {
         ]),
       _editorCard('需求提交后由平台对接', [
         const Text('专员核对用途、素材与阵容后提供报价。提交不扣费，也不代替他人授权。多人共创须在提交后、正式报价前从原需求发起。',
-            style: TextStyle(fontSize: 12, height: 1.5, color: Color(0xFFF2F5EF))),
+            style: TextStyle(fontSize: 12, height: 1.5, color: AccountTheme.text)),
         const SizedBox(height: 8),
         const Text('仅使用已获授权的素材。请注明 AI 或氛围参考内容，不作为正式成片。保存不会创建共创房间或开放分享。',
-            style: TextStyle(fontSize: 12, height: 1.5, color: Color(0xFFF2F5EF))),
+            style: TextStyle(fontSize: 12, height: 1.5, color: AccountTheme.text)),
       ], highlight: true),
     ];
     Future<void> goBack() async {
@@ -1198,7 +1198,7 @@ class _StoryEditorState extends State<_StoryEditor> {
               ? null
               : DecoratedBox(
                   decoration: const BoxDecoration(
-                      color: Color(0xFF101513),
+                      color: AccountTheme.canvas,
                       border:
                           Border(top: BorderSide(color: AccountTheme.border))),
                   child: SafeArea(

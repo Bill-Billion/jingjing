@@ -172,7 +172,7 @@ class _TradeRefundFormState extends State<TradeRefundForm> {
       return;
     }
     if (!await tradeConfirm(context, retry ? '恢复原退款申请' : '确认提交退款审核', [
-          tradeFact('原付款', p.id),
+          tradeReference('原付款', p.id),
           if (values != null)
             tradeFact(
                 '申请金额',
@@ -257,10 +257,10 @@ class _TradeRefundFormState extends State<TradeRefundForm> {
             ]),
           if (p != null) ...[
             tradeSection('关联订单与付款', [
-              tradeFact('原付款', p.id),
+              tradeReference('原付款', p.id),
               tradeFact('金额', tradeMoney(p.amount)),
               tradeFact('服务器状态', tradeStatuses[p.status]),
-              if (p.orderId != null) tradeFact('订单', p.orderId),
+              if (p.orderId != null) tradeReference('订单编号', p.orderId!),
               if (order != null) tradeFact('原订单版本', order!.version),
               appNotice('本页仅提交原付款的退款诉求。提交与审核通过都不等于已退款到账；补交付或权利问题请从原项目问题记录办理。')
             ]),
