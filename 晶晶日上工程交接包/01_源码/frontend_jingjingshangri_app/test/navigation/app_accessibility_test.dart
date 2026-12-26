@@ -66,11 +66,14 @@ void main() {
       await t.tap(find.byKey(const Key('app-tab-3')));
       await frames(t);
       if (signedIn) {
-        for (final label in ['投稿意向', '活动投票', '系统通知']) {
-          await t.ensureVisible(find.textContaining(label));
-          await t.tap(find.textContaining(label));
+        for (final channel in ['SUBMISSION_INTENTS', 'ACTIVITY_VOTING', 'SYSTEM']) {
+          final button = find.byKey(ValueKey('notification-channel:$channel'));
+          await t.ensureVisible(button);
+          await t.pump();
+          expect(button.hitTestable(), findsOneWidget);
+          await t.tap(button);
           await frames(t);
-          expect(t.takeException(), isNull, reason: label);
+          expect(t.takeException(), isNull, reason: channel);
         }
       } else {
         expect(find.text('核对账号与身份'), findsOneWidget);

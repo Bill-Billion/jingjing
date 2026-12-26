@@ -135,8 +135,8 @@ void main() {
     expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
         4);
-    await reveal(tester, find.text('业务与作品'));
-    await tester.tap(find.text('业务与作品'));
+    await reveal(tester, find.text('订单与作品'));
+    await tester.tap(find.text('订单与作品'));
     await nav.frames(tester);
     for (final label in ['我的参与项目', '我的许可办理']) {
       await reveal(tester, find.widgetWithText(InkWell, label));

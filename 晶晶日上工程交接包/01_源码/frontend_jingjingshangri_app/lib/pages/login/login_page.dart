@@ -244,10 +244,6 @@ class _LoginPageState extends State<LoginPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
                 children: [
-                  const Text('返回你的片场',
-                      style:
-                          TextStyle(fontSize: 12, color: AccountTheme.muted)),
-                  const SizedBox(height: 20),
                   const Text('登录晶晶日上',
                       style: TextStyle(
                           fontFamily: AccountTheme.sans,
@@ -283,8 +279,8 @@ class _LoginPageState extends State<LoginPage> {
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: const InputDecoration(
                           hintText: '请输入11位手机号', counterText: '',
-                          filled: true, fillColor: Color(0xFF202320),
-                          hintStyle: TextStyle(color: Color(0xFFBCC3BA)),
+                          filled: true, fillColor: AccountTheme.surface,
+                          hintStyle: TextStyle(color: AccountTheme.muted),
                           contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 18)),
                       onChanged: (_) => setState(() {
                         if (_challengePhone != _phoneCtrl.text.trim()) {
@@ -320,8 +316,8 @@ class _LoginPageState extends State<LoginPage> {
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: const InputDecoration(
                           hintText: '输入6位验证码', counterText: '',
-                          filled: true, fillColor: Color(0xFF202320),
-                          hintStyle: TextStyle(color: Color(0xFFBCC3BA)),
+                          filled: true, fillColor: AccountTheme.surface,
+                          hintStyle: TextStyle(color: AccountTheme.muted),
                           contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 18)),
                     ),
                   ),

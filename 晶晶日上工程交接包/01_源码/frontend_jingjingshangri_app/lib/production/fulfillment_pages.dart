@@ -196,7 +196,7 @@ class _StoryState extends State<_Story> {
 
   @override
   Widget build(BuildContext context) => tradeScaffold(context, '订单固定的原故事', [
-        tradeHeading('故事的原稿', eyebrow: '本单正式提交 / 私人资料'),
+        tradeHeading('故事原稿', eyebrow: '本单正式提交 / 私人资料'),
         if (busy) const LinearProgressIndicator(),
         if (error != null) appNotice(error!, icon: Icons.error_outline),
         if (story != null) ...[

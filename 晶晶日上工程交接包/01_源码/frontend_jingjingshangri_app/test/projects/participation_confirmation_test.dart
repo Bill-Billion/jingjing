@@ -100,7 +100,10 @@ void main() {
           isFalse);
       await tester.scrollUntilVisible(find.text('读取本人项目后续事项'), 300,
           scrollable: find.byType(Scrollable).first);
-      await tester.tap(find.text('读取本人项目后续事项'));
+      await tester.ensureVisible(find.text('读取本人项目后续事项'));
+    await tester.pump();
+    expect(find.text('读取本人项目后续事项').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('读取本人项目后续事项'));
       await frames(tester);
       expect(s.projectsAccessDenied, isFalse);
       expect(
@@ -148,6 +151,9 @@ void main() {
         isFalse);
     await tester.scrollUntilVisible(find.text('读取本人项目后续事项'), 300,
         scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('读取本人项目后续事项'));
+    await tester.pump();
+    expect(find.text('读取本人项目后续事项').hitTestable(), findsOneWidget);
     await tester.tap(find.text('读取本人项目后续事项'));
     await frames(tester);
     final paths = a.requests.map((r) => r.path).toList();

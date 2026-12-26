@@ -117,59 +117,56 @@ class TradeGate extends StatelessWidget {
   }
 }
 
-Widget tradeHeading(String title, {String? eyebrow, double fontSize = 32}) =>
+Widget tradeHeading(String title, {String? eyebrow, double fontSize = 26}) =>
     Padding(
-        padding: const EdgeInsets.only(bottom: 20),
-        child:
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (eyebrow != null) ...[
-            Text(eyebrow,
-                style: const TextStyle(
-                    fontSize: 12, color: AccountTheme.accent, height: 1.5)),
-            const SizedBox(height: 14),
-          ],
-          Semantics(
-              header: true,
-              child: Text(title,
-                  style: TextStyle(
-                      fontFamily: AccountTheme.sans,
-                      fontSize: fontSize,
-                      height: 1.25,
-                      fontWeight: FontWeight.w900))),
-        ]));
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(header: true, child: Text(title,
+          style: TextStyle(fontFamily: AccountTheme.sans,
+            fontSize: fontSize.clamp(18.0, 26.0).toDouble(),
+            height: 34 / 26, fontWeight: FontWeight.w700))),
+        if (eyebrow != null && eyebrow.trim().isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(eyebrow, style: const TextStyle(fontSize: 13,
+            color: AccountTheme.muted, height: 20 / 13)),
+        ],
+      ]),
+    );
 
-/// V5 grouped information cards; callbacks and recovery flows stay unchanged.
+/// V5.2 grouped information cards; callbacks and recovery flows stay unchanged.
 Widget tradeSection(String title, List<Widget> children) => Container(
-    margin: const EdgeInsets.only(bottom: 16),
-    padding: const EdgeInsets.all(18),
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
         color: AccountTheme.surface,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(15),
         border: Border.all(color: AccountTheme.border)),
-    child: Material(type: MaterialType.transparency, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(title,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 12),
-      ...children,
-    ])));
+    child: Material(type: MaterialType.transparency,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(title, style: const TextStyle(fontSize: 18, height: 25 / 18,
+          fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        ...children,
+      ])));
 
-Widget tradeFact(String label, Object? value, {bool accent = false}) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(
-          flex: 2,
-          child: Text(label,
-              style: const TextStyle(fontSize: 14, color: AccountTheme.muted))),
-      const SizedBox(width: 12),
-      Expanded(
-          flex: 3,
-          child: SelectableText('${value ?? '—'}',
-              style: TextStyle(
-                  fontSize: 14,
-                  height: 1.5,
-                  color: accent ? AccountTheme.accent : AccountTheme.text,
-                  fontWeight: accent ? FontWeight.w600 : FontWeight.normal)))
-    ]));
+Widget tradeFact(String label, Object? value, {bool accent = false}) =>
+    Builder(builder: (context) {
+      final name = Text(label, style: const TextStyle(
+        fontSize: 14, height: 21 / 14, color: AccountTheme.muted));
+      final detail = SelectableText('${value ?? '—'}', style: TextStyle(
+        fontSize: 14, height: 21 / 14,
+        color: accent ? AccountTheme.accent : AccountTheme.text,
+        fontWeight: accent ? FontWeight.w600 : FontWeight.normal));
+      final narrow = MediaQuery.sizeOf(context).width <= 340 || MediaQuery.textScalerOf(context).scale(14) > 20;
+      return Padding(padding: const EdgeInsets.symmetric(vertical: 8),
+        child: narrow
+          ? Column(crossAxisAlignment: CrossAxisAlignment.start,
+              children: [name, const SizedBox(height: 4), detail])
+          : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(flex: 2, child: name), const SizedBox(width: 12),
+              Expanded(flex: 3, child: detail),
+            ]));
+    });
 Widget tradeBanner(String title, String body,
         {IconData icon = Icons.hourglass_empty}) =>
     Container(

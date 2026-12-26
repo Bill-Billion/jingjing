@@ -199,7 +199,7 @@ void main() {
     await reveal(t, find.text('查看订单固定的原故事'));
     await t.tap(find.text('查看订单固定的原故事'));
     await nav.frames(t);
-    expect(find.text('故事的原稿'), findsOneWidget);
+    expect(find.text('故事原稿'), findsOneWidget);
     expect(find.text('原订单固定的私人故事，不因重填需求而改变。'), findsOneWidget);
     expect(a.requests.where((r) => r.path.endsWith('/content')), isEmpty);
     expect(t.takeException(), isNull);

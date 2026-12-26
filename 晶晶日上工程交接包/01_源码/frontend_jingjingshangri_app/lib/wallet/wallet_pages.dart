@@ -256,9 +256,9 @@ class _WalletScreenState extends State<_WalletScreen> {
                     : '自营余额与历史账户分开核算',
                 'points' => '消费成长 / 权益使用',
                 'recharge' => '充值到你的消费余额',
-                'records' => '每一笔，都有来处',
-                'scout' => '消费成长 / 认真出品',
-                _ => '每一笔有来处 / 消费余额与艺人收入分开',
+                'records' => '充值、消费及退款明细',
+                'scout' => '会员资格与消费成长',
+                _ => '消费余额与艺人收入分开',
               }),
           V5RecoveryPanel(
               api: api,
@@ -832,16 +832,17 @@ class _WalletScreenState extends State<_WalletScreen> {
   // Values always come from the validated wallet summary, never canvas examples.
   Widget _metric(String label, Object value, {String? description, double size = 32}) => Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(18),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
           color: AccountTheme.surface,
-          borderRadius: BorderRadius.circular(18)),
+          borderRadius: BorderRadius.circular(15)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label, style: const TextStyle(color: AccountTheme.muted, fontSize: 12)),
         const SizedBox(height: 8),
-        Text('$value', style: TextStyle(
-            color: AccountTheme.text, fontSize: size, fontWeight: FontWeight.w700)),
+        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+            child: Text('$value', maxLines: 1, style: TextStyle(
+                color: AccountTheme.text, fontSize: size, fontWeight: FontWeight.w700))),
         const SizedBox(height: 8),
         Text(description ?? (widget.mode == 'scout'
             ? '等级由真实消费成长，不提供付费升级。'

@@ -347,77 +347,81 @@ class _NotificationsState extends State<_Notifications> {
     final content = <Widget>[
       if (widget.embedded)
         Padding(
-            padding: const EdgeInsets.only(top: 16, bottom: 20),
-            child: Row(children: [
-              const Expanded(child: Text('消息', style: TextStyle(
-                  fontSize: 28, fontWeight: FontWeight.w700))),
-              TextButton(
+            padding: const EdgeInsets.only(top: 8, bottom: 10),
+            child: LayoutBuilder(builder: (context, bounds) {
+              const title = Text('消息', style: TextStyle(
+                  fontSize: 26, fontWeight: FontWeight.w700));
+              final readAll = TextButton(
                   onPressed: locked || snapshot == null ? null
                       : () => write('/api/v1/operations/notifications/read-all', {
                             'snapshot_id': snapshot!['snapshot_id'],
                             'channel': channel
                           }),
-                  child: Text(channel == null ? '全部已读' : '本频道已读')),
-            ]))
+                  child: Text(channel == null ? '全部标为已读' : '本频道已读'));
+              if (bounds.maxWidth < 340 && MediaQuery.textScalerOf(context).scale(14) > 20) {
+                return Column(crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [title, Align(alignment: Alignment.centerRight, child: readAll)]);
+              }
+              return Row(children: [const Expanded(child: title), readAll]);
+            }))
       else
         tradeHeading('消息', eyebrow: '按当前账号与办事身份查看'),
       NotificationIdentityCard(
           identity: widget.session.party?['display_name'] as String? ?? '待核对身份',
-          showUnread: true, unread: snapshot?['total'] as int?),
+          showUnread: true, unread: snapshot?['total'] as int?, compact: true),
       // Keep every backend channel, including activity voting; counts are
       // authorized unread notification counts, not invented conversation totals.
-      SingleChildScrollView(
+      Container(
+        decoration: BoxDecoration(color: AccountTheme.surface,
+            borderRadius: BorderRadius.circular(12)),
+        child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(children: [
             for (final c in <MapEntry<String?, String>>[
-              const MapEntry(null, '全部'),
-              ...notificationChannels.entries
+              const MapEntry(null, '全部'), ...notificationChannels.entries
             ])
-              Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: DecoratedBox(
-                      decoration: BoxDecoration(border: Border(bottom: BorderSide(
-                          color: channel == c.key
-                              ? AccountTheme.accent : Colors.transparent,
-                          width: 3))),
-                      child: TextButton(
-                          onPressed: locked ? null : () {
-                            channel = c.key;
-                            load();
-                          },
-                          style: TextButton.styleFrom(
-                              foregroundColor: channel == c.key
-                                  ? AccountTheme.text : AccountTheme.muted),
-                          child: Text('${c.value}${snapshot == null ? '' : ' · ${c.key == null ? snapshot!['total'] : communityMap(snapshot!['channels'])[c.key]}'}')))),
-          ])),
-      Wrap(spacing: 8, children: [
-        ChoiceChip(label: const Text('通知记录'), selected: !actionsOnly,
-            onSelected: locked ? null : (_) => setState(() => actionsOnly = false)),
-        ChoiceChip(label: const Text('可继续办理'), selected: actionsOnly,
-            onSelected: locked || readingActions ? null : (_) {
-              setState(() { actionsOnly = true; });
-              if (unread) {
-                unread = false;
-                load();
-              } else {
-                loadActions(ticket);
-              }
-            }),
-      ]),
-      if (actionsOnly)
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
-          child: Text('核对当前已读入通知的制作审阅和客服补件。已读通知也可以对应待办。')),
-      if (!actionsOnly) SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('只看未读'),
-          value: unread,
-          onChanged: locked
-              ? null
-              : (v) {
-                  unread = v;
+              TextButton(
+                key: ValueKey('notification-channel:${c.key ?? 'ALL'}'),
+                onPressed: locked ? null : () {
+                  channel = c.key;
                   load();
-                }),
+                },
+                style: TextButton.styleFrom(
+                    minimumSize: const Size(44, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    foregroundColor: channel == c.key
+                        ? AccountTheme.accent : AccountTheme.muted),
+                child: Text('${c.value}${snapshot == null ? '' : ' · ${c.key == null ? snapshot!['total'] : communityMap(snapshot!['channels'])[c.key]}'}',
+                    style: const TextStyle(fontSize: 12)),
+              ),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 6),
+      Wrap(spacing: 8, runSpacing: 4, children: [
+        ChoiceChip(label: const Text('记录'), selected: !actionsOnly && !unread,
+          onSelected: locked ? null : (_) {
+            final wasUnread = unread;
+            setState(() { actionsOnly = false; unread = false; });
+            if (wasUnread) load();
+          }),
+        ChoiceChip(label: const Text('未读'), selected: !actionsOnly && unread,
+          onSelected: locked ? null : (_) {
+            final changed = !unread || actionsOnly;
+            setState(() { actionsOnly = false; unread = true; });
+            if (changed) load();
+          }),
+        ChoiceChip(label: const Text('待办'), selected: actionsOnly,
+          onSelected: locked || readingActions ? null : (_) {
+            setState(() { actionsOnly = true; });
+            if (unread) {
+              unread = false;
+              load();
+            } else {
+              loadActions(ticket);
+            }
+          }),
+      ]),
       if (countError != null)
         Text(countError!, style: const TextStyle(color: AccountTheme.danger)),
       if (!widget.embedded) tradeButton(
@@ -429,8 +433,9 @@ class _NotificationsState extends State<_Notifications> {
                     'channel': channel
                   }),
           outline: true),
-      const Text('只标记本次未读查询中的通知。新到消息保留未读；通知已读不代表已经阅读原会话，也不代表订单、投稿或其他业务已经办理。',
-          style: TextStyle(color: AccountTheme.muted, height: 1.6)),
+      const Padding(padding: EdgeInsets.symmetric(vertical: 6),
+          child: Text('新到消息保留未读。通知已读不等于原会话已读或业务已办理。',
+            style: TextStyle(fontSize: 12, color: AccountTheme.muted, height: 1.5))),
       if (busy) const LinearProgressIndicator(),
       if (error != null)
         Text(error!, style: const TextStyle(color: AccountTheme.danger)),
@@ -449,46 +454,49 @@ class _NotificationsState extends State<_Notifications> {
         const Text('当前已读入的通知中，尚未核对到可办的制作审阅或客服补件。'),
       for (final n in rows.where((n) => !actionsOnly || verifiedActions.containsKey(n['id'])))
         Container(
-            decoration: const BoxDecoration(border: Border(
-                bottom: BorderSide(color: AccountTheme.border))),
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(width: 44, height: 48,
-                  decoration: BoxDecoration(color: AccountTheme.surface,
-                      borderRadius: BorderRadius.circular(10)),
-                  child: Icon(
-                      n['channel'] == 'ORDER_CONVERSATIONS'
-                          ? Icons.chat_bubble_outline : Icons.notifications_outlined,
-                      color: AccountTheme.accent, size: 24)),
-              const SizedBox(width: 12),
-              Expanded(child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(verifiedActions[n['id']]?.title ?? operationEvent(n['event_code']),
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-                if (verifiedActions[n['id']] case final action?)
-                  Text(action.next, style: const TextStyle(color: AccountTheme.accent)),
-
-                const SizedBox(height: 4),
-                Text(notificationChannels[n['channel']]!,
-                    style: const TextStyle(fontSize: 12, color: AccountTheme.muted)),
-                const SizedBox(height: 4),
-                Text(communityDate(n['created_at']),
-                    style: const TextStyle(fontSize: 11, color: AccountTheme.muted)),
-                Wrap(spacing: 8, children: [
-                  TextButton(onPressed: locked ? null : () => open(n),
-                      child: const Text('查看对应业务')),
-                  if (n['read'] == false)
-                    TextButton(onPressed: locked ? null
-                        : () => write('/api/v1/operations/notifications/${n['id']}/read', {}),
-                        child: const Text('标记已读')),
-                ]),
-              ])),
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 6),
+          decoration: BoxDecoration(
+            color: verifiedActions.containsKey(n['id'])
+                ? const Color(0xFF30271C) : AccountTheme.surface,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: verifiedActions.containsKey(n['id'])
+                ? const Color(0xFF6A512B) : AccountTheme.border)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: Text(
+                verifiedActions[n['id']]?.title ?? operationEvent(n['event_code']),
+                style: const TextStyle(fontSize: 15, height: 1.4,
+                    fontWeight: FontWeight.w700))),
               const SizedBox(width: 8),
               Semantics(label: n['read'] ? '已读' : '未读',
-                  child: Icon(n['read'] ? Icons.done : Icons.circle,
-                      size: n['read'] ? 16 : 8,
-                      color: n['read'] ? AccountTheme.muted : AccountTheme.accent)),
-            ])),
+                child: Icon(n['read'] ? Icons.done : Icons.circle,
+                  size: n['read'] ? 16 : 8,
+                  color: n['read'] ? AccountTheme.muted : AccountTheme.accent)),
+            ]),
+            const SizedBox(height: 4),
+            if (verifiedActions[n['id']] case final action?)
+              Text(action.next, style: const TextStyle(fontSize: 13, color: AccountTheme.accent)),
+            Wrap(spacing: 8, runSpacing: 3, children: [
+              Text(notificationChannels[n['channel']]!,
+                style: const TextStyle(fontSize: 12, color: AccountTheme.muted)),
+              Text(communityDate(n['created_at']),
+                style: const TextStyle(fontSize: 12, color: AccountTheme.muted)),
+            ]),
+            Wrap(spacing: 8, children: [
+              TextButton(onPressed: locked ? null : () => open(n),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  foregroundColor: AccountTheme.accent),
+                child: const Text('查看对应业务')),
+              if (n['read'] == false)
+                TextButton(onPressed: locked ? null
+                    : () => write('/api/v1/operations/notifications/${n['id']}/read', {}),
+                  style: TextButton.styleFrom(foregroundColor: AccountTheme.muted),
+                  child: const Text('标记已读')),
+            ]),
+          ]),
+        ),
       if (!busy && error == null && rows.isEmpty)
         Text(cursor == null ? '当前没有获准查看的通知。' : '本页暂没有可显示的通知，可继续读取。'),
       if (cursor != null)
@@ -497,11 +505,11 @@ class _NotificationsState extends State<_Notifications> {
       tradeButton('刷新消息与未读', locked ? null : load, outline: true),
       if (widget.embedded) ...[
         const SizedBox(height: 12),
-        tradeButton('需要协助？联系平台客服',
+        tradeButton('联系平台客服',
             locked ? null : () => Navigator.pushNamed(context, '/help'),
             outline: true),
-        const Text('当前展示获准的通知，不是会话摘要。投稿是单向意向；原订单会话及归档权限在对应业务中核对。',
-            style: TextStyle(fontSize: 11, color: AccountTheme.muted, height: 1.6)),
+        const Text('投稿意向与原订单会话在对应业务中查看。',
+            style: TextStyle(fontSize: 12, color: AccountTheme.muted, height: 1.5)),
       ],
     ];
     return widget.embedded

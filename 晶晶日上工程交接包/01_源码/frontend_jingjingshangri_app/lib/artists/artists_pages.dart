@@ -674,8 +674,10 @@ class _RecordState extends State<_Record> {
         tradeHeading('托管记录与原约定', fontSize: 20),
       ],
       tradeFact('服务', artistServiceKinds[d['kind']]),
-      tradeFact('服务请求编号', r.id),
-      tradeFact('本人买方主体', detail?.person.owner),
+      tradeReference('服务请求编号', r.id),
+      if (detail?.person.owner != null)
+        tradeReference('本人买方主体', detail!.person.owner)
+      else tradeFact('本人买方主体', null),
       if (!r.freeService) tradeFact('已审商品规格编号', d['spec_id']),
       if (d['kind'] != 'AVATAR_HOSTING')
         tradeFact(r.freeService ? '免费权益' : '原商品价格',

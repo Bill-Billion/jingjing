@@ -36,7 +36,7 @@ Widget _gigRecordPanel(GigRecord record, List<Widget> children) =>
         ? _mcnPanel(record.title, children)
         : tradeSection(record.title, children);
 
-// Gallery APP-19-01-v2; the photograph is decorative, with no artist claims.
+// Public commercial records and personal entry points, without a marketing hero.
 class GigCataloguePage extends StatelessWidget {
   const GigCataloguePage({super.key, this.embedded = false});
   final bool embedded;
@@ -86,39 +86,7 @@ class _CatalogueState extends State<_Catalogue> {
   @override
   Widget build(BuildContext context) {
     final children = <Widget>[
-      gigHeading('让创作连接真实需求'),
-      ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: SizedBox(
-              height: 210,
-              child: Stack(fit: StackFit.expand, children: [
-                Image.asset('assets/images/pr17-commercial-studio.png',
-                    fit: BoxFit.cover),
-                Container(
-                    decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                            colors: [Color(0xCB211A15), Color(0x00211A15)]))),
-                const Padding(
-                    padding: EdgeInsets.all(20),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text('好创意\n从真实需求开始',
-                              style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.4)),
-                          SizedBox(height: 12),
-                          Text('明确用途与约定\n让每一次合作都有依据',
-                              style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  height: 1.5))
-                        ]))
-              ]))),
-      const SizedBox(height: 16),
+      tradeHeading('商单'),
       tradeSection('我的商单', [
         tradeButton('查看我的商单',
             () => Navigator.pushNamed(context, '/gigs/records?kind=GIG')),
@@ -178,7 +146,7 @@ class _CatalogueState extends State<_Catalogue> {
     return widget.embedded
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch, children: children)
-        : tradeScaffold(context, '培育', children);
+        : tradeScaffold(context, '商单目录', children);
   }
 }
 
@@ -396,11 +364,12 @@ class _RecordsState extends State<_Records> {
         if (!busy && data.isEmpty && error == null) appNotice('当前身份没有这类记录。'),
         for (final r in data)
           _gigRecordPanel(r, [
-            tradeFact('记录编号', r.id),
+            tradeReference('记录编号', r.id),
             tradeFact('当前状态', gigStatuses[r.status]),
             if (r.kind == 'RELATION') ...[
-              tradeFact('MCN 主体', r.owner),
-              tradeFact('合作本人', r.counterparty),
+              if (r.owner != null) tradeReference('MCN 主体编号', r.owner!)
+              else tradeFact('MCN 主体编号', null),
+              if (r.counterparty != null) tradeReference('合作本人编号', r.counterparty!),
               tradeFact('合作开始', tradeDate(r.data['valid_from'])),
               tradeFact('合作截止', tradeDate(r.data['valid_until'])),
               gigCommissionFacts(gigMap(r.data['commission']),
@@ -680,8 +649,9 @@ class _RecordState extends State<_Record> {
             tradeFact(
                 '合作本人显示名称', relationNames[r.counterparty] ?? '名称暂未提供，请结合编号核对'),
             supplyNote('显示名称可能变更，不代表已核实的法定名称；请结合编号核对。'),
-            tradeFact('MCN 主体编号', r.owner),
-            tradeFact('合作本人主体编号', r.counterparty)
+            if (r.owner != null) tradeReference('MCN 主体编号', r.owner!)
+              else tradeFact('MCN 主体编号', null),
+            if (r.counterparty != null) tradeReference('合作本人主体编号', r.counterparty!)
           ]),
           tradeSection('合作范围与期间', [
             tradeFact('范围', '商业用途'),
@@ -805,7 +775,7 @@ class _RecordState extends State<_Record> {
                   title: const Text('原合作约定'),
                   content: SingleChildScrollView(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      tradeFact('记录编号', r.id),
+                      tradeReference('记录编号', r.id),
                       tradeFact('记录版本', r.version),
                       gigParagraph(r.data['terms']),
                       gigCommissionFacts(gigMap(r.data['commission']),

@@ -67,8 +67,8 @@ class _CatalogueState extends State<_Catalogue> {
 
   List<Widget> get content => [
         if (widget.roleId == null) ...[
-          projectHeading('让好角色找到合适的你'),
-          projectParagraph('在这里发现公开创作项目，了解项目范围与角色需求，选择适合自己的机会。报名、筛选后仍需本人最终确认。')
+          projectHeading('公开项目与角色'),
+          projectParagraph('查看项目范围、角色需求及报名条件；筛选后仍需本人最终确认。')
         ],
         if (busy) const LinearProgressIndicator(),
         if (error != null) appNotice(error!, icon: Icons.error_outline),
@@ -129,7 +129,7 @@ class _CatalogueState extends State<_Catalogue> {
   Widget build(BuildContext context) => widget.embedded
       ? Column(
           crossAxisAlignment: CrossAxisAlignment.stretch, children: content)
-      : tradeScaffold(context, widget.roleId == null ? '成角' : '项目与角色', content);
+      : tradeScaffold(context, widget.roleId == null ? '项目目录' : '项目与角色', content);
 }
 
 class ProjectsListPage extends StatelessWidget {
@@ -209,7 +209,7 @@ class _ProjectsListState extends State<_ProjectsList> {
       context,
       '我参与的故事',
       [
-        tradeHeading('我参与的故事', eyebrow: '从念头到自己的片尾', fontSize: 28),
+        tradeHeading('我的参与项目', fontSize: 28),
         SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(children: [
@@ -670,10 +670,12 @@ class _RecordState extends State<_Record> {
               : '历史版本，当前确认已失效。'),
       tradeSection(r.kind == 'PLAN' ? '当前方案' : '当前成片材料', [
         tradeFact('准确版本', '第 ${r.version} 版 · ${shortSupplyId(r.id)}'),
-        tradeFact('内容摘要', r.hash),
+        tradeReference('内容校验编号', r.hash),
         if (r.kind == 'EDITION') ...[
           tradeFact('最终制作版本', shortSupplyId(r.data['final_version_id'])),
-          tradeFact('最终版本摘要', r.data['final_content_sha256']),
+          if (r.data['final_content_sha256'] is String)
+            tradeReference('最终版本校验编号', r.data['final_content_sha256'] as String)
+          else tradeFact('最终版本校验编号', null),
           projectParagraph(r.data['note'])
         ]
       ]),

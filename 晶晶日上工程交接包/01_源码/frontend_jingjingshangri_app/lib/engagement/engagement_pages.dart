@@ -1452,7 +1452,7 @@ class _EngagementState extends CommunityPageState<_Engagement> {
   }
 
   List<Widget> buyersView() => [
-        tradeHeading('谁在找戏', eyebrow: '同城出品人与机构 / 公开选择', fontSize: 28),
+        tradeHeading('同城出品人与机构', fontSize: 28),
         menu(),
         const SizedBox(height: 20),
         tradeSection('本城公开出品人与机构', [
@@ -1616,7 +1616,7 @@ class _EngagementState extends CommunityPageState<_Engagement> {
                 : null);
 
   List<Widget> reviewsView() => [
-        tradeHeading('写下这次体验', eyebrow: '完成一次合作 / 按原订单评价', fontSize: 28),
+        tradeHeading('评价订单', fontSize: 28),
         menu(),
         const SizedBox(height: 20),
         appNotice(

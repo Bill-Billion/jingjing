@@ -278,8 +278,9 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
 
   Widget cityScope() =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        appNotice(
-            '${independentCity ? "本页独立筛选" : "跟随广场城市"} · 当前结果：${queryCity.isEmpty ? "全部城市" : queryCity}'),
+        Padding(padding: const EdgeInsets.only(bottom: 8),
+          child: Text('${independentCity ? "本页独立筛选" : "跟随广场城市"} · 当前结果：${queryCity.isEmpty ? "全部城市" : queryCity}',
+            style: const TextStyle(fontSize: 12, color: AccountTheme.muted))),
         if (independentCity)
           tradeButton('恢复跟随广场城市', () {
             setState(() {
@@ -578,18 +579,14 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
                       child: const Text('试镜',
                           style: TextStyle(
                               fontFamily: AccountTheme.sans,
-                              fontSize: 28,
-                              height: 1.1,
-                              fontWeight: FontWeight.w900)))),
+                              fontSize: 26,
+                              height: 34 / 26,
+                              fontWeight: FontWeight.w700)))),
               TextButton(
                   onPressed: busy ? null : () => go('/auditions/bookings'),
-                  child: const Text('我的试镜 ↗')),
+                  child: const Text('我的试镜')),
             ]),
-            const SizedBox(height: 18),
-            const Text('公开可约的艺人，一口价含交通。',
-                style: TextStyle(
-                    fontSize: 12, height: 1.6, color: AccountTheme.muted)),
-            const SizedBox(height: 22),
+            const SizedBox(height: 8),
           ] else if (widget.mode == 'messages')
             tradeHeading('试镜订单会话',
                 eyebrow: '订单会话 / ${r == null ? '读取中' : auditionConversations[r.conversation]}',
@@ -609,9 +606,8 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
           if (error != null) appNotice(error!, icon: Icons.error_outline),
           if (notice != null) appNotice(notice!),
           if (widget.mode == 'catalog') ...[
-            appNotice(widget.invitationId == null
-                ? '只展示当前可公开预约的已审方案；价格可由艺人选择不公开。'
-                : '这里只读取本次已接受定向邀约匹配的真实方案。'),
+            if (widget.invitationId != null)
+              appNotice('本次定向邀约的可选方案'),
             if (widget.invitationId == null) ...[
               if (youthCatalogue)
                 tradeButton('查看监护管理', () => go('/contract-six/guardians'),
@@ -656,6 +652,9 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
                 ],
               ],
             ],
+            if (offers.isNotEmpty)
+              const Padding(padding: EdgeInsets.only(bottom: 8),
+                child: Text('公开时段 · 预约前核对余量', style: TextStyle(fontSize: 12, color: AccountTheme.muted))),
             for (final x in offers) _catalogOffer(x),
             if (!busy && error == null && offers.isEmpty && !nearbyDirty)
               appNotice(nearbyGrid != null && cursor != null
@@ -761,49 +760,49 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
     final location = [offer.raw['city'], offer.raw['service_area']]
         .whereType<String>().map((value) => value.trim())
         .where((value) => value.isNotEmpty).join(' · ');
+    final onsite = offer.raw['mode'] == 'OFFLINE';
+    final slotLabel = offer.slots.isEmpty ? '暂无公开时段'
+        : '${tradeDate(offer.slots.first['starts_at'])} · ${offer.slots.length} 个公开时段';
     return Container(
-        padding: const EdgeInsets.symmetric(vertical: 20),
-        decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AccountTheme.border))),
-        child: LayoutBuilder(builder: (context, constraints) {
-          final compact = constraints.maxWidth < 320 ||
-              MediaQuery.textScalerOf(context).scale(14) > 20;
-          final summary = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('已审试镜方案', style: TextStyle(fontSize: 11, color: AccountTheme.accent)),
-            const SizedBox(height: 8),
-            Text(offer.title, style: const TextStyle(fontSize: 24,
-                height: 1.25, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 12),
-            Text(location, style: const TextStyle(fontSize: 12, height: 1.6)),
-            if (distances[offer.id] case final distance?)
-              Text('距声明服务区域约 $distance 公里',
-                  style: const TextStyle(fontSize: 12, height: 1.6)),
-            const SizedBox(height: 10),
-            Text(offer.raw['mode'] == 'OFFLINE' ? '线下正规场地试镜' : '线上材料试镜',
-                style: const TextStyle(fontSize: 12, color: AccountTheme.muted)),
-            const SizedBox(height: 8),
-            Text(offer.slots.isEmpty ? '本方案未返回公开时段'
-                : '最近公开时段 · ${tradeDate(offer.slots.first['starts_at'])}（共 ${offer.slots.length} 个）',
-                style: const TextStyle(fontSize: 12, color: AccountTheme.muted)),
-            const Text('公开时段不代表实时剩余可约量，预约前请重新核对。',
-                style: TextStyle(fontSize: 12, color: AccountTheme.muted)),
-          ]);
-          final price = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(offer.raw['unit_minor'] == null ? '价格未公开' : v5Money(offer.raw['unit_minor']),
-                style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
-            const Text('一口价 · 含交通', style: TextStyle(fontSize: 11, color: AccountTheme.muted)),
-          ]);
-          final book = FilledButton(
-              onPressed: busy ? null : () => go(
-                  '/auditions/book?offerId=${offer.id}${widget.invitationId == null ? '' : '&invitationId=${widget.invitationId}'}'),
-              child: const Text('约试镜 ↗'));
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            summary,
-            const SizedBox(height: 18),
-            if (compact) ...[price, const SizedBox(height: 12), book]
-            else Row(children: [Expanded(child: price), const SizedBox(width: 12), book]),
-          ]);
-        }));
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: AccountTheme.surface,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: AccountTheme.border)),
+      child: LayoutBuilder(builder: (context, constraints) {
+        final compact = constraints.maxWidth < 290 ||
+            MediaQuery.textScalerOf(context).scale(14) > 20;
+        final summary = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(offer.title, style: const TextStyle(fontSize: 17,
+              height: 1.35, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 5),
+          Text('${onsite ? '线下正规场地试镜' : '线上材料试镜'} · $slotLabel',
+            style: const TextStyle(fontSize: 12, height: 1.5, color: AccountTheme.accent)),
+          if (location.isNotEmpty)
+            Text(location, style: const TextStyle(fontSize: 12, height: 1.5,
+                color: AccountTheme.muted)),
+          if (distances[offer.id] case final distance?)
+            Text('距声明服务区域约 $distance 公里',
+                style: const TextStyle(fontSize: 12, height: 1.5)),
+        ]);
+        final price = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(offer.raw['unit_minor'] == null ? '价格未公开' : v5Money(offer.raw['unit_minor']),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          const Text('一口价 · 含交通', style: TextStyle(fontSize: 12, color: AccountTheme.muted)),
+        ]);
+        final book = FilledButton(
+            onPressed: busy ? null : () => go(
+                '/auditions/book?offerId=${offer.id}${widget.invitationId == null ? '' : '&invitationId=${widget.invitationId}'}'),
+            style: FilledButton.styleFrom(minimumSize: const Size(44, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 14)),
+            child: const Text('看档期'));
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          summary, const SizedBox(height: 10),
+          if (compact) ...[price, const SizedBox(height: 8), book]
+          else Row(children: [Expanded(child: price), const SizedBox(width: 12), book]),
+        ]);
+      }),
+    );
   }
 
   Widget _bookingForm(AuditionOffer o) =>
@@ -829,7 +828,7 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
                     style: const TextStyle(fontSize: 12, color: AccountTheme.muted)),
               ])),
             ])),
-        auditionGuide('先说明用途，再确认约定',
+        auditionGuide('预约条件',
             '填写真实场地、时间与用途，提交安全核查。通过后等待艺人确认。双方按合同直接办理费用。', label: '预约准备'),
         if (!widget.session.isOwner)
           appNotice('当前机构成员可办理获授权的试镜预约，发起新的买方预约须由有效负责人确认。'),
@@ -840,6 +839,27 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
             title: '真实预约用途',
             action: '提交本次预约安全核查',
             suffix: '/bookings',
+            disableUntilRequired: true,
+            resetOnChange: const {
+              'slot': ['starts_at', 'ends_at']
+            },
+            dateBounds: (field, values) {
+              final index =
+                  int.tryParse('${values['slot']}'.replaceFirst('slot_', ''));
+              if (index == null || index < 0 || index >= o.slots.length)
+                return null;
+              final slot = o.slots[index];
+              final start = DateTime.parse(slot['starts_at']);
+              final end = DateTime.parse(slot['ends_at']);
+              if (field.keyName == 'ends_at') {
+                final chosen = DateTime.tryParse('${values['starts_at']}');
+                if (chosen == null ||
+                    chosen.isBefore(start) ||
+                    !chosen.isBefore(end)) return null;
+                return (chosen, end);
+              }
+              return (start, end);
+            },
             initial: {'city': o.raw['city']},
             fields: [
               V5Field('slot', '选择真实可约时段', choices: {

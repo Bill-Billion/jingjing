@@ -123,20 +123,19 @@ class _LicenseListState extends State<_LicenseList> {
       padding: const EdgeInsets.symmetric(vertical: 18),
       decoration: const BoxDecoration(
           border: Border(bottom: BorderSide(color: AccountTheme.border))),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(width: 60, height: 80,
+      child: LayoutBuilder(builder: (context, constraints) {
+        final illustration = Container(width: 60, height: 80,
             decoration: BoxDecoration(color: AccountTheme.surface,
                 borderRadius: BorderRadius.circular(8)),
             child: const Icon(Icons.description_outlined,
-                color: AccountTheme.muted)),
-        const SizedBox(width: 12),
-        Expanded(child: Column(
+                color: AccountTheme.muted));
+        final body = Column(
             crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(r.title, style: const TextStyle(
               fontSize: 16, fontWeight: FontWeight.w700, height: 1.4)),
           const SizedBox(height: 6),
           Text('${licenseKinds[r.kind]} · ${shortSupplyId(r.id)}',
-              style: const TextStyle(fontSize: 12, color: Color(0xFF387344))),
+              style: const TextStyle(fontSize: 12, color: AccountTheme.accent)),
           if (r.terms != null)
             Text(r.terms!.summary, style: const TextStyle(
                 fontSize: 12, color: AccountTheme.muted, height: 1.5)),
@@ -158,13 +157,21 @@ class _LicenseListState extends State<_LicenseList> {
           const SizedBox(height: 6),
           Text(r.statusText, style: const TextStyle(
               fontSize: 12, color: AccountTheme.accent)),
-        ])),
-        const SizedBox(width: 8),
-        SizedBox(width: 72, child: TextButton(
+        ]);
+        final action = TextButton(
             onPressed: _busy ? null : () => _open(r),
             child: Text(r.kind == 'GRANT' ? '查看许可凭证' : '查看原记录',
-                textAlign: TextAlign.center))),
-      ]));
+                textAlign: TextAlign.center));
+        final compact = constraints.maxWidth < 300 ||
+            MediaQuery.textScalerOf(context).scale(14) > 20;
+        return compact
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [body, const SizedBox(height: 12), action])
+            : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                illustration, const SizedBox(width: 12), Expanded(child: body),
+                const SizedBox(width: 8), SizedBox(width: 72, child: action)
+              ]);
+      }));
 
   Widget _recordCard(LicenseRecord r) => !widget.catalog
       ? _privateRecordRow(r)
@@ -306,13 +313,7 @@ class _LicenseListState extends State<_LicenseList> {
   Widget build(BuildContext context) {
     final children = <Widget>[
       if (widget.catalog) ...[
-        supplyNote('从一个故事开始'),
-        _licenseHero(title: '发现好剧本', subtitle: '每一个好故事，\n都有被看见的可能。'),
-        const SizedBox(height: 24),
-        const Text('已上架的剧本',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        supplyNote('选择感兴趣的剧本，了解许可范围并申请使用。'),
+        tradeHeading('已上架剧本', eyebrow: '查看许可范围及费用'),
       ] else ...[
         supplyNote(_kind == 'PROJECT'
             ? '登记明确的用途，绑定许可后才能按范围使用。这里不代表制作项目已开工。'

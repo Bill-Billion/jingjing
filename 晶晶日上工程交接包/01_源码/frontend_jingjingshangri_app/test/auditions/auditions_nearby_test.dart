@@ -263,7 +263,7 @@ void main() {
     expect(distanceRequests(adapter), hasLength(2));
     await reveal(t, find.text('距声明服务区域约 0 公里'));
     expect(find.text('距声明服务区域约 0 公里'), findsOneWidget);
-    await click(t, '约试镜 ↗');
+    await click(t, '看档期');
     expect(find.text('约一次试镜'), findsWidgets);
   }, variant: TargetPlatformVariant({TargetPlatform.android}));
 
@@ -291,7 +291,7 @@ void main() {
     try {
       await catalogHost(t, session, '');
       expect(find.text('查找附近试镜'), findsNothing);
-      await click(t, '约试镜 ↗');
+      await click(t, '看档期');
       expect(find.text('约一次试镜'), findsWidgets);
       expect(distanceRequests(adapter), isEmpty);
     } finally {

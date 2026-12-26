@@ -125,8 +125,9 @@ class _NoticeScreenState extends State<_NoticeScreen> {
 
   Widget cityScope() =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        appNotice(
-            '${independentCity ? "本页独立筛选" : "跟随广场城市"} · 当前结果：${queryCity.isEmpty ? "全部城市" : queryCity}'),
+        Padding(padding: const EdgeInsets.only(bottom: 8),
+          child: Text('${independentCity ? "本页独立筛选" : "跟随广场城市"} · 当前结果：${queryCity.isEmpty ? "全部城市" : queryCity}',
+            style: const TextStyle(fontSize: 12, color: AccountTheme.muted))),
         if (independentCity)
           tradeButton('恢复跟随广场城市', () {
             setState(() {
@@ -378,11 +379,7 @@ class _NoticeScreenState extends State<_NoticeScreen> {
     await load();
   }
 
-  Widget _featuredNotice(NoticePublic item) => tradeSection('公开通告', [
-        _noticeRow(item),
-        Text(item.raw['official'] == true ? '平台官方发布' : '普通已审通告',
-            style: const TextStyle(fontSize: 12, color: AccountTheme.muted)),
-      ]);
+  Widget _featuredNotice(NoticePublic item) => _noticeRow(item);
 
   Widget _noticeDestinations() => LayoutBuilder(builder: (context, constraints) {
     final links = [
@@ -411,19 +408,19 @@ class _NoticeScreenState extends State<_NoticeScreen> {
       child: Material(
           color: AccountTheme.surface,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(15),
               side: const BorderSide(color: AccountTheme.border)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
               key: ValueKey('notice-catalog-${item.id}'),
               onTap: busy ? null : () => go('/notices/public?noticeId=${item.id}'),
               child: Padding(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(14),
                   child: Row(children: [
                     Expanded(child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(noticeTypes[item.notice['type']]!,
+                          Text('${noticeTypes[item.notice['type']]!}${item.raw['official'] == true ? ' · 平台官方发布' : ''}',
                               style: const TextStyle(fontSize: 12,
                                   color: AccountTheme.accent,
                                   fontWeight: FontWeight.w600)),
@@ -540,22 +537,20 @@ class _NoticeScreenState extends State<_NoticeScreen> {
                       child: const Text('通告',
                           style: TextStyle(
                               fontFamily: AccountTheme.sans,
-                              fontSize: 28,
-                              height: 1.1,
-                              fontWeight: FontWeight.w900)))),
+                              fontSize: 26,
+                              height: 34 / 26,
+                              fontWeight: FontWeight.w700)))),
               OutlinedButton(
                   onPressed: busy ? null : () => go('/notices/new'),
-                  child: const Text('发布 ＋')),
+                  child: const Text('发布通告')),
             ]),
-            const SizedBox(height: 16),
-            const Text('六类公开通告，按城市与有效时间浏览。',
-                style: TextStyle(fontSize: 14, color: AccountTheme.muted)),
-            const SizedBox(height: 12),
-            const SizedBox(height: 20),
+            const SizedBox(height: 8),
+            const Text('找通告', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
           ] else if (n == null)
-            tradeHeading(r == null ? title : noticeStates[r.status] ?? title,
-                fontSize: 28,
-                eyebrow: '通告与合作 · 每一步有据可查'),
+            tradeHeading(widget.mode == 'new' ? '发布通告' : r == null ? title
+                : r.kind == 'CASE' ? '客服工单' : r.kind == 'SUBMISSION' ? '投稿与意向详情' : title,
+                fontSize: 28),
           V5RecoveryPanel(
               api: api,
               label: api.recoveryLabel,
@@ -573,11 +568,13 @@ class _NoticeScreenState extends State<_NoticeScreen> {
                 scrollDirection: Axis.horizontal,
                 child: Row(children: [
                   for (final e in <String, String>{'': '全部', ...noticeTypes}.entries)
-                    Container(
-                        decoration: BoxDecoration(border: Border(bottom: BorderSide(
-                            color: (type ?? '') == e.key ? AccountTheme.accent : Colors.transparent,
-                            width: 2))),
+                    Padding(padding: const EdgeInsets.only(right: 4),
                         child: TextButton(
+                            style: TextButton.styleFrom(
+                              backgroundColor: (type ?? '') == e.key
+                                  ? AccountTheme.selectedSurface : AccountTheme.surface,
+                              minimumSize: const Size(44, 44),
+                              padding: const EdgeInsets.symmetric(horizontal: 10)),
                             onPressed: busy ? null : () {
                               setState(() => type = e.key.isEmpty ? null : e.key);
                               load();
@@ -586,7 +583,7 @@ class _NoticeScreenState extends State<_NoticeScreen> {
                                 color: (type ?? '') == e.key
                                     ? AccountTheme.accent : AccountTheme.text)))),
                 ])),
-            const SizedBox(height: 20),
+            const SizedBox(height: 8),
             cityScope(),
             TextField(
                 controller: city,
@@ -600,17 +597,17 @@ class _NoticeScreenState extends State<_NoticeScreen> {
                 required: false,
                 onChanged: (v) => setState(() => at.text = v)),
             tradeButton('筛选通告', busy ? null : () => load(), outline: true),
-            if (publicRows.isNotEmpty) _featuredNotice(publicRows.first),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
+            const Text('活动与权益', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             _noticeDestinations(),
             tradeButton('我的演出与参演',
                 busy || api.pendingOperations.isNotEmpty ? null : () => go('/projects/list'),
                 outline: true),
-            if (publicRows.length > 1) ...[
-              const SizedBox(height: 20),
-              const Text('其他公开通告',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 12),
+            if (publicRows.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              const Text('近期通告', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              _featuredNotice(publicRows.first),
               for (final item in publicRows.skip(1)) _noticeRow(item),
             ],
             if (!busy && error == null && publicRows.isEmpty)
@@ -695,8 +692,8 @@ class _NoticeScreenState extends State<_NoticeScreen> {
                 }),
           ],
           if (widget.mode == 'new') ...[
-            _stageCard('发布权限', '成年实名可提交普通通告',
-                '选择已生效规则后，由服务器核对成年实名、账号状态及可发布类型。普通实名发布不要求充值星探；机构资格和历史规则分别核验。',
+            _stageCard('发布权限', '普通发布资格',
+                '成年实名、账号状态及可发布类型按已生效规则核验。普通发布无需充值星探；机构资格和历史规则分别核验。',
                 icon: Icons.campaign_outlined),
             appNotice('提交后仍需独立审核，不会立即公开。平台官方事项仅由有权运营在网页办理。'),
             DropdownButtonFormField<String>(
@@ -822,7 +819,7 @@ class _NoticeScreenState extends State<_NoticeScreen> {
                       ])
           ],
           if (widget.mode == 'records') ...[
-            _stageCard('我的办理记录', '查看结果，接续下一步',
+            _stageCard('我的办理记录', '办理进度',
                 '按记录类型分页读取当前身份发出或收到的通告与意向。状态显示以每条真实记录为准，不将当前页当作全部记录。',
                 icon: Icons.inbox_outlined),
             DropdownButtonFormField<String>(

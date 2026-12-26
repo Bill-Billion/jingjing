@@ -3,13 +3,23 @@ import '../account/account_theme.dart';
 
 class NotificationIdentityCard extends StatelessWidget {
   const NotificationIdentityCard({super.key, required this.identity,
-    this.unread, this.showUnread = false});
+    this.unread, this.showUnread = false, this.compact = false});
   final String identity;
   final int? unread;
   final bool showUnread;
+  final bool compact;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => compact
+    ? Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Wrap(spacing: 10, runSpacing: 3, children: [
+          Text("当前身份 · $identity", style: const TextStyle(fontSize: 12, color: AccountTheme.muted)),
+          if (showUnread)
+            Text(unread == null ? "未读数量尚未核实" : "未读 $unread 条",
+                style: const TextStyle(fontSize: 12, color: AccountTheme.accent)),
+        ]))
+    : Container(
       margin: const EdgeInsets.only(bottom: 20),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(

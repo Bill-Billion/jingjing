@@ -147,7 +147,7 @@ class _TradeListState extends State<_TradeList> {
       context,
       '订单与报价',
       [
-        tradeHeading('订单目录', eyebrow: '每一笔约定，都有进度', fontSize: 28),
+        tradeHeading('订单目录', fontSize: 28),
         Text(
             '当前身份：${widget.session.party?['display_name'] ?? shortSupplyId(api.owner())}',
             style: const TextStyle(fontSize: 16, color: AccountTheme.muted)),
@@ -956,12 +956,7 @@ class _TradeDetailState extends State<_TradeDetail> {
                     color: AccountTheme.text)),
             const SizedBox(height: 16),
             const Divider(color: AccountTheme.border),
-            const Text('原订单编号',
-                style: TextStyle(fontSize: 12, color: AccountTheme.muted)),
-            const SizedBox(height: 6),
-            SelectableText(r.id,
-                style: const TextStyle(fontSize: 12, height: 1.5,
-                    color: AccountTheme.muted)),
+            tradeReference('原订单编号', r.id),
           ])),
       _tradeSubjectCard(r.title, '原单版本 ${r.version} · ${tradeMoney(r.amount)}'),
       if (r.isBuyer(api.owner()) &&
@@ -1008,7 +1003,7 @@ class _TradeDetailState extends State<_TradeDetail> {
         marketplaceFacts(r.quote['marketplace_finance']),
       if (r.quote['commercial'] != null)
         tradeSection('关联商业约定', [
-          tradeFact('接单约定编号', r.quote['commercial']['offer_id']),
+          tradeReference('接单约定编号', r.quote['commercial']['offer_id']),
           gigCommissionFacts(gigMap(r.quote['commercial']['commission']),
               marketplace: r.quote['commercial']['marketplace_terms']),
           tradeButton(
@@ -1270,24 +1265,31 @@ class _TradeDetailState extends State<_TradeDetail> {
     final ready = canCollect(order) && installmentReady(order, installment['trigger']);
     final channel = order.quote['channel'];
     return [
-      if(!canCollect(order))appNotice('此订单不可新增平台付款。请返回原订单查看合同、既有款项和售后。'),
-      tradeHeading('确认付款', eyebrow: '${order.title} / 原订单付款节点', fontSize: 28),
+      if (!canCollect(order)) appNotice('当前订单不可新增平台付款。'),
+      tradeHeading(
+          canCollect(order)
+              ? '确认付款'
+              : '${installmentLabel(order, installment)}核对',
+          eyebrow: order.title,
+          fontSize: 28),
       Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(24),
-          margin: const EdgeInsets.only(bottom: 20),
+          padding: const EdgeInsets.all(16),
+          margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
               color: AccountTheme.surface,
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(15),
               border: Border.all(color: AccountTheme.border)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('本次节点金额',
                 style: TextStyle(fontSize: 14, color: AccountTheme.muted)),
             const SizedBox(height: 12),
-            Text(tradeMoney(installmentAmount(installment)),
-                key: const Key('trade-cashier-amount'),
-                style: const TextStyle(fontSize: 32,
-                    color: AccountTheme.accent, fontWeight: FontWeight.w700)),
+            // Money must remain one readable number, even at 320dp/2x text.
+            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+                child: Text(tradeMoney(installmentAmount(installment)),
+                    key: const Key('trade-cashier-amount'), maxLines: 1,
+                    style: const TextStyle(fontSize: 32,
+                        color: AccountTheme.accent, fontWeight: FontWeight.w700))),
             const SizedBox(height: 12),
             Text(installmentLabel(order, installment),
                 style: const TextStyle(fontSize: 14, color: AccountTheme.muted)),
@@ -1302,6 +1304,9 @@ class _TradeDetailState extends State<_TradeDetail> {
         tradeFact('当前订单记账净额', tradeMoney(financial['net_minor'])),
         appNotice('测试渠道的记账不代表真实资金到账；请核对原付款和退款记录的渠道、环境及回执。'),
         tradeFact('合同服务方', shortSupplyId(order.merchant)),
+        tradeButton(
+            '查看原合同', locked ? null : () => open(order.id, section: 'contract'),
+            outline: true),
       ]),
       Container(
           decoration: BoxDecoration(
@@ -1383,6 +1388,7 @@ class _TradeDetailState extends State<_TradeDetail> {
                   ? '查看本节点原付款'
                   : order.quote['channel'] == 'CUSTODY' && !isolatedCustodyCheckout
                       ? '托管消费尚未接通'
+                      : !canCollect(order) ? 'App 暂不可新增付款'
                       : canLaunchStockAlipay(order)
                           ? (alipayTrialEnabled ? '使用支付宝付款' : '使用支付宝沙箱付款')
                           : '建立本节点付款记录'));
@@ -1412,7 +1418,7 @@ class _TradeDetailState extends State<_TradeDetail> {
       if (r.quote['commercial'] != null)
         tradeSection('本版本商业条件与分成', [
           tradeFact('原订单版本', r.version),
-          tradeFact('接单约定编号', r.quote['commercial']['offer_id']),
+          tradeReference('接单约定编号', r.quote['commercial']['offer_id']),
           gigScopeFacts(gigMap(r.quote['commercial']['scope'])),
           gigCommissionFacts(gigMap(r.quote['commercial']['commission']),
               marketplace: r.quote['commercial']['marketplace_terms']),
@@ -1485,109 +1491,119 @@ class _TradeDetailState extends State<_TradeDetail> {
     final awaitingResult =
         ['SUBMITTING', 'PENDING', 'UNKNOWN', 'REVIEW_REQUIRED'].contains(r.status);
     return [
-        if (awaitingResult)
-          Container(
-            margin: const EdgeInsets.only(bottom: 18),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-                color: const Color(0xFF332E1B),
-                border: Border.all(color: const Color(0xFFE5C66B))),
-            child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('正在核对付款',
-                      style: TextStyle(color: Color(0xFFE5C66B),
-                          fontSize: 18, fontWeight: FontWeight.w700)),
-                  SizedBox(height: 8),
-                  Text('结果暂未确定。请保留原支付记录并查询原结果，不要再次支付。超时、按钮点击或渠道客户端返回都不能证明已到账。'),
-                ]),
-          ),
-        tradeBanner(
-            tradeStatuses[r.status]!,
+      if (awaitingResult)
+        Container(
+          margin: const EdgeInsets.only(bottom: 18),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+              color: const Color(0xFF332E1B),
+              border: Border.all(color: const Color(0xFFE5C66B))),
+          child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('正在核对付款',
+                    style: TextStyle(
+                        color: Color(0xFFE5C66B),
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700)),
+                SizedBox(height: 8),
+                Text('结果暂未确定。请保留原支付记录并查询原结果，不要再次支付。超时、按钮点击或渠道客户端返回都不能证明已到账。'),
+              ]),
+        ),
+      tradeBanner(
+          tradeStatuses[r.status]!,
+          r.status == 'SUCCEEDED'
+              ? r.data['environment'] == 'SANDBOX' &&
+                      r.data['app_id'] == 'SIMULATED_ONLY' &&
+                      r.data['merchant_id'] == 'SIMULATED_ONLY'
+                  ? '服务器已核实模拟收款，没有真实资金；仍须另行办理制作、签署和许可。'
+                  : r.data['environment'] == 'SANDBOX'
+                      ? '服务器已核实测试环境的渠道回执，不代表真实资金到账；仍须另行办理制作、签署和许可。'
+                      : '服务器已核实真实收款，仍须另行办理制作、签署和许可。'
+              : (alipaySandboxEnabled || alipayTrialEnabled) &&
+                      r.data['provider'] == 'ALIPAY'
+                  ? '请查询原付款，不重复发起。支付宝界面的返回不代表到账。'
+                  : '请先核对这笔付款，不要重复支付。客户端不能发起实际支付。',
+          icon: Icons.receipt_long_outlined),
+      _tradeReadPanel(r.status == 'SUCCEEDED' ? '本次已核实金额' : '本次原付款申请金额', [
+        FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(tradeMoney(r.amount),
+                maxLines: 1,
+                style: const TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.w700,
+                    color: AccountTheme.text))),
+        const Divider(),
+        if (r.orderId != null)
+          tradeReference('原订单', r.orderId!)
+        else
+          tradeFact('原订单', null),
+        tradeFact('付款节点', paymentStage ?? '原合同节点待核对'),
+        tradeReference('付款编号', r.id),
+      ]),
+      _tradeReadPanel('原付款渠道与环境', [
+        tradeFact('渠道', tradeChannel(r.data['provider'])),
+        tradeFact('环境', r.data['environment'] == 'SANDBOX' ? '测试环境' : '正式环境')
+      ]),
+      _tradeSubjectCard(r.title, '对应原付款记录 · ${shortSupplyId(r.id)}'),
+      _tradeReadPanel('原付款凭据', [
+        tradeReference('原付款编号', r.id),
+        tradeFact('节点标识', r.data['installment_key']),
+        if (r.data['transaction_id'] is String &&
+            (r.data['transaction_id'] as String).trim().isNotEmpty)
+          tradeReference('渠道交易编号', r.data['transaction_id'] as String),
+        const Text('此处为原记录字段，不是已开具的发票或可下载凭证。成功状态、渠道环境与许可条件仍分别核对。',
+            style: TextStyle(
+                fontSize: 12, color: AccountTheme.muted, height: 1.6)),
+      ]),
+      _tradeReadPanel('接下来', [
+        Text(
             r.status == 'SUCCEEDED'
-                ? r.data['environment'] == 'SANDBOX' &&
-                        r.data['app_id'] == 'SIMULATED_ONLY' &&
-                        r.data['merchant_id'] == 'SIMULATED_ONLY'
-                    ? '服务器已核实模拟收款，没有真实资金；仍须另行办理制作、签署和许可。'
-                    : r.data['environment'] == 'SANDBOX'
-                        ? '服务器已核实测试环境的渠道回执，不代表真实资金到账；仍须另行办理制作、签署和许可。'
-                        : '服务器已核实真实收款，仍须另行办理制作、签署和许可。'
-                : (alipaySandboxEnabled || alipayTrialEnabled) && r.data['provider'] == 'ALIPAY'
-                    ? '请查询原付款，不重复发起。支付宝界面的返回不代表到账。'
-                    : '请先核对这笔付款，不要重复支付。客户端不能发起实际支付。',
-            icon: Icons.receipt_long_outlined),
-        _tradeReadPanel(r.status == 'SUCCEEDED' ? '本次已核实金额' : '本次原付款申请金额', [
-          Text(tradeMoney(r.amount),
-              style: const TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w700,
-                  color: AccountTheme.text)),
-          const Divider(),
-          tradeFact('原订单', r.orderId),
-          tradeFact('付款节点', paymentStage ?? '原合同节点待核对'),
-          tradeFact('节点标识', r.data['installment_key']),
-          const Text('付款编号 · 保留原记录用于核对',
-              style: TextStyle(fontSize: 12, color: AccountTheme.muted)),
-          SelectableText(r.id, style: const TextStyle(fontSize: 12))
+                ? '返回原订单核对当前履约、签署和许可，不把付款成功当成所有办理步骤完成。'
+                : '先核对原付款结果。未知或待核对时不要重复支付，后续以原订单与服务器结果为准。',
+            style: const TextStyle(fontSize: 14, height: 1.6)),
+      ]),
+      if (r.data['provider'] == 'APPLE')
+        tradeSection('核对 Apple 交易', [
+          appNotice('请填写这笔真实付款的 Apple 交易编号；没有交易编号时请等待，不填写示例编号。'),
+          TextField(
+              controller: transaction,
+              maxLength: 128,
+              decoration: const InputDecoration(labelText: '真实 Apple 交易编号'))
         ]),
-        _tradeReadPanel('原付款渠道与环境', [
-          tradeFact('渠道', tradeChannel(r.data['provider'])),
-          tradeFact('环境', r.data['environment'] == 'SANDBOX' ? '测试环境' : '正式环境')
-        ]),
-        _tradeSubjectCard(r.title, '对应原付款记录 · ${shortSupplyId(r.id)}'),
-        _tradeReadPanel('原付款凭据', [
-          tradeFact('原付款编号', r.id),
-          if (r.data['transaction_id'] is String &&
-              (r.data['transaction_id'] as String).trim().isNotEmpty)
-            tradeFact('渠道交易编号', r.data['transaction_id']),
-          const Text('此处为原记录字段，不是已开具的发票或可下载凭证。成功状态、渠道环境与许可条件仍分别核对。',
-              style: TextStyle(fontSize: 12, color: AccountTheme.muted, height: 1.6)),
-        ]),
-        _tradeReadPanel('接下来', [
-          Text(r.status == 'SUCCEEDED'
-              ? '返回原订单核对当前履约、签署和许可，不把付款成功当成所有办理步骤完成。'
-              : '先核对原付款结果。未知或待核对时不要重复支付，后续以原订单与服务器结果为准。',
-              style: const TextStyle(fontSize: 14, height: 1.6)),
-        ]),
-        if (r.data['provider'] == 'APPLE')
-          tradeSection('核对 Apple 交易', [
-            appNotice('请填写这笔真实付款的 Apple 交易编号；没有交易编号时请等待，不填写示例编号。'),
-            TextField(
-                controller: transaction,
-                maxLength: 128,
-                decoration: const InputDecoration(labelText: '真实 Apple 交易编号'))
-          ]),
-        if (r.isBuyer(api.owner()))
-          tradeButton(
-              awaitingResult ? '查询原付款结果' : '核对这笔付款',
-              locked
-                  ? null
-                  : () => mutate(
-                      '核对原付款记录',
-                      '/api/v1/trade/payments/${r.id}/reconciliation',
-                      () => api.reconcile(r,
-                          transaction: transaction.text.trim()))),
-        if ((alipaySandboxEnabled || alipayTrialEnabled) && r.orderId != null)
-          tradeButton('返回原订单', locked ? null : () => open(r.orderId!),
-              outline: true),
-        if (r.refundable)
-          tradeButton(
-              '申请逐项退款',
-              locked
-                  ? null
-                  : () async {
-                      await Navigator.pushNamed(
-                          context, '/trade/refund?paymentId=${r.id}');
-                      if (mounted) load();
-                    },
-              outline: true),
-        if (r.status == 'CLOSED')
-          appNotice('原付款记录已关闭，但关闭状态本身不等于已证实未扣款。请回原订单核对金额和全部付款记录，勿据此重复支付。'),
-        if (awaitingResult || r.status == 'CLOSED')
-          tradeButton('帮助与反馈',
-              locked ? null : () => Navigator.pushNamed(context, '/help'),
-              outline: true),
-      ];
+      if (r.isBuyer(api.owner()))
+        tradeButton(
+            awaitingResult ? '查询原付款结果' : '核对这笔付款',
+            locked
+                ? null
+                : () => mutate(
+                    '核对原付款记录',
+                    '/api/v1/trade/payments/${r.id}/reconciliation',
+                    () => api.reconcile(r,
+                        transaction: transaction.text.trim()))),
+      if ((alipaySandboxEnabled || alipayTrialEnabled) && r.orderId != null)
+        tradeButton('返回原订单', locked ? null : () => open(r.orderId!),
+            outline: true),
+      if (r.refundable)
+        tradeButton(
+            '申请逐项退款',
+            locked
+                ? null
+                : () async {
+                    await Navigator.pushNamed(
+                        context, '/trade/refund?paymentId=${r.id}');
+                    if (mounted) load();
+                  },
+            outline: true),
+      if (r.status == 'CLOSED')
+        appNotice('原付款记录已关闭，但关闭状态本身不等于已证实未扣款。请回原订单核对金额和全部付款记录，勿据此重复支付。'),
+      if (awaitingResult || r.status == 'CLOSED')
+        tradeButton('帮助与反馈',
+            locked ? null : () => Navigator.pushNamed(context, '/help'),
+            outline: true),
+    ];
   }
   List<Widget> refundChannelFacts(TradeRecord r) {
     final proof = r.data['proof'];
@@ -1609,8 +1625,8 @@ class _TradeDetailState extends State<_TradeDetail> {
           appNotice('此笔为测试渠道记录，成功状态不代表真实资金到账。'),
         if (matched) ...[
           appNotice('服务器已核对渠道成功回执；摘要与当前退款编号、原付款及金额一致。'),
-          tradeFact('回执对应退款编号', r.id),
-          tradeFact('回执对应原付款编号', r.data['payment_id']),
+          tradeReference('回执对应退款编号', r.id),
+          tradeReference('回执对应原付款编号', r.data['payment_id'] as String),
           tradeFact('回执退款金额', tradeMoney(r.amount)),
           tradeFact('回执币种', r.data['currency']),
         ] else if (proof != null)
@@ -1632,8 +1648,8 @@ class _TradeDetailState extends State<_TradeDetail> {
                     : '申请、批准和执行均不代表已实际退款，最终以服务器核对为准。',
             icon: Icons.receipt_long_outlined),
         tradeSection('退款申请', [
-          tradeFact('退款编号', r.id),
-          tradeFact('原付款', r.data['payment_id']),
+          tradeReference('退款编号', r.id),
+          tradeReference('原付款', r.data['payment_id'] as String),
           tradeFact('金额', tradeMoney(r.amount), accent: true),
           for (final a in tradeRows(r.data['allocations']))
             tradeFact('明细 ${tradePaymentLineLabels[a['line_id']] ?? a['line_id']}',
@@ -1723,7 +1739,8 @@ class _TradeDetailState extends State<_TradeDetail> {
                         'PAYMENT' => r.status == 'SUCCEEDED'
                             ? r.data['environment'] == 'SANDBOX'
                                 ? '测试付款已核实' : '付款已核实'
-                            : '付款结果待核对',
+                            : r.status == 'CLOSED' ? '原付款已关闭'
+                            : r.status == 'FAILED' ? '付款未成功' : '付款结果待核对',
                         'REFUND' => '售后与退款',
                         _ => '保留原来的约定',
                       },
@@ -1776,37 +1793,37 @@ class _TradeDetailState extends State<_TradeDetail> {
                 ? OutlinedButton(
                     onPressed: locked ? null : () => open(linkedOrderId),
                     child: const Text('返回原订单与业务'))
-            : r?.kind == 'QUOTE' &&
-                    r!.status == 'ACCEPTED' &&
-                    linkedOrderId != null
-                ? FilledButton(
-                    onPressed: locked ? null : () => open(linkedOrderId),
-                    child: const Text('查看已形成订单'))
                 : r?.kind == 'QUOTE' &&
-                        r!.status == 'APPROVED' &&
-                        widget.customizationSourceCurrent != false &&
-                        r.isBuyer(api.owner())
+                        r!.status == 'ACCEPTED' &&
+                        linkedOrderId != null
                     ? FilledButton(
-                        onPressed: locked ||
-                                staleCoupon ||
-                                !DateTime.parse(r.data['expires_at'])
-                                    .isAfter(DateTime.now())
-                            ? null
-                            : () => mutate(
-                                    '确认本报价与原约定',
-                                    '/api/v1/trade/quotes/${r.id}/acceptance',
-                                    () => api.accept(r,
-                                        rewardSelection: rewardSelection),
-                                    facts: [
-                                      tradeFact(
-                                          '本单现金金额',
-                                          tradeMoney(effectiveQuote(
-                                              r)['total_minor'])),
-                                      if (rewardSelection != null)
-                                        tradeFact(
-                                            '权益抵扣',
-                                            tradeMoney(
-                                                effectiveQuote(r)['discount']
+                        onPressed: locked ? null : () => open(linkedOrderId),
+                        child: const Text('查看已形成订单'))
+                    : r?.kind == 'QUOTE' &&
+                            r!.status == 'APPROVED' &&
+                            widget.customizationSourceCurrent != false &&
+                            r.isBuyer(api.owner())
+                        ? FilledButton(
+                            onPressed: locked ||
+                                    staleCoupon ||
+                                    !DateTime.parse(r.data['expires_at'])
+                                        .isAfter(DateTime.now())
+                                ? null
+                                : () => mutate(
+                                        '确认本报价与原约定',
+                                        '/api/v1/trade/quotes/${r.id}/acceptance',
+                                        () => api.accept(r,
+                                            rewardSelection: rewardSelection),
+                                        facts: [
+                                          tradeFact(
+                                              '本单现金金额',
+                                              tradeMoney(effectiveQuote(
+                                                  r)['total_minor'])),
+                                          if (rewardSelection != null)
+                                            tradeFact(
+                                                '权益抵扣',
+                                                tradeMoney(effectiveQuote(
+                                                        r)['discount']
                                                     ['discount_minor'])),
                                       if (r.data['artist_service'] != null)
                                         ...tradeArtistFacts(

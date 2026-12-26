@@ -1,3 +1,14 @@
+# 当前 · V5.2 App UI 复刻候选（2026-12-26）
+
+- 12 月 27 日用户反馈纠错：Flow3 投稿方式、已选数字人与授权，以及试镜档期、剧本阅读/原中款合同、共创追加形象、现货出镜、艺人版本已按 Figma 代表状态实点后同步 Flutter。见[补充交接](../reviews/pm04/V52_FIGMA_FRONTEND_HANDOFF_20261226.md#2026-12-27--用户反馈后的交互修正)。完整 Flutter 1577 通过、1 原有跳过、0 失败；Dart 分析无 error/warning。继续原草稿 PR59，不改变原业务规则。
+
+- [V5.2 Figma 复刻与前端交接](../reviews/pm04/V52_FIGMA_FRONTEND_HANDOFF_20261226.md)：设计 103 项首轮原型实点，五栏及 116 个实际业务/状态场景使用隔离 fixture 在 390 宽、320 宽两倍字号验证。完整 Flutter 1566 通过、1 原有跳过；Dart 分析 0 error / warning。原 103 页 [实际渲染对应表](../reviews/pm04/V52_REAL_RENDER_SCOPE_20261226.csv) 为 102 直接代表、1 原契约限制已核验（S05 PAYMENT 无 FAILED）、0 待补代表页面。独立前端 UI 收口；远端 CI 与真实服务、实际设备、原 151 项正式验收分开。
+- 前端独立 UI 差量 [草稿 PR59](https://github.com/Bill-Billion/jingjing/pull/59) 分支 `ux/v52-figma-replica-20261226` 基于 PR57 `e1c6379d`；不改后端、运维、支付接口与原业务规则，不合并、不部署。
+
+---
+
+以下为历史记录。
+
 # 当前 · PM04 第三阶段前端集中候选（2026-12-03）
 
 - App、Flutter Web 与 Vue 的本地实施、验证、准确契约和剩余事项见 [PM04 第三阶段前端交接](../pm04/PM04_PHASE3_FRONTEND_HANDOFF_20261203.md)。

@@ -99,6 +99,58 @@ void main() {
     }
     session.dispose();
   });
+  testWidgets('追加形象继承已验证本人，但不复制第一形象授权', (tester) async {
+    final adapter = artists.artistAdapter(override: (r) {
+      if (r.path == '/api/v1/supply/records') {
+        return envelope({
+          'items': [supplyConsent()],
+          'next_cursor': null
+        });
+      }
+      return null;
+    });
+    final session =
+        (await tester.runAsync(() => artists.artistSession(adapter)))!;
+    final controllers = <TextEditingController>[];
+    TextEditingController create([String text = '']) {
+      final c = TextEditingController(text: text);
+      controllers.add(c);
+      return c;
+    }
+
+    final first = CocreationCastInput(create, initial: {
+      'person_id': artists.personKey,
+      'avatar_id': artists.avatarKey,
+      'supply_consent_id': invitedOrgId,
+      'look_version_id': artists.recordKey,
+      'artist_consent_ids': [artists.recordKey],
+    });
+    final second =
+        CocreationCastInput(create, initial: {'person_id': artists.personKey});
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+      body: SingleChildScrollView(
+          child: second.chooser(session,
+              enabled: true, changed: () {}, fixedPersonId: first.person.text)),
+    )));
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+    await tester.pumpAndSettle();
+    expect(second.selectedPerson?.id, artists.personKey);
+    expect(second.person.text, first.person.text);
+    expect(second.avatar.text, isEmpty);
+    expect(second.consents.text, isEmpty);
+    expect(second.supplyConsent.text, isEmpty);
+    expect(second.look.text, isEmpty);
+    expect(first.look.text, artists.recordKey);
+    expect(find.text('本人测试艺人 · 版本1'), findsNothing);
+    expect(find.text('本人测试艺人'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    for (final c in controllers) {
+      c.dispose();
+    }
+    session.dispose();
+  });
   test('本人形象逐项引用，声音可空，不能超两份或重复脸声授权', () {
     final controllers = <TextEditingController>[];
     TextEditingController create([String text = '']) {

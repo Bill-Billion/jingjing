@@ -396,12 +396,10 @@ class _CocreationState extends CommunityPageState<_Cocreation> {
               if (kind == 'snippets') ...[
                 communityFact('片段说明', communityMap(r['data'])['note']),
                 communityFact('本份记录版本', r['object_version']),
-                communityFact('绑定成片版本',
-                    communityMap(r['data'])['final_version_id']),
-                communityFact('片段所属真人',
-                    communityMap(r['data'])['person_id']),
-                communityFact('原参与记录',
-                    communityMap(r['data'])['member_id']),
+                for (final reference in [('绑定成片版本', 'final_version_id'), ('片段所属真人', 'person_id'), ('原参与记录', 'member_id')])
+                  if (communityMap(r['data'])[reference.$2] is String)
+                    tradeReference(reference.$1, communityMap(r['data'])[reference.$2] as String)
+                  else communityFact(reference.$1, null),
                 communityFact('本份已记录的分享选择',
                     communityMap(r['data'])['sharing_allowed'] == true
                         ? '原参与时同意分享'
@@ -587,7 +585,7 @@ class _CocreationState extends CommunityPageState<_Cocreation> {
         ]
       : [
           communityHeading('发起多人共创', '选择自己的已提交故事，确认本次承制方与规则。建房后再逐人邀请。'),
-          cocreationGuide('从一个故事开始',
+          cocreationGuide('共创办理',
               '选择故事 → 核对承制方与条款 → 保存房间。邀请、本人参加与授权在建房后分别办理，建房不产生费用。'),
           communitySelect(
               '本人已提交故事',
@@ -703,8 +701,7 @@ class _CocreationState extends CommunityPageState<_Cocreation> {
         eligible = count['eligible_count'],
         benefitRemaining = count['benefit_remaining'];
     return [
-      tradeHeading('一起完成这部戏',
-          eyebrow: '共创计划 / 每人独立确认', fontSize: 28),
+      tradeHeading('共创计划', fontSize: 28),
       Container(
           padding: const EdgeInsets.all(20),
           margin: const EdgeInsets.only(bottom: 20),
@@ -785,7 +782,7 @@ class _CocreationState extends CommunityPageState<_Cocreation> {
       if (ownMembers.any((m) => m['parent_id'] == r['id']))
         cocreationSection('本人的参加记录', [
           for (final m in ownMembers.where((m) => m['parent_id'] == r['id']))
-            tradeButton('查看我的参加资料 · ${m['id']}',
+            tradeButton('查看我的参加资料 · ${communityShort(m['id'])}',
                 enabled ? () => open('member', m['id']) : null, outline: true),
         ]),
       if (actions.contains('INVITE'))
@@ -989,6 +986,26 @@ class _CocreationState extends CommunityPageState<_Cocreation> {
         cocreationSection('本人形象 ${i + 1}', [
           c.chooser(session,
               enabled: enabled && canEdit,
+              fixedPersonId: i == 0 ? null : casts.first.person.text,
+              beforePersonChange: i != 0
+                  ? null
+                  : (next) async {
+                      if (casts.length <= 1) return true;
+                      final epoch = session.epoch, party = session.partyId;
+                      final accepted = await tradeConfirm(context, '更换本人档案？',
+                          [const Text('更换后将清空其他形象的选择，需重新核对本人素材与授权。')],
+                          backLabel: '保留当前档案', confirmLabel: '继续更换');
+                      if (!mounted ||
+                          !accepted ||
+                          epoch != session.epoch ||
+                          party != session.partyId) return false;
+                      setState(() {
+                        casts.removeRange(1, casts.length);
+                        materials = [];
+                        agreed = false;
+                      });
+                      return true;
+                    },
               changed: () => setState(() {
                     if (participationCastSignature() != castBefore) agreed = false;
                     final id = casts.first.person.text;
@@ -1013,11 +1030,12 @@ class _CocreationState extends CommunityPageState<_Cocreation> {
       if (casts.length < 4)
         tradeButton(
             '增加本人另一形象',
-            enabled && canEdit
+            enabled && canEdit && materialReady
                 ? () => setState(() {
-                    casts.add(CocreationCastInput(field));
-                    agreed = false;
-                  })
+                      casts.add(CocreationCastInput(field,
+                          initial: {'person_id': casts.first.person.text}));
+                      agreed = false;
+                    })
                 : null,
             outline: true),
       Padding(

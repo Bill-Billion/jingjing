@@ -47,10 +47,6 @@ class StockPurchaseSummary extends StatelessWidget {
         const SizedBox(height: 12),
         Text(nextStep, style: const TextStyle(fontSize: 14, height: 1.6)),
         const SizedBox(height: 12),
-        const Text('订单识别号 · 可复制给运营核对同一记录',
-            style: TextStyle(color: AccountTheme.muted, fontSize: 12)),
-        const SizedBox(height: 6),
-        SelectableText(purchase.orderId,
-            style: const TextStyle(fontSize: 12, color: AccountTheme.text)),
+        tradeReference('原订单编号', purchase.orderId),
       ]);
 }

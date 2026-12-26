@@ -14,7 +14,8 @@ const tradeKinds = {
   'SPEC': '服务规格'
 };
 
-const tradePaymentLineLabels = {'stock': '现货影片'};
+// Display labels only; original line identifiers remain unchanged in requests.
+const tradePaymentLineLabels = {'stock': '现货影片', 'production': '制作费用'};
 
 /// Labels apply only to transaction snapshots. Arbitrary business-defined
 /// fields still display verbatim, and values are never rewritten.

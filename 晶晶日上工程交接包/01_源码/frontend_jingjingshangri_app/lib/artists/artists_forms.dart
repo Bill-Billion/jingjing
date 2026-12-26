@@ -198,6 +198,7 @@ class _ArtistFormState extends State<_ArtistForm> {
       return false;
     }
   }
+
   bool get locked =>
       busy || fileBusy || portraitBusy || pending != null || unresolvedFile;
   bool get enabled => !locked && !conflict && allowed;
@@ -216,11 +217,11 @@ class _ArtistFormState extends State<_ArtistForm> {
         !self) {
       return false;
     }
-    if (mode == 'AVATAR' &&
-        !actions.contains('MANAGE_AVATARS')) {
+    if (mode == 'AVATAR' && !actions.contains('MANAGE_AVATARS')) {
       return false;
     }
-    if (mode == 'VARIANT' && !actions.contains('MANAGE_MATERIALS')) return false;
+    if (mode == 'VARIANT' && !actions.contains('MANAGE_MATERIALS'))
+      return false;
     if (mode == 'LISTING' && !actions.contains('SUBMIT_LISTING')) return false;
     if ([
           'AVATAR',
@@ -285,6 +286,9 @@ class _ArtistFormState extends State<_ArtistForm> {
             a = await api.actions(d);
         detail = d;
         actions = a;
+        if (mode == 'VARIANT' && avatar == null && d.avatars.length == 1) {
+          avatar = d.avatars.single.id;
+        }
         if (widget.avatarId != null) {
           artistRequire(d.avatars.any((v) => v.id == widget.avatarId));
         }
@@ -362,8 +366,11 @@ class _ArtistFormState extends State<_ArtistForm> {
   Future<void> readListingChoices() async {
     final person = detail?.person, chosenAvatar = avatar;
     final chosenConsent = self ? consent : controller('consent').text.trim();
-    if (!enabled || person == null || chosenAvatar == null ||
-        chosenConsent == null || chosenConsent.isEmpty) {
+    if (!enabled ||
+        person == null ||
+        chosenAvatar == null ||
+        chosenConsent == null ||
+        chosenConsent.isEmpty) {
       return;
     }
     final scoped = Phase3Api(widget.session);
@@ -378,8 +385,10 @@ class _ArtistFormState extends State<_ArtistForm> {
     try {
       final grant = await api.record(person.id, phase3Id(chosenConsent));
       final now = DateTime.now();
-      if (grant.kind != 'CONSENT' || grant.status != 'APPROVED' ||
-          grant.avatarId != chosenAvatar || grant.data['grantee_party_id'] != person.owner ||
+      if (grant.kind != 'CONSENT' ||
+          grant.status != 'APPROVED' ||
+          grant.avatarId != chosenAvatar ||
+          grant.data['grantee_party_id'] != person.owner ||
           !(grant.data['features'] as List).contains('FACE') ||
           !(grant.data['purposes'] as List).contains('PUBLIC_DISPLAY') ||
           DateTime.parse(grant.data['valid_from']).isAfter(now) ||
@@ -390,7 +399,8 @@ class _ArtistFormState extends State<_ArtistForm> {
       final candidates = <String, ({String label, bool generated})>{};
       String? cursor;
       do {
-        final page = await scoped.read('$endpoint/card-imports', cursor: cursor);
+        final page =
+            await scoped.read('$endpoint/card-imports', cursor: cursor);
         for (final card in (page['items'] as List).map(phase3Map)) {
           if (card['status'] != 'APPROVED') continue;
           final material = phase3Map(card['material']);
@@ -409,21 +419,26 @@ class _ArtistFormState extends State<_ArtistForm> {
         cursor = next;
       } while (cursor != null);
       final portraits = await scoped.read('$endpoint/portraits');
-      if (portraits['status'] == 'DELIVERED' && portraits['person_id'] == person.id &&
+      if (portraits['status'] == 'DELIVERED' &&
+          portraits['person_id'] == person.id &&
           portraits['avatar_id'] == chosenAvatar) {
         for (final slot in (portraits['slots'] as List).map(phase3Map)) {
           final title = phase3Positions[slot['position']];
           final id = slot['candidate_asset_id'];
-          if (slot['state'] != 'APPROVED' || id is! String || title == null) continue;
-          final suggested = id == portraits['suggested_cover_asset_id'] ? '（私有建议封面）' : '';
-          candidates[id] = (label: 'AI 定妆照原图 · $title$suggested', generated: true);
+          if (slot['state'] != 'APPROVED' || id is! String || title == null)
+            continue;
+          final suggested =
+              id == portraits['suggested_cover_asset_id'] ? '（私有建议封面）' : '';
+          candidates[id] =
+              (label: 'AI 定妆照原图 · $title$suggested', generated: true);
         }
       }
       for (final id in candidates.keys.toList()) {
         if (!mounted || ticket != portraitRead || !scoped.current) return;
         try {
           final asset = await api.asset(id, person, purpose: 'AVATAR_MATERIAL');
-          if (!const ['image/jpeg', 'image/png', 'video/mp4'].contains(asset['media_type']) ||
+          if (!const ['image/jpeg', 'image/png', 'video/mp4']
+                  .contains(asset['media_type']) ||
               (asset['byte_size'] as int) > 8 * 1024 * 1024) {
             candidates.remove(id);
           }
@@ -652,7 +667,7 @@ class _ArtistFormState extends State<_ArtistForm> {
             'display_name': input('name', '版本名称'),
             'material_asset_ids': materials,
             'consent_id': self
-                ? chosen(consent, '有效本人同意')
+                ? chosen(variantConsentId, '有效本人同意')
                 : idInput('consent', '本人提供的同意记录')
           }
         };
@@ -674,7 +689,8 @@ class _ArtistFormState extends State<_ArtistForm> {
         if (materials.isEmpty) throw const FormatException('请选择最多六份指定公开预览。');
         if (materials.length > 6) throw const FormatException('公开预览最多六份。');
         if (materials.any(importedListingFiles.containsKey) &&
-            listingChoicesConsent != (self ? consent : controller('consent').text.trim())) {
+            listingChoicesConsent !=
+                (self ? consent : controller('consent').text.trim())) {
           throw const FormatException('公开同意已变更，请重新核对已选展示材料。');
         }
         if (primaryPortrait != null &&
@@ -684,7 +700,8 @@ class _ArtistFormState extends State<_ArtistForm> {
         }
         final tags = parts('tags', '标签');
         const aiTag = 'AI 生成定妆照';
-        if (materials.any((id) => importedListingFiles[id] == true) && !tags.contains(aiTag)) {
+        if (materials.any((id) => importedListingFiles[id] == true) &&
+            !tags.contains(aiTag)) {
           tags.add(aiTag);
         }
         if (tags.length > 15) throw const FormatException('公开标签最多十五个。');
@@ -838,7 +855,8 @@ class _ArtistFormState extends State<_ArtistForm> {
     setState(() => readingGrantee = true);
     try {
       final name = await consentGranteeName(id);
-      if (!mounted || epoch != widget.session.epoch ||
+      if (!mounted ||
+          epoch != widget.session.epoch ||
           controller('grantee').text.trim() != id) return;
       setState(() {
         verifiedGranteeId = id;
@@ -854,7 +872,11 @@ class _ArtistFormState extends State<_ArtistForm> {
       builder: (context, value, _) {
         final id = value.text.trim();
         final own = id.isNotEmpty && id == detail?.person.owner;
-        final name = own ? '本人' : id == verifiedGranteeId ? verifiedGranteeName : null;
+        final name = own
+            ? '本人'
+            : id == verifiedGranteeId
+                ? verifiedGranteeName
+                : null;
         return Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
           Text(name == null ? '使用方名称待核验，请核对完整编号。' : '使用方 · $name'),
           if (!own && artistId(id))
@@ -869,7 +891,9 @@ class _ArtistFormState extends State<_ArtistForm> {
     if (id == detail?.person.owner) return '本人';
     for (final entry in session.parties) {
       final party = entry['party'];
-      if (party is Map && party['id'] == id && party['display_name'] is String) {
+      if (party is Map &&
+          party['id'] == id &&
+          party['display_name'] is String) {
         return party['display_name'];
       }
     }
@@ -885,7 +909,8 @@ class _ArtistFormState extends State<_ArtistForm> {
       final gigApi = GigApi(session);
       final relations = await gigApi.all('RELATION');
       for (final relation in relations) {
-        if (relation.owner == id && relation.counterparty == detail?.person.owner) {
+        if (relation.owner == id &&
+            relation.counterparty == detail?.person.owner) {
           return (await gigApi.relationNames(relation))[id];
         }
       }
@@ -895,15 +920,16 @@ class _ArtistFormState extends State<_ArtistForm> {
     return null;
   }
 
-  List<Widget> consentFacts(
-      Map<String, dynamic> data, String? granteeName, {required bool retry}) {
+  List<Widget> consentFacts(Map<String, dynamic> data, String? granteeName,
+      {required bool retry}) {
     final consent = artistMap(data['consent']);
     final grantee = consent['grantee_party_id'] as String;
     final features = artistStrings(consent['features']);
     final purposes = artistStrings(consent['purposes']);
     final uses = artistStrings(consent['stock_commercial_uses'] ?? []);
     final territories = artistStrings(consent['territories']);
-    final selected = detail?.avatars.where((item) => item.id == data['avatar_id'])
+    final selected = detail?.avatars
+        .where((item) => item.id == data['avatar_id'])
         .firstOrNull;
     final excluded = [
       if (!features.contains('VOICE')) '声音使用',
@@ -913,20 +939,23 @@ class _ArtistFormState extends State<_ArtistForm> {
       Text(retry ? '继续提交同一份授权，保留之前选定的范围。' : '提交后进入审核。请先确认下面的授权范围。'),
       tradeFact('授权人', detail == null ? '本人' : '本人 · ${detail!.person.name}'),
       tradeFact('授权形象', selected?.name ?? '原选定的数字人（名称暂不可读）'),
-      tradeFact('使用方', granteeName ?? '名称暂不可读 · 尾号 ${grantee.substring(grantee.length - 4)}'),
-      if (granteeName == null)
-        const Text('可返回检查使用方，或展开详情核对完整编号。'),
+      tradeFact(
+          '使用方',
+          granteeName ??
+              '名称暂不可读 · 尾号 ${grantee.substring(grantee.length - 4)}'),
+      if (granteeName == null) const Text('可返回检查使用方，或展开详情核对完整编号。'),
       tradeFact('授权内容', features.map((v) => artistFeatures[v] ?? v).join('、')),
       tradeFact('使用用途', purposes.map((v) => artistPurposes[v] ?? v).join('、')),
       if (uses.isNotEmpty)
         tradeFact('商用范围', uses.map((v) => commercialUses[v] ?? v).join('、')),
-      tradeFact('使用地区', territories
-          .map((v) => v == 'WORLDWIDE' ? '全球' : licenseCountries[v] ?? v)
-          .join('、')),
+      tradeFact(
+          '使用地区',
+          territories
+              .map((v) => v == 'WORLDWIDE' ? '全球' : licenseCountries[v] ?? v)
+              .join('、')),
       tradeFact('开始时间', zonedTradeDate(consent['valid_from'])),
       tradeFact('截止时间', zonedTradeDate(consent['valid_until'])),
-      if (excluded.isNotEmpty)
-        Text('本次授权不包含${excluded.join('或')}。'),
+      if (excluded.isNotEmpty) Text('本次授权不包含${excluded.join('或')}。'),
       const Text('提交后可在授权记录中查看进度及撤回。'),
       ExpansionTile(
         title: const Text('查看完整授权内容'),
@@ -954,7 +983,8 @@ class _ArtistFormState extends State<_ArtistForm> {
       } finally {
         if (mounted) setState(() => busy = false);
       }
-      if (!mounted || epoch != widget.session.epoch ||
+      if (!mounted ||
+          epoch != widget.session.epoch ||
           party != widget.session.partyId) {
         return;
       }
@@ -967,29 +997,52 @@ class _ArtistFormState extends State<_ArtistForm> {
             backLabel: '返回修改',
             confirmLabel: retry ? '继续提交' : '确认并提交',
           )
-        : await tradeConfirm(context, retry ? '恢复上次艺人操作' :
-            mode == 'AVATAR' ? '确认建立数字人档案' : '确认这次办理内容', [
-      if (mode == 'AVATAR') tradeFact('数字人名称', data['display_name']),
-      if (detail != null) tradeFact('真人本人', detail!.person.name),
-      tradeFact('办事身份', widget.session.party?['display_name']),
-      if (mode == 'SERVICE' && freeOffer != null)
-        const Text('本次免费申请无需付款；人工创建结果另行核对。'),
-      if (mode == 'SERVICE' &&
-          services?.offers
-                  .where((r) => r['spec_id'] == offer)
-                  .firstOrNull?['specification']['service']['failure_policy'] ==
-              'REVIEW_FEE_NON_REFUNDABLE')
-        const Text('10元为一次人工审核费，不支持常规退款，付款不代表通过。'),
-      if (mode == 'AVATAR')
-        const Text('基础建档和托管免费。建档不会生成模型或公开形象，后续使用仍需本人授权。')
-      else
-        const Text('本次仅提交所列事项，付款、审核批准、公开展示和长期模型分别核对。'),
-      ExpansionTile(
-          title: const Text('核对本次完整提交内容'),
-          children: [ContractText(value: data)]),
-    ]);
-    if (!accepted || !mounted || busy ||
-        epoch != widget.session.epoch || party != widget.session.partyId) {
+        : await tradeConfirm(
+            context,
+            retry
+                ? '恢复上次艺人操作'
+                : mode == 'AVATAR'
+                    ? '确认建立数字人档案'
+                    : '确认这次办理内容',
+            [
+                if (mode == 'AVATAR') tradeFact('数字人名称', data['display_name']),
+                if (mode == 'VARIANT' && !retry) ...[
+                  tradeFact(
+                      '数字人',
+                      detail?.avatars
+                          .where((a) => a.id == avatar)
+                          .firstOrNull
+                          ?.name),
+                  tradeFact('版本类型', variantKind == 'VOICE' ? '声音版本' : '造型版本'),
+                  tradeFact('版本名称', data['variant']['display_name']),
+                  tradeFact('用途', '私人存档'),
+                  tradeFact('已选材料',
+                      '${(data['variant']['material_asset_ids'] as List).length} 份'),
+                ],
+                if (detail != null) tradeFact('真人本人', detail!.person.name),
+                tradeFact('办事身份', widget.session.party?['display_name']),
+                if (mode == 'SERVICE' && freeOffer != null)
+                  const Text('本次免费申请无需付款；人工创建结果另行核对。'),
+                if (mode == 'SERVICE' &&
+                    services?.offers
+                                .where((r) => r['spec_id'] == offer)
+                                .firstOrNull?['specification']['service']
+                            ['failure_policy'] ==
+                        'REVIEW_FEE_NON_REFUNDABLE')
+                  const Text('10元为一次人工审核费，不支持常规退款，付款不代表通过。'),
+                if (mode == 'AVATAR')
+                  const Text('基础建档和托管免费。建档不会生成模型或公开形象，后续使用仍需本人授权。')
+                else
+                  const Text('本次仅提交所列事项，付款、审核批准、公开展示和长期模型分别核对。'),
+                ExpansionTile(
+                    title: const Text('核对本次完整提交内容'),
+                    children: [ContractText(value: data)]),
+              ]);
+    if (!accepted ||
+        !mounted ||
+        busy ||
+        epoch != widget.session.epoch ||
+        party != widget.session.partyId) {
       return;
     }
     setState(() {
@@ -1065,13 +1118,15 @@ class _ArtistFormState extends State<_ArtistForm> {
               maxLength: max,
               minLines: lines,
               maxLines: lines + 3,
-              onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+              onTapOutside: (_) =>
+                  FocusManager.instance.primaryFocus?.unfocus(),
               decoration: InputDecoration(
                   labelText: '$label${required ? ' · 必填' : ''}',
                   hintText: hint),
               onChanged: (_) => change(() {
                     if (key == 'existingMaterials') clearPortrait();
-                    if (key == 'consent' && mode == 'LISTING') clearListingChoices();
+                    if (key == 'consent' && mode == 'LISTING')
+                      clearListingChoices();
                   })));
   Widget date(String key, String label, {String? hint}) => Padding(
       padding: const EdgeInsets.only(bottom: 18),
@@ -1089,7 +1144,8 @@ class _ArtistFormState extends State<_ArtistForm> {
       Padding(
           padding: const EdgeInsets.only(bottom: 18),
           child: DropdownButtonFormField<String>(
-              key: ValueKey('${key ?? 'artist-select-$label'}:$value:${options.map((o) => o.$1).join(',')}'),
+              key: ValueKey(
+                  '${key ?? 'artist-select-$label'}:$value:${options.map((o) => o.$1).join(',')}'),
               initialValue: options.any((o) => o.$1 == value) ? value : null,
               isExpanded: true,
               isDense: false,
@@ -1131,8 +1187,11 @@ class _ArtistFormState extends State<_ArtistForm> {
           person: detail!.person,
           purpose: purpose,
           ids: files,
-          allowedMediaTypes: mode != 'VARIANT' ? null : variantKind == 'LOOK'
-              ? const ['image/jpeg', 'image/png'] : const ['audio/wav', 'audio/mpeg'],
+          allowedMediaTypes: mode != 'VARIANT'
+              ? null
+              : variantKind == 'LOOK'
+                  ? const ['image/jpeg', 'image/png']
+                  : const ['audio/wav', 'audio/mpeg'],
           controlsBusy: fileBusy,
           enabled: !busy &&
               pending == null &&
@@ -1194,25 +1253,174 @@ class _ArtistFormState extends State<_ArtistForm> {
           DateTime.parse(r.data['valid_from']).isBefore(DateTime.now()) &&
           DateTime.parse(r.data['valid_until']).isAfter(DateTime.now()))
       .toList();
-  Widget consentInput() => self
-      ? select(
-          '本人已批准且有效的同意',
-          consent,
+  String? get variantConsentId {
+    final eligible = consentOptions;
+    if (eligible.any((r) => r.id == consent)) return consent;
+    return eligible.length == 1 ? eligible.single.id : null;
+  }
+
+  String consentLabel(ArtistRecord r) =>
+      '${artistNames(r.data['features'], artistFeatures)} · '
+      '${artistNames(r.data['purposes'], artistPurposes)}\n'
+      '有效期：${artistWhen(r.data['valid_from'])} 至 ${artistWhen(r.data['valid_until'])}';
+
+  Future<void> variantSelection({String? nextKind, String? nextAvatar}) async {
+    if (!enabled ||
+        (nextKind != null && nextKind == variantKind) ||
+        (nextAvatar != null && nextAvatar == avatar)) return;
+    final epoch = widget.session.epoch, party = widget.session.partyId;
+    final hasReferences = files.isNotEmpty ||
+        previous != null ||
+        consent != null ||
+        controller('existingMaterials').text.isNotEmpty;
+    if (hasReferences &&
+        !await tradeConfirm(
+            context, '更换本次版本？', [const Text('更换后需要重新核对材料、前一版本和授权。版本名称保留。')],
+            backLabel: '保留当前版本', confirmLabel: '继续更换')) return;
+    if (!mounted ||
+        !enabled ||
+        epoch != widget.session.epoch ||
+        party != widget.session.partyId) return;
+    change(() {
+      if (nextKind != null) variantKind = nextKind;
+      if (nextAvatar != null) avatar = nextAvatar;
+      previous = null;
+      consent = null;
+      files = [];
+      controller('existingMaterials').clear();
+      controller('consent').clear();
+    });
+  }
+
+  Widget variantAvatarInput() {
+    final current = detail?.avatars.where((a) => a.id == avatar).firstOrNull;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      minTileHeight: 52,
+      title: Text(current?.name ?? '选择数字人',
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+      subtitle: Text(detail?.person.name ?? ''),
+      trailing: const Text('更换 ›'),
+      onTap: !enabled
+          ? null
+          : () async {
+              final epoch = widget.session.epoch,
+                  party = widget.session.partyId;
+              final selected = await showModalBottomSheet<String>(
+                context: context,
+                backgroundColor: AccountTheme.surface,
+                builder: (c) => AccountTheme(
+                    child: SafeArea(
+                        child: ListView(shrinkWrap: true, children: [
+                  for (final a in detail?.avatars ?? <ArtistAvatar>[])
+                    ListTile(
+                        minTileHeight: 52,
+                        title: Text(a.name),
+                        selected: a.id == avatar,
+                        onTap: () => Navigator.pop(c, a.id)),
+                ]))),
+              );
+              if (mounted &&
+                  selected != null &&
+                  epoch == widget.session.epoch &&
+                  party == widget.session.partyId)
+                await variantSelection(nextAvatar: selected);
+            },
+    );
+  }
+
+  Widget variantConsentInput() {
+    if (!self) return text('consent', '本人提供的有效同意记录编号', max: 36);
+    final options = consentOptions;
+    if (options.isEmpty)
+      return tradeSection('用途授权', [
+        Text(variantKind == 'VOICE' ? '暂无声音授权' : '暂无形象授权'),
+        if (avatar != null)
+          tradeButton(
+              '办理本人同意',
+              enabled
+                  ? () async {
+                      final epoch = widget.session.epoch,
+                          party = widget.session.partyId;
+                      await Navigator.pushNamed(
+                          context,
+                          artistFormRoute('CONSENT',
+                              personId: detail!.person.id, avatarId: avatar));
+                      if (!mounted ||
+                          epoch != widget.session.epoch ||
+                          party != widget.session.partyId) return;
+                      setState(() => busy = true);
+                      try {
+                        final fresh =
+                            await api.allRecords(detail!.person.id, 'CONSENT');
+                        if (mounted &&
+                            epoch == widget.session.epoch &&
+                            party == widget.session.partyId) {
+                          setState(() {
+                            consents
+                              ..clear()
+                              ..addAll(fresh);
+                            if (!consentOptions.any((r) => r.id == consent))
+                              consent = null;
+                          });
+                        }
+                      } on AccountError catch (e) {
+                        if (mounted) setState(() => error = artistError(e));
+                      } finally {
+                        if (mounted) setState(() => busy = false);
+                      }
+                    }
+                  : null,
+              outline: true),
+      ]);
+    if (options.length > 1) {
+      return select(
+          '选择用途授权',
+          variantConsentId,
           [
-            for (final r in consentOptions)
-              (
-                r.id,
-                '${shortSupplyId(r.id)} · ${artistNames(r.data['features'], artistFeatures)}'
-              )
+            for (final r in options) (r.id, consentLabel(r)),
           ],
-          (v) {
-            consent = v;
-            if (mode == 'LISTING' && (listingOptionsRead || importedListingFiles.isNotEmpty)) {
-              clearListingChoices();
-              clearPortrait();
-              scheduleMicrotask(readPortraitOptions);
-            }
-          })
+          (v) => consent = v);
+    }
+    final r = options.single;
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      title: const Text('用途授权'),
+      subtitle: const Text('已选 · 本人私人存档'),
+      children: [
+        tradeFact('授权对象',
+            detail?.avatars.where((a) => a.id == avatar).firstOrNull?.name),
+        tradeFact('接收方', '本人 · ${detail?.person.name ?? ''}'),
+        tradeFact('授权内容', artistNames(r.data['features'], artistFeatures)),
+        tradeFact('用途', artistNames(r.data['purposes'], artistPurposes)),
+        tradeFact(
+            '地区',
+            (r.data['territories'] as List)
+                .map((v) => licenseCountries[v] ?? v)
+                .join('、')),
+        tradeFact('有效期',
+            '${artistWhen(r.data['valid_from'])} 至 ${artistWhen(r.data['valid_until'])}'),
+        SelectableText(r.data['terms']),
+      ],
+    );
+  }
+
+  Widget consentInput() => self
+      ? select('本人已批准且有效的同意', consent, [
+          for (final r in consentOptions)
+            (
+              r.id,
+              '${shortSupplyId(r.id)} · ${artistNames(r.data['features'], artistFeatures)}'
+            )
+        ], (v) {
+          consent = v;
+          if (mode == 'LISTING' &&
+              (listingOptionsRead || importedListingFiles.isNotEmpty)) {
+            clearListingChoices();
+            clearPortrait();
+            scheduleMicrotask(readPortraitOptions);
+          }
+        })
       : text('consent', '本人提供的有效同意记录编号', max: 36);
   List<Widget> inputs() {
     switch (mode) {
@@ -1233,7 +1441,8 @@ class _ArtistFormState extends State<_ArtistForm> {
                 style: TextStyle(fontSize: 13, height: 1.6)),
             const SizedBox(height: 12),
             const Text('这里没有上传材料或保存业务草稿。提交不会即时生成长期模型，不产生训练或托管费用；真实交付另行核对。',
-                style: TextStyle(fontSize: 12, height: 1.6, color: AccountTheme.muted)),
+                style: TextStyle(
+                    fontSize: 12, height: 1.6, color: AccountTheme.muted)),
           ])
         ];
       case 'IDENTITY':
@@ -1249,15 +1458,22 @@ class _ArtistFormState extends State<_ArtistForm> {
           Container(
               padding: const EdgeInsets.all(18),
               margin: const EdgeInsets.only(bottom: 20),
-              decoration: BoxDecoration(color: const Color(0xFF202320),
+              decoration: BoxDecoration(
+                  color: const Color(0xFF202320),
                   borderRadius: BorderRadius.circular(16)),
-              child: const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('本人肖像、声音与明确用途',
-                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-                SizedBox(height: 12),
-                Text('亲友须由权利人本人确认；企业代表权不是个人肖像授权。未成年人流程暂未开放。',
-                    style: TextStyle(color: Color(0xFFDDDFDA), height: 1.6)),
-              ])),
+              child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('本人肖像、声音与明确用途',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700)),
+                    SizedBox(height: 12),
+                    Text('亲友须由权利人本人确认；企业代表权不是个人肖像授权。未成年人流程暂未开放。',
+                        style:
+                            TextStyle(color: Color(0xFFDDDFDA), height: 1.6)),
+                  ])),
           avatarInput(),
           tradeSection('授权对象与用途', [
             choices(artistFeatures, features),
@@ -1275,7 +1491,8 @@ class _ArtistFormState extends State<_ArtistForm> {
           text('terms', '本人同意条款', lines: 3, max: 8000),
           tradeSection('上传授权材料', [
             const Text('保存材料不代表已核验或可公开使用；脸部、声音、用途和期限须分别取得本人同意。',
-                style: TextStyle(fontSize: 12, color: AccountTheme.muted, height: 1.5)),
+                style: TextStyle(
+                    fontSize: 12, color: AccountTheme.muted, height: 1.5)),
             const SizedBox(height: 12),
             fileInput()
           ])
@@ -1308,14 +1525,19 @@ class _ArtistFormState extends State<_ArtistForm> {
         ];
       case 'VARIANT':
         return [
-          avatarInput(),
-          select(
-              '版本类型', variantKind, const [('LOOK', '造型版本'), ('VOICE', '声音版本')],
-              (v) {
-            variantKind = v!;
-            previous = null;
-            consent = null;
-          }),
+          variantAvatarInput(),
+          Wrap(spacing: 12, runSpacing: 8, children: [
+            for (final item in const [('LOOK', '造型版本'), ('VOICE', '声音版本')])
+              ChoiceChip(
+                  label: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(item.$2)),
+                  selected: variantKind == item.$1,
+                  onSelected: enabled
+                      ? (_) => variantSelection(nextKind: item.$1)
+                      : null),
+          ]),
+          const SizedBox(height: 16),
           text('name', '版本名称'),
           select(
               '承接哪一版',
@@ -1327,7 +1549,7 @@ class _ArtistFormState extends State<_ArtistForm> {
                   (r.id, '${r.data['display_name']} · 第${r.data['revision']}版')
               ],
               (v) => previous = v == '' ? null : v),
-          consentInput(),
+          variantConsentInput(),
           tradeSection('这一版私人材料', [
             if (self || actions.contains('MANAGE_MATERIALS')) ...[
               fileInput(),
@@ -1335,14 +1557,19 @@ class _ArtistFormState extends State<_ArtistForm> {
                 ExpansionTile(
                   title: const Text('上传更大的私有脸声原件'),
                   maintainState: true,
-                  children: [Phase3TransferForm(
-                    key: ValueKey((api.session.epoch, variantKind)),
-                    api: Phase3Api(api.session),
-                    target: detail!.person.id,
-                    purpose: variantKind == 'LOOK' ? 'ARTIST_PHOTO' : 'ARTIST_VOICE',
-                    enabled: enabled && files.length < 30,
-                    onFile: (id) => change(() => files = {...files, id}.toList()),
-                  )],
+                  children: [
+                    Phase3TransferForm(
+                      key: ValueKey((api.session.epoch, variantKind)),
+                      api: Phase3Api(api.session),
+                      target: detail!.person.id,
+                      purpose: variantKind == 'LOOK'
+                          ? 'ARTIST_PHOTO'
+                          : 'ARTIST_VOICE',
+                      enabled: enabled && files.length < 30,
+                      onFile: (id) =>
+                          change(() => files = {...files, id}.toList()),
+                    )
+                  ],
                 ),
             ] else
               text('existingMaterials', '本人已提供的材料编号',
@@ -1355,15 +1582,22 @@ class _ArtistFormState extends State<_ArtistForm> {
           Container(
               padding: const EdgeInsets.all(18),
               margin: const EdgeInsets.only(bottom: 20),
-              decoration: BoxDecoration(color: AccountTheme.surface,
+              decoration: BoxDecoration(
+                  color: AccountTheme.surface,
                   borderRadius: BorderRadius.circular(16)),
-              child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('认证、成长与评价分别记录',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                SizedBox(height: 8),
-                Text('L1免费核验；L2按已审服务申请人工审核。L3不在此付费升级。付款只进入审核流程，不代表认证通过。',
-                    style: TextStyle(fontSize: 12, height: 1.6, color: AccountTheme.muted)),
-              ])),
+              child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('认证、成长与评价分别记录',
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w600)),
+                    SizedBox(height: 8),
+                    Text('L1免费核验；L2按已审服务申请人工审核。L3不在此付费升级。付款只进入审核流程，不代表认证通过。',
+                        style: TextStyle(
+                            fontSize: 12,
+                            height: 1.6,
+                            color: AccountTheme.muted)),
+                  ])),
           RadioGroup<int>(
               groupValue: halo,
               onChanged: (value) {
@@ -1374,7 +1608,8 @@ class _ArtistFormState extends State<_ArtistForm> {
                 for (final option in const [(1, 'L1免费认证'), (2, 'L2认证审核')])
                   Container(
                       decoration: const BoxDecoration(
-                          border: Border(bottom: BorderSide(color: AccountTheme.border))),
+                          border: Border(
+                              bottom: BorderSide(color: AccountTheme.border))),
                       child: RadioListTile<int>(
                           contentPadding: EdgeInsets.zero,
                           title: Text(option.$2),
@@ -1398,24 +1633,32 @@ class _ArtistFormState extends State<_ArtistForm> {
                 (v) => serviceId = v),
           if (halo == 2)
             for (final original in serviceRecords.where((r) =>
-                r.id == serviceId && r.data['kind'] == 'HALO_REVIEW' &&
+                r.id == serviceId &&
+                r.data['kind'] == 'HALO_REVIEW' &&
                 r.data['specification']['service']['halo_level'] == 2 &&
                 r.status == 'READY'))
               Container(
                   margin: const EdgeInsets.symmetric(vertical: 16),
                   padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(color: const Color(0xFF202320),
+                  decoration: BoxDecoration(
+                      color: const Color(0xFF202320),
                       borderRadius: BorderRadius.circular(16)),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    const Text('本次选定原审核服务费用',
-                        style: TextStyle(color: Color(0xFFDDDFDA))),
-                    const SizedBox(height: 12),
-                    Text(artistMoney(original.data['price_minor']),
-                        style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 12),
-                    const Text('沿用这笔已就绪审核服务，不在此重复缴费；费用不代表审核通过。',
-                        style: TextStyle(color: Color(0xFFDDDFDA), height: 1.6)),
-                  ])),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text('本次选定原审核服务费用',
+                            style: TextStyle(color: Color(0xFFDDDFDA))),
+                        const SizedBox(height: 12),
+                        Text(artistMoney(original.data['price_minor']),
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 32,
+                                fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 12),
+                        const Text('沿用这笔已就绪审核服务，不在此重复缴费；费用不代表审核通过。',
+                            style: TextStyle(
+                                color: Color(0xFFDDDFDA), height: 1.6)),
+                      ])),
           appNotice('L1免费。L2先核对已付款的同一笔审核服务；补件沿用原申请。L3尚不开放。'),
           if (classified) ...classifiedInputs() else haloMaterials(),
           CheckboxListTile(
@@ -1477,9 +1720,16 @@ class _ArtistFormState extends State<_ArtistForm> {
           ]),
           if (self || actions.contains('MANAGE_MATERIALS'))
             tradeSection('已审核模卡与已交付定妆照', [
-              tradeButton('读取当前数字人的可选预览',
-                  enabled && avatar != null && (self ? consent != null : controller('consent').text.trim().length == 36)
-                      ? readListingChoices : null, outline: true),
+              tradeButton(
+                  '读取当前数字人的可选预览',
+                  enabled &&
+                          avatar != null &&
+                          (self
+                              ? consent != null
+                              : controller('consent').text.trim().length == 36)
+                      ? readListingChoices
+                      : null,
+                  outline: true),
               if (listingOptionsRead && listingOptions.isEmpty)
                 const Text('当前数字人没有符合本次展示规格的已审核材料。'),
               if (listingOptions.isNotEmpty)
@@ -1488,10 +1738,18 @@ class _ArtistFormState extends State<_ArtistForm> {
                 const Text('此申请附带公开标签“AI 生成定妆照”。'),
               for (final entry in listingOptions.entries) ...[
                 Text(entry.value.label),
-                tradeButton(entry.value.generated ? '选此原图送审' : '选此材料送审',
-                    enabled && files.length < 6 && !files.contains(entry.key) &&
-                        listingChoicesConsent == (self ? consent : controller('consent').text.trim())
-                        ? () => addListingFile(entry.key) : null, outline: true),
+                tradeButton(
+                    entry.value.generated ? '选此原图送审' : '选此材料送审',
+                    enabled &&
+                            files.length < 6 &&
+                            !files.contains(entry.key) &&
+                            listingChoicesConsent ==
+                                (self
+                                    ? consent
+                                    : controller('consent').text.trim())
+                        ? () => addListingFile(entry.key)
+                        : null,
+                    outline: true),
               ],
             ]),
           tradeSection('公开主肖像（可不选）', [
@@ -1656,15 +1914,30 @@ class _ArtistFormState extends State<_ArtistForm> {
                               ? '确认使用授权'
                               : mode == 'DELEGATION'
                                   ? '确认机构代表权'
-                                  : mode == 'AVATAR' ? '创建数字人档案'
-                                      : mode == 'LISTING' ? '艺人公开资料'
-                                          : mode == 'HALO' ? '点亮主角光环' : _titles[mode] ?? '这个入口不存在',
+                                  : mode == 'AVATAR'
+                                      ? '创建数字人档案'
+                                      : mode == 'LISTING'
+                                          ? '艺人公开资料'
+                                          : mode == 'HALO'
+                                              ? '点亮主角光环'
+                                              : _titles[mode] ?? '这个入口不存在',
                   eyebrow: mode == 'IDENTITY'
                       ? '身份与交易安全'
                       : ['CONSENT', 'DELEGATION'].contains(mode)
-                          ? '权利链材料' : '本人档案 / 明确用途',
-                  fontSize: ['HALO', 'IDENTITY', 'CONSENT', 'DELEGATION'].contains(mode) ? 24 : ['IDENTITY', 'CONSENT', 'DELEGATION', 'AVATAR', 'LISTING'].contains(mode)
-                      ? 28 : 32),
+                          ? '权利链材料'
+                          : '本人档案 / 明确用途',
+                  fontSize: ['HALO', 'IDENTITY', 'CONSENT', 'DELEGATION']
+                          .contains(mode)
+                      ? 24
+                      : [
+                          'IDENTITY',
+                          'CONSENT',
+                          'DELEGATION',
+                          'AVATAR',
+                          'LISTING'
+                        ].contains(mode)
+                          ? 28
+                          : 32),
               if (mode == 'IDENTITY')
                 Container(
                     margin: const EdgeInsets.only(bottom: 20),
@@ -1673,20 +1946,30 @@ class _ArtistFormState extends State<_ArtistForm> {
                         color: const Color(0xFF202320),
                         borderRadius: BorderRadius.circular(18)),
                     child: const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('实名认证免费',
-                          style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
-                      SizedBox(height: 8),
-                      Text('成年实名可发普通通告，无需星探；机构按已审范围发布。其他业务仍须满足对应条件。',
-                          style: TextStyle(fontSize: 12, height: 1.6, color: Color(0xFFDDDFDA))),
-                    ])),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('实名认证免费',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600)),
+                          SizedBox(height: 8),
+                          Text('成年实名可发普通通告，无需星探；机构按已审范围发布。其他业务仍须满足对应条件。',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1.6,
+                                  color: Color(0xFFDDDFDA))),
+                        ])),
               if (['CONSENT', 'DELEGATION'].contains(mode))
                 Padding(
                     padding: const EdgeInsets.only(bottom: 20),
-                    child: Text(mode == 'CONSENT'
-                        ? '本页确认本人脸部、声音与具体用途。亲友的使用须由权利人本人确认；未成年人流程暂未开放。'
-                        : '企业代表权不代替本人同意；代办范围与期限须单独确认。',
-                        style: const TextStyle(fontSize: 12, height: 1.6,
+                    child: Text(
+                        mode == 'CONSENT'
+                            ? '本页确认本人脸部、声音与具体用途。亲友的使用须由权利人本人确认；未成年人流程暂未开放。'
+                            : '企业代表权不代替本人同意；代办范围与期限须单独确认。',
+                        style: const TextStyle(
+                            fontSize: 12,
+                            height: 1.6,
                             color: AccountTheme.muted))),
               if (detail != null)
                 tradeSection('这次为谁办理', [
@@ -1741,7 +2024,8 @@ class _ArtistFormState extends State<_ArtistForm> {
               ],
             ],
             onBack: goBack,
-            footer: ['IDENTITY', 'CONSENT', 'DELEGATION', 'AVATAR', 'LISTING'].contains(mode)
+            footer: ['IDENTITY', 'CONSENT', 'DELEGATION', 'AVATAR', 'LISTING']
+                    .contains(mode)
                 ? LayoutBuilder(builder: (context, constraints) {
                     final back = OutlinedButton(
                         onPressed: locked ? null : goBack,
@@ -1757,12 +2041,14 @@ class _ArtistFormState extends State<_ArtistForm> {
                         }));
                     if (constraints.maxWidth < 320 ||
                         MediaQuery.textScalerOf(c).scale(14) > 20) {
-                      return Column(mainAxisSize: MainAxisSize.min,
+                      return Column(
+                          mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [back, const SizedBox(height: 10), action]);
                     }
                     return Row(children: [
-                      Expanded(child: back), const SizedBox(width: 12),
+                      Expanded(child: back),
+                      const SizedBox(width: 12),
                       Expanded(flex: 2, child: action),
                     ]);
                   })
