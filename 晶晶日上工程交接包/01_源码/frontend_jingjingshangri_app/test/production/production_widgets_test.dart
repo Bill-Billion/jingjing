@@ -487,8 +487,8 @@ void main() {
         s = (await tester.runAsync(() => buyerSession(adapter)))!;
     await nav.openApp(tester, s, route: '/my');
     expect(find.byType(NavigationBar), findsOneWidget);
-    await reveal(tester, find.text('业务与作品'));
-    await tester.tap(find.text('业务与作品'));
+    await reveal(tester, find.text('订单与作品'));
+    await tester.tap(find.text('订单与作品'));
     await nav.frames(tester);
     await reveal(tester, find.text('我的交付作品'));
     await tester.tap(find.text('我的交付作品'));
@@ -502,11 +502,11 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await nav.frames(tester);
     expect(find.byType(NavigationBar), findsOneWidget);
-    final group = find.widgetWithText(ExpansionTile, '业务与作品');
+    final group = find.widgetWithText(ExpansionTile, '订单与作品');
     final license = find.descendant(of: group, matching: find.text('我的许可办理'));
     if (license.evaluate().isEmpty) {
       await reveal(tester, group);
-      await tester.tap(find.text('业务与作品').hitTestable());
+      await tester.tap(find.text('订单与作品').hitTestable());
       await nav.frames(tester);
     }
     await reveal(tester, license);

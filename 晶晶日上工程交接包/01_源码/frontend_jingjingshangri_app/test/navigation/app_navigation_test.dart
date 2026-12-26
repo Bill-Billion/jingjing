@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jingjingshangri_app/account/account_session.dart';
 import 'package:jingjingshangri_app/app.dart';
 import 'package:jingjingshangri_app/navigation/app_shell.dart';
+import 'package:jingjingshangri_app/plaza/plaza_pages.dart' show PlazaDirectoryPage;
 import 'package:jingjingshangri_app/services/user_provider.dart';
 import '../account/fake_account_api.dart';
 import '../contracts/contract_fixtures.dart';
@@ -17,7 +18,8 @@ Future<void> frames(WidgetTester tester) async {
 }
 
 Future<void> openApp(WidgetTester tester, AccountSession session,
-    {String route = '/', bool oldLocalToken = false,
+    {String route = '/',
+    bool oldLocalToken = false,
     Size viewport = const Size(390, 844)}) async {
   SharedPreferences.setMockInitialValues({
     'onboarding_seen_v12_3': true,
@@ -62,6 +64,10 @@ void main() {
     for (var selected = 0; selected < names.length; selected++) {
       await tester.tap(find.byKey(Key('app-tab-$selected')));
       await frames(tester);
+      final marker = find.byKey(const Key('v52-tab-indicator'));
+      expect(tester.getSize(marker), const Size(24, 3));
+      expect(tester.getCenter(marker).dx,
+          closeTo(tester.getCenter(find.byKey(Key('app-tab-$selected'))).dx, 1));
       for (var i = 0; i < names.length; i++) {
         final tab = find.byKey(Key('app-tab-$i'));
         final icon = tester.widget<Image>(
@@ -72,15 +78,19 @@ void main() {
           (icon.image as AssetImage).assetName,
           'assets/navigation/${names[i]}$suffix.png',
         );
-        expect(tester.getSize(find.descendant(of: tab, matching: find.byType(Image))),
-            const Size(44, 44));
+        expect(
+            tester.getSize(
+                find.descendant(of: tab, matching: find.byType(Image))),
+            const Size(28, 28));
       }
     }
     for (final name in names) {
       for (final suffix in ['', '_selected']) {
         final key = 'assets/navigation/$name$suffix.png';
         expect(
-          manifest!.getAssetVariants(key)!.map((variant) => variant.targetDevicePixelRatio),
+          manifest!
+              .getAssetVariants(key)!
+              .map((variant) => variant.targetDevicePixelRatio),
           unorderedEquals([2.0, 3.0]),
         );
       }
@@ -125,7 +135,7 @@ void main() {
     expect(homePosition, greaterThan(0));
     await tester.tap(find.byKey(const Key('app-tab-4')));
     await frames(tester);
-    await tester.tap(find.text('业务与作品'));
+    await tester.tap(find.text('订单与作品'));
     await frames(tester);
     await tester.drag(find.byType(ListView), const Offset(0, -300));
     await frames(tester);
@@ -210,18 +220,18 @@ void main() {
     final adapter = FakeAccountAdapter();
     final session = (await tester.runAsync(() => contractSession(adapter)))!;
     await openApp(tester, session, route: '/my');
-    expect(find.text('当前身份 · 测试机构'), findsOneWidget);
+    expect(find.text('当前身份 · 测试机构（机构负责人）'), findsOneWidget);
     await tester.tap(find.byKey(const Key('app-tab-0')));
     await frames(tester);
     session.select(identity(personId));
     await frames(tester);
-    expect(find.text('当前身份 · 测试机构', skipOffstage: false), findsNothing);
+    expect(find.text('当前身份 · 测试机构（机构负责人）', skipOffstage: false), findsNothing);
     await tester.tap(find.byKey(const Key('app-tab-4')));
     await frames(tester);
-    expect(find.text('当前身份 · 我的个人身份'), findsOneWidget);
+    expect(find.text('当前身份 · 本人'), findsOneWidget);
     await tester.runAsync(session.logout);
     await frames(tester);
-    expect(find.text('当前身份 · 我的个人身份', skipOffstage: false), findsNothing);
+    expect(find.text('当前身份 · 本人', skipOffstage: false), findsNothing);
     expect(find.text('手机号登录'), findsOneWidget);
     final afterLogout = adapter.requests.length;
     await tester.tap(find.byKey(const Key('app-tab-3')));
@@ -250,7 +260,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('匿名冷启动和五入口切换始终使用暖白新壳', (tester) async {
+  testWidgets('匿名冷启动和五入口切换始终使用统一 V5.2 壳', (tester) async {
     final adapter = FakeAccountAdapter();
     await openApp(tester, AccountSession(api: adapter.createApi()));
     expectFiveTabs();
@@ -280,9 +290,14 @@ void main() {
     await frames(tester);
     await tester.tap(find.text('全部'));
     await frames(tester);
-    await tester.scrollUntilVisible(find.text('系统与业务通知'), 300,
-        scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.text('系统与业务通知'));
+    final directoryScroll = find.descendant(
+        of: find.byType(PlazaDirectoryPage), matching: find.byType(Scrollable));
+    final entry = find.text('系统与业务通知');
+    await tester.scrollUntilVisible(entry.hitTestable(), 250,
+        scrollable: directoryScroll);
+    await frames(tester);
+    expect(entry.hitTestable(), findsOneWidget);
+    await tester.tap(entry);
     await frames(tester);
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.text('先确认办事身份'), findsOneWidget);

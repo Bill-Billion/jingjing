@@ -1,25 +1,24 @@
 import 'package:flutter/material.dart';
 import '../widgets/editorial_icons.dart';
 
-/// V5 晶晶光场: green-black surfaces, lime actions and sans-serif type.
-/// Implementation tokens follow the current V5 canvas visually; they are not
-/// an exported Figma variable library. Keep business status colours semantic.
+/// V5.2 design candidate (2026-12-26), measured against the Figma mother board.
+/// Keep service-specific and business status colours semantic.
 class AccountTheme extends StatelessWidget {
   const AccountTheme({super.key, required this.child, this.plaza = false});
   final Widget child;
   final bool plaza;
-  static const canvas = Color(0xFF101713);
-  static const surface = Color(0xFF1C2820);
-  static const selectedSurface = Color(0xFF2D4025);
-  static const onAccent = Color(0xFF14200E);
-  static const text = Color(0xFFF2F6EF);
-  static const muted = Color(0xFFA6B2A8);
-  static const accent = Color(0xFFC7F36B);
-  static const vermilion = Color(0xFFC7F36B);
-  static const border = Color(0xFF344238);
+  static const canvas = Color(0xFF0C1012);
+  static const surface = Color(0xFF151C1F);
+  static const selectedSurface = Color(0xFF09271F);
+  static const onAccent = Color(0xFF0C1012);
+  static const text = Color(0xFFF2F7F6);
+  static const muted = Color(0xFFA8B5B9);
+  static const accent = Color(0xFF39E4AE);
+  static const vermilion = Color(0xFF39E4AE);
+  static const border = Color(0xFF29363B);
   static const danger = Color(0xFFFF8E85);
-  static const serif = 'NotoSansSC';
-  static const sans = 'NotoSansSC';
+  static const serif = 'V52Inter';
+  static const sans = 'V52Inter';
   static const sansFallback = [
     'NotoSansSC',
     'PingFang SC',
@@ -27,7 +26,7 @@ class AccountTheme extends StatelessWidget {
     'sans-serif'
   ];
   static const _shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(16)));
+      borderRadius: BorderRadius.all(Radius.circular(14)));
   static ThemeData get data => ThemeData(
         useMaterial3: true,
         colorScheme: const ColorScheme.dark(
@@ -60,19 +59,19 @@ class AccountTheme extends StatelessWidget {
               height: 1.25),
           headlineSmall: TextStyle(
               fontFamily: serif,
-              fontSize: 28,
-              fontWeight: FontWeight.w900,
-              height: 1.3),
+              fontSize: 26,
+              fontWeight: FontWeight.w700,
+              height: 34 / 26),
           titleLarge: TextStyle(
               fontFamily: serif,
-              fontSize: 24,
+              fontSize: 26,
               fontWeight: FontWeight.w700,
-              height: 1.35),
-          titleMedium:
-              TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.4),
-          bodyLarge: TextStyle(fontSize: 16, height: 1.6),
-          bodyMedium: TextStyle(fontSize: 14, height: 1.6),
-          bodySmall: TextStyle(fontSize: 12, height: 1.5),
+              height: 34 / 26),
+          titleMedium: TextStyle(
+              fontSize: 18, fontWeight: FontWeight.w600, height: 25 / 18),
+          bodyLarge: TextStyle(fontSize: 14, height: 21 / 14),
+          bodyMedium: TextStyle(fontSize: 14, height: 21 / 14),
+          bodySmall: TextStyle(fontSize: 12, height: 18 / 12),
           labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           labelMedium: TextStyle(fontSize: 12),
           labelSmall: TextStyle(fontSize: 11),
@@ -103,7 +102,7 @@ class AccountTheme extends StatelessWidget {
             elevation: 0,
             margin: EdgeInsets.only(bottom: 16),
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(Radius.circular(20)),
+                borderRadius: BorderRadius.all(Radius.circular(15)),
                 side: BorderSide(color: border))),
         dialogTheme: const DialogThemeData(
             backgroundColor: canvas,
@@ -129,37 +128,37 @@ class AccountTheme extends StatelessWidget {
         inputDecorationTheme: const InputDecorationTheme(
             filled: true,
             fillColor: surface,
-            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 13),
             border: OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(14)),
+                borderRadius: BorderRadius.all(Radius.circular(10)),
                 borderSide: BorderSide(color: border)),
             enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(14)),
+                borderRadius: BorderRadius.all(Radius.circular(10)),
                 borderSide: BorderSide(color: border)),
             focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(14)),
+                borderRadius: BorderRadius.all(Radius.circular(10)),
                 borderSide: BorderSide(color: text, width: 1.5)),
             errorBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(14)),
+                borderRadius: BorderRadius.all(Radius.circular(10)),
                 borderSide: BorderSide(color: danger))),
         filledButtonTheme: FilledButtonThemeData(
             style: FilledButton.styleFrom(
                 backgroundColor: accent,
                 foregroundColor: onAccent,
-                minimumSize: const Size(44, 48),
+                minimumSize: const Size(44, 52),
                 shape: _shape,
                 elevation: 0)),
         elevatedButtonTheme: ElevatedButtonThemeData(
             style: ElevatedButton.styleFrom(
                 backgroundColor: accent,
                 foregroundColor: onAccent,
-                minimumSize: const Size(44, 48),
+                minimumSize: const Size(44, 52),
                 shape: _shape,
                 elevation: 0)),
         outlinedButtonTheme: OutlinedButtonThemeData(
             style: OutlinedButton.styleFrom(
                 foregroundColor: text,
-                minimumSize: const Size(44, 48),
+                minimumSize: const Size(44, 52),
                 side: const BorderSide(color: text),
                 shape: _shape)),
         textButtonTheme: TextButtonThemeData(
@@ -188,7 +187,9 @@ class AccountTheme extends StatelessWidget {
             style: ButtonStyle(
                 shape: const WidgetStatePropertyAll(_shape),
                 backgroundColor: WidgetStateProperty.resolveWith((states) =>
-                    states.contains(WidgetState.selected) ? selectedSurface : surface),
+                    states.contains(WidgetState.selected)
+                        ? selectedSurface
+                        : surface),
                 foregroundColor: WidgetStateProperty.resolveWith((states) =>
                     states.contains(WidgetState.selected) ? accent : text))),
         dividerTheme: const DividerThemeData(color: border, thickness: 1),
@@ -198,13 +199,18 @@ class AccountTheme extends StatelessWidget {
             indicatorColor: Colors.transparent,
             backgroundColor: canvas,
             iconTheme: WidgetStateProperty.resolveWith((states) =>
-                IconThemeData(size: 22, color: states.contains(WidgetState.selected) ? accent : muted)),
+                IconThemeData(
+                    size: 22,
+                    color: states.contains(WidgetState.selected)
+                        ? accent
+                        : muted)),
             labelTextStyle: WidgetStateProperty.resolveWith((states) =>
                 TextStyle(
                     fontFamily: sans,
                     fontFamilyFallback: sansFallback,
                     fontSize: 11,
-                    color: states.contains(WidgetState.selected) ? accent : muted,
+                    color:
+                        states.contains(WidgetState.selected) ? accent : muted,
                     fontWeight: states.contains(WidgetState.selected)
                         ? FontWeight.w600
                         : FontWeight.w400))),
@@ -212,7 +218,8 @@ class AccountTheme extends StatelessWidget {
   static ThemeData get plazaData {
     final base = data;
     const fieldBorder = OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(14)), borderSide: BorderSide(color: border));
+        borderRadius: BorderRadius.all(Radius.circular(10)),
+        borderSide: BorderSide(color: border));
     return base.copyWith(
         visualDensity: VisualDensity.standard,
         actionIconTheme: ActionIconThemeData(
@@ -224,8 +231,8 @@ class AccountTheme extends StatelessWidget {
             titleTextStyle: const TextStyle(
                 fontFamily: serif,
                 fontFamilyFallback: sansFallback,
-                fontSize: 24,
-                fontWeight: FontWeight.w900,
+                fontSize: 26,
+                fontWeight: FontWeight.w700,
                 color: text)),
         textTheme: base.textTheme.copyWith(
             titleMedium: const TextStyle(
@@ -235,23 +242,23 @@ class AccountTheme extends StatelessWidget {
                 height: 1.5,
                 color: text),
             bodyLarge: const TextStyle(
-                fontFamily: sans, fontSize: 14, height: 1.6, color: text)),
+                fontFamily: sans, fontSize: 14, height: 21 / 14, color: text)),
         inputDecorationTheme: base.inputDecorationTheme.copyWith(
             fillColor: canvas,
             filled: true,
             border: fieldBorder,
             enabledBorder: fieldBorder,
             focusedBorder: const OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(14)),
+                borderRadius: BorderRadius.all(Radius.circular(10)),
                 borderSide: BorderSide(color: text, width: 1.5)),
             errorBorder: const OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(14)),
+                borderRadius: BorderRadius.all(Radius.circular(10)),
                 borderSide: BorderSide(color: danger)),
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 12, vertical: 14)),
         filledButtonTheme: FilledButtonThemeData(
             style: FilledButton.styleFrom(
-                // Lime actions use dark labels, never white-on-lime.
+                // Mint actions use dark labels, never white-on-mint.
                 backgroundColor: accent,
                 foregroundColor: onAccent,
                 minimumSize: const Size(44, 44),
@@ -270,11 +277,11 @@ class AccountTheme extends StatelessWidget {
         dialogTheme: base.dialogTheme.copyWith(
             titleTextStyle: const TextStyle(
                 fontFamily: serif,
-                fontSize: 24,
-                fontWeight: FontWeight.w900,
+                fontSize: 26,
+                fontWeight: FontWeight.w700,
                 color: text),
             contentTextStyle: const TextStyle(
-                fontFamily: sans, fontSize: 14, height: 1.6, color: text)));
+                fontFamily: sans, fontSize: 14, height: 21 / 14, color: text)));
   }
 
   @override

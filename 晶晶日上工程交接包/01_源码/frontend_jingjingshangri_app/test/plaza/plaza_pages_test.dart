@@ -160,8 +160,7 @@ void main() {
     final session = (await t.runAsync(() => buyerSession(adapter)))!;
     final opened = <String>[];
     await host(t, session, onOpen: (route) async => opened.add(route));
-    expect(find.text('今日放映'), findsOneWidget);
-    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    expect(find.text('看预览'), findsOneWidget);
     expect(find.text('正在开放试镜'), findsOneWidget);
     expect(find.text('公开试镜方案'), findsOneWidget);
     expect(find.text('今日作品'), findsOneWidget);
