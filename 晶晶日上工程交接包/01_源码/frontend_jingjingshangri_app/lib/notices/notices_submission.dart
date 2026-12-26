@@ -33,13 +33,15 @@ class _NoticesSubmissionState extends State<NoticesSubmission> {
       rules = <NoticeRule>[],
       consents = <ArtistRecord>[];
   final delegatedRefs = <String, Map<String, dynamic>>{};
+  final recipientNames = <String, String>{};
   var submissionFormKey = GlobalKey<V5FormState>();
   ArtistDetail? detail;
   NoticePublic? notice;
   NoticeRecord? source;
   Map<String, dynamic>? invitation;
   String? invitationRule;
-  String? personId, error;
+  String? personId, avatarId, retainedConsentId, error;
+  late String kind = widget.kind;
   bool busy = false, delegated = false, permitted = false;
   @override
   void initState() {
@@ -51,6 +53,8 @@ class _NoticesSubmissionState extends State<NoticesSubmission> {
     setState(() {
       busy = true;
       error = null;
+      people.clear();
+      rules.clear();
     });
     try {
       if (!submissionKinds.containsKey(widget.kind)) {
@@ -99,44 +103,132 @@ class _NoticesSubmissionState extends State<NoticesSubmission> {
       }
       if (mounted) setState(() {});
     } on AccountError catch (e) {
-      if (mounted) setState(() => error = v5Error(e));
+      if (mounted)
+        setState(() {
+          error = v5Error(e);
+          people.clear();
+          rules.clear();
+          notice = null;
+        });
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
+  bool get selectionLocked =>
+      busy || api.writes > 0 || api.pendingOperations.isNotEmpty;
+
+  Future<bool> confirmSelection() async {
+    if (selectionLocked) return false;
+    final epoch = widget.session.epoch, party = widget.session.partyId;
+    if (!(await submissionFormKey.currentState?.confirmDiscardChanges() ??
+        true)) {
+      return false;
+    }
+    return mounted &&
+        !selectionLocked &&
+        epoch == widget.session.epoch &&
+        party == widget.session.partyId;
+  }
+
+  bool effective(dynamic from, dynamic until) {
+    final start = DateTime.tryParse('$from'), end = DateTime.tryParse('$until');
+    final now = DateTime.now();
+    return start != null &&
+        end != null &&
+        !start.isAfter(now) &&
+        end.isAfter(now);
+  }
+
+  bool validConsent(ArtistRecord c, ArtistDetail d) =>
+      c.personId == d.person.id &&
+      d.avatars.any((a) => a.id == c.avatarId) &&
+      c.status == 'APPROVED' &&
+      (c.data['purposes'] as List).contains('COOPERATION_SUBMISSION') &&
+      effective(c.data['valid_from'], c.data['valid_until']) &&
+      (notice == null ||
+          c.data['grantee_party_id'] == notice!.raw['owner_party_id']);
+
+  bool validDelegated(Map<String, dynamic> c, ArtistDetail d) =>
+      notice != null &&
+      c['person_id'] == d.person.id &&
+      d.avatars.any((a) => a.id == c['avatar_id']) &&
+      c['target_party_id'] == notice!.raw['owner_party_id'] &&
+      effective(c['valid_from'], c['valid_until']);
+
   Future<void> choose(String id) async {
+    if (selectionLocked || (id == personId && detail != null)) return;
+    if (!(await confirmSelection())) return;
+    final epoch = widget.session.epoch, party = api.owner();
     setState(() {
       busy = true;
       error = null;
       personId = id;
+      avatarId = null;
+      retainedConsentId = null;
       submissionFormKey = GlobalKey<V5FormState>();
       detail = null;
       consents.clear();
       delegatedRefs.clear();
+      recipientNames.clear();
       permitted = false;
     });
     try {
       final d = await artists.person(id);
       final actions = await artists.actions(d);
-      delegated = d.person.owner != api.owner();
-      if (!delegated) {
-        consents.addAll((await artists.allRecords(id, 'CONSENT')).where((c) =>
-            c.status == 'APPROVED' &&
-            (c.data['purposes'] as List).contains('COOPERATION_SUBMISSION') &&
-            DateTime.parse(c.data['valid_from']).isBefore(DateTime.now()) &&
-            DateTime.parse(c.data['valid_until']).isAfter(DateTime.now()) &&
-            (notice == null ||
-                c.data['grantee_party_id'] == notice!.raw['owner_party_id'])));
+      final isDelegated = d.person.owner != party;
+      final personal = <ArtistRecord>[];
+      final refs = <String, Map<String, dynamic>>{};
+      if (!isDelegated) {
+        personal.addAll((await artists.allRecords(id, 'CONSENT'))
+            .where((c) => validConsent(c, d)));
       } else if (notice != null) {
         for (final option in await api.submissionOptions(id, notice!.id)) {
-          delegatedRefs[option['consent_id']] = option;
+          if (validDelegated(option, d)) {
+            refs[option['consent_id']] = option;
+          }
         }
       }
+      final names = <String, String>{};
+      final recipients = <String>{
+        for (final c in personal) c.data['grantee_party_id'] as String,
+        for (final c in refs.values) c['target_party_id'] as String,
+      };
+      // Do not guess a recipient name. Look up only the user-authorized party
+      // references in the existing options, with the notice title as fallback.
+      for (final id in recipients) {
+        for (final entry in widget.session.parties) {
+          final candidate = entry['party'];
+          if (candidate is Map &&
+              candidate['id'] == id &&
+              candidate['display_name'] is String) {
+            names[id] = candidate['display_name'];
+          }
+        }
+        if (!names.containsKey(id)) {
+          try {
+            final record = await widget.session
+                .read('/api/v1/directory/organizations/$id');
+            if (record['party_id'] == id && record['display_name'] is String) {
+              names[id] = record['display_name'];
+            }
+          } on AccountError {
+            // Contract/consent identity stays exact even without a display name.
+          }
+        }
+      }
+      api.check(epoch, party);
       if (mounted) {
         setState(() {
+          recipientNames.addAll(names);
           detail = d;
+          delegated = isDelegated;
+          consents.addAll(personal);
+          delegatedRefs.addAll(refs);
           permitted = actions.contains('SUBMIT_COOPERATION');
+          // A unique actual avatar is already identified by the person choice.
+          // Never infer a recipient when no concrete notice was opened.
+          if (d.avatars.length == 1) avatarId = d.avatars.single.id;
         });
       }
     } on AccountError catch (e) {
@@ -144,6 +236,92 @@ class _NoticesSubmissionState extends State<NoticesSubmission> {
     } finally {
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  Future<void> chooseAvatar(String id) async {
+    if (avatarId == id || selectionLocked || !(await confirmSelection()))
+      return;
+    if (!mounted || detail?.avatars.any((a) => a.id == id) != true) return;
+    setState(() {
+      avatarId = id;
+      retainedConsentId = null;
+      submissionFormKey = GlobalKey<V5FormState>();
+    });
+  }
+
+  Map<String, String> consentChoices(ArtistDetail d) {
+    String avatarName(String? id) =>
+        d.avatars.where((a) => a.id == id).firstOrNull?.name ?? '原数字人';
+    String period(dynamic from, dynamic until) =>
+        '${artistWhen(from)} 至 ${artistWhen(until)}';
+    String recipient(dynamic id) {
+      if (recipientNames[id] != null) return recipientNames[id]!;
+      if (notice != null) return '《${notice!.notice['title']}》发布方';
+      final key = '$id';
+      return '接收方编号末8位：${key.length > 8 ? key.substring(key.length - 8) : key}';
+    }
+
+    if (delegated) {
+      return {
+        for (final c in delegatedRefs.entries)
+          if (c.value['avatar_id'] == avatarId && validDelegated(c.value, d))
+            c.key: '${avatarName(avatarId)} · 本人已审合作授权\n'
+                '接收方：${recipient(c.value['target_party_id'])}\n'
+                '有效期：${period(c.value['valid_from'], c.value['valid_until'])}'
+      };
+    }
+    return {
+      for (final c in consents)
+        if (c.avatarId == avatarId && validConsent(c, d))
+          c.id: '${avatarName(avatarId)} · 合作投稿\n'
+              '接收方：${recipient(c.data['grantee_party_id'])}\n'
+              '授权内容：${(c.data['features'] as List).map((v) => artistFeatures[v] ?? v).join('、')}\n'
+              '地区：${(c.data['territories'] as List).join('、')}\n'
+              '有效期：${period(c.data['valid_from'], c.data['valid_until'])}\n'
+              '${c.data['terms']}'
+    };
+  }
+
+  Future<void> showKindPicker() async {
+    if (selectionLocked) return;
+    final epoch = widget.session.epoch, party = widget.session.partyId;
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AccountTheme.surface,
+      builder: (sheetContext) => AccountTheme(
+          plaza: true,
+          child: SafeArea(
+            child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('投稿方式',
+                      style: TextStyle(
+                          fontFamily: AccountTheme.sans,
+                          fontFamilyFallback: AccountTheme.sansFallback,
+                          color: AccountTheme.text,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700))),
+              for (final option in ['PROFILE', 'ROLE', 'CREATE_DRAMA'])
+                ListTile(
+                    minTileHeight: 52,
+                    title: Text(submissionKinds[option]!),
+                    trailing: Icon(
+                        option == kind
+                            ? Icons.check_circle
+                            : Icons.radio_button_unchecked,
+                        color: option == kind
+                            ? AccountTheme.accent
+                            : AccountTheme.muted),
+                    onTap: () => Navigator.pop(sheetContext, option)),
+            ])),
+          )),
+    );
+    if (!mounted ||
+        selected == null ||
+        epoch != widget.session.epoch ||
+        party != widget.session.partyId) return;
+    await selectSubmissionKind(selected);
   }
 
   Future<void> chooseInvitationRule(String rule) async {
@@ -169,34 +347,45 @@ class _NoticesSubmissionState extends State<NoticesSubmission> {
   }
 
   Future<void> selectSubmissionKind(String next) async {
-    if (busy || next == widget.kind || api.writes > 0 ||
-        api.pendingOperations.isNotEmpty) {
-      return;
-    }
-    final epoch = widget.session.epoch, party = widget.session.partyId;
-    if (!(await submissionFormKey.currentState?.confirmDiscardChanges() ?? true)) return;
-    if (!mounted || busy || epoch != widget.session.epoch ||
-        party != widget.session.partyId || api.pendingOperations.isNotEmpty) {
-      return;
-    }
-    Navigator.pushReplacementNamed(context, Uri(
-        path: '/notices/submit',
-        queryParameters: {
-          'kind': next,
-          if (widget.noticeId != null) 'noticeId': widget.noticeId!,
-        }).toString());
+    if (next == kind || selectionLocked || !(await confirmSelection())) return;
+    final previousConsent =
+        submissionFormKey.currentState?.values['consent_id'];
+    setState(() {
+      // All three kinds use the same COOPERATION_SUBMISSION authorization.
+      // Keep the chosen avatar/recipient and only reset kind-specific inputs.
+      retainedConsentId = previousConsent is String ? previousConsent : null;
+      kind = next;
+      submissionFormKey = GlobalKey<V5FormState>();
+    });
   }
+
+  Widget section(String title, List<Widget> content) => Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(title,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 10),
+        ...content,
+      ]));
 
   @override
   Widget build(BuildContext context) {
     final d = detail;
-    final invitation = widget.kind == 'INVITATION';
+    final invitation = kind == 'INVITATION';
     return V5Frame(
         plaza: true,
         api: api,
-        title: submissionKinds[widget.kind] ?? '单向投稿',
+        title: invitation ? '发起邀约' : '投稿自荐',
+        footer: !invitation &&
+                (d == null ||
+                    !permitted ||
+                    avatarId == null ||
+                    (delegated && notice == null) ||
+                    consentChoices(d).isEmpty)
+            ? tradeButton('提交审核', null)
+            : null,
         children: [
-          tradeHeading(invitation ? '发起邀约' : '提交意向', fontSize: 28),
+          if (invitation) tradeHeading('发起邀约', fontSize: 28),
           V5RecoveryPanel(
               api: api,
               label: api.recoveryLabel,
@@ -204,8 +393,15 @@ class _NoticesSubmissionState extends State<NoticesSubmission> {
               onRestored: (r) => Navigator.pushReplacementNamed(
                   context, '/notices/record?recordId=${r['id']}')),
           if (busy) const LinearProgressIndicator(),
-          if (error != null) appNotice(error!, icon: Icons.error_outline),
-          appNotice('投稿或邀约经独立审核后单向送达。双方确认且获准后，可在工单内沟通。不会自动成交、付款或授角。'),
+          if (error != null) ...[
+            appNotice(error!, icon: Icons.error_outline),
+            tradeButton(
+                '重新读取',
+                selectionLocked
+                    ? null
+                    : (personId == null ? load : () => choose(personId!)),
+                outline: true),
+          ],
           if (invitation &&
               source == null &&
               widget.listingId == null &&
@@ -238,70 +434,98 @@ class _NoticesSubmissionState extends State<NoticesSubmission> {
           ],
           if (invitation && source != null) _invitationForm(source!.data),
           if (!invitation) ...[
-            const Text('选择投稿方式',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 12),
-            for (final option in ['PROFILE', 'ROLE', 'CREATE_DRAMA'])
-              Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Material(
-                      color: option == widget.kind
-                          ? AccountTheme.selectedSurface : AccountTheme.surface,
-                      borderRadius: BorderRadius.circular(14),
-                      child: Material(type: MaterialType.transparency, child: ListTile(
-                          title: Text(submissionKinds[option]!),
-                          trailing: Icon(option == widget.kind
-                              ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                              color: AccountTheme.accent),
-                          onTap: busy || api.pendingOperations.isNotEmpty
-                              ? null : () => selectSubmissionKind(option))))),
-            const SizedBox(height: 16),
             if (notice != null)
-              tradeSection('明确接收的通告', [
-                Text(notice!.notice['title']),
-                tradeFact('类型', noticeTypes[notice!.notice['type']]),
-                tradeFact('截止', tradeDate(notice!.notice['valid_until']))
-              ]),
-            DropdownButtonFormField<String>(
-                initialValue: personId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: '选择本次具体真人'),
-                items: people
-                    .map((p) =>
-                        DropdownMenuItem(value: p.id, child: Text(p.name)))
-                    .toList(),
-                onChanged: busy || api.pending('/submissions') != null
-                    ? null
-                    : (v) => choose(v!)),
-            if (d != null) ...[
-              tradeSection('本次选择的真人档案', [
-                Text(d.person.name, style: const TextStyle(
-                    fontSize: 20, fontWeight: FontWeight.w700)),
+              tradeHeading(notice!.notice['title'],
+                  eyebrow:
+                      '${noticeTypes[notice!.notice['type']]} · ${v5LocalDate(notice!.notice['valid_until'])} 截止',
+                  fontSize: 26),
+            section('投稿方式', [
+              Material(
+                  color: AccountTheme.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  child: ListTile(
+                      minTileHeight: 52,
+                      title: Text(submissionKinds[kind]!),
+                      trailing: const Text('更改 ›'),
+                      onTap: selectionLocked ? null : showKindPicker)),
+            ]),
+            section('投稿数字人', [
+              Material(
+                color: AccountTheme.surface,
+                borderRadius: BorderRadius.circular(14),
+                child: ListTile(
+                  minTileHeight: 52,
+                  title: Text(d == null
+                      ? '选择本人或获托艺人'
+                      : (d.avatars
+                              .where((a) => a.id == avatarId)
+                              .firstOrNull
+                              ?.name ??
+                          d.person.name)),
+                  subtitle: d == null ? null : Text(d.person.name),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: selectionLocked || people.isEmpty
+                      ? null
+                      : () async {
+                          final epoch = widget.session.epoch,
+                              party = widget.session.partyId;
+                          final selected = await showModalBottomSheet<String>(
+                            context: context,
+                            backgroundColor: AccountTheme.surface,
+                            builder: (c) => AccountTheme(
+                                plaza: true,
+                                child: SafeArea(
+                                    child: ListView(
+                                  shrinkWrap: true,
+                                  children: [
+                                    for (final p in people)
+                                      ListTile(
+                                          minTileHeight: 52,
+                                          title: Text(p.name),
+                                          selected: p.id == personId,
+                                          onTap: () => Navigator.pop(c, p.id)),
+                                  ],
+                                ))),
+                          );
+                          if (mounted &&
+                              selected != null &&
+                              epoch == widget.session.epoch &&
+                              party == widget.session.partyId)
+                            await choose(selected);
+                        },
+                ),
+              ),
+              if (d != null && d.avatars.length > 1) ...[
                 const SizedBox(height: 8),
-                const Text('投稿仅包含本次选择并取得授权的数字人与材料。',
-                    style: TextStyle(color: AccountTheme.muted, height: 1.6)),
-              ]),
+                for (final a in d.avatars)
+                  ListTile(
+                      minTileHeight: 52,
+                      title: Text(a.name),
+                      trailing: Icon(a.id == avatarId
+                          ? Icons.check_circle
+                          : Icons.radio_button_unchecked),
+                      onTap: selectionLocked ? null : () => chooseAvatar(a.id)),
+              ],
+              if (d != null && d.avatars.isEmpty) appNotice('暂无可投稿的数字人'),
+            ]),
+            if (d != null) ...[
               if (!permitted) appNotice('当前机构未取得本人的合作投稿委托。请先由本人明确授权。'),
               if (permitted && delegated && notice == null)
                 appNotice('机构代艺人投稿，请先打开具体通告，再选择本次投稿的艺人。'),
               if (permitted &&
-                  delegated &&
-                  notice != null &&
-                  delegatedRefs.isEmpty)
-                appNotice(
-                    '还没有覆盖该艺人、数字人和本次接收方的有效授权。请由艺人本人确认用途与期限并通过审核后，再回到这里投稿。'),
-              if (permitted && !delegated && consents.isEmpty) ...[
-                appNotice('还没有覆盖本次接收方的已审合作投稿同意。请先在我的艺人中明确接收方、用途和有效期限。'),
-                tradeButton(
-                    '办理本人同意',
-                    () => Navigator.pushNamed(
-                        context, '/artists/person?personId=${d.person.id}'),
-                    outline: true)
+                  avatarId != null &&
+                  (!delegated || notice != null)) ...[
+                if (consentChoices(d).isEmpty) ...[
+                  appNotice('本次数字人没有适用的已审合作投稿授权。'),
+                  if (!delegated)
+                    tradeButton(
+                        '办理本人同意',
+                        () => Navigator.pushNamed(
+                            context, '/artists/person?personId=${d.person.id}'),
+                        outline: true),
+                ] else
+                  _submissionForm(d, consentChoices(d)),
               ],
-              if (permitted &&
-                  (!delegated && consents.isNotEmpty ||
-                      delegated && notice != null && delegatedRefs.isNotEmpty))
-                _submissionForm(d),
             ],
           ],
         ]);
@@ -312,10 +536,13 @@ class _NoticesSubmissionState extends State<NoticesSubmission> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       tradeSection('确认本次邀约对象', [
         Row(children: [
-          const Icon(Icons.person_outline, color: AccountTheme.accent, size: 32),
+          const Icon(Icons.person_outline,
+              color: AccountTheme.accent, size: 32),
           const SizedBox(width: 12),
-          Expanded(child: Text(s['display_name'] ?? '已选择公开艺人',
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
+          Expanded(
+              child: Text(s['display_name'] ?? '已选择公开艺人',
+                  style: const TextStyle(
+                      fontSize: 20, fontWeight: FontWeight.w700))),
         ]),
         const SizedBox(height: 12),
         ExpansionTile(
@@ -354,7 +581,8 @@ class _NoticesSubmissionState extends State<NoticesSubmission> {
                   'purpose': v['purpose'],
                   'content': v['content'],
                   'role': null,
-                  'material_asset_ids': v5InputIds(v['material_asset_ids'] ?? '')
+                  'material_asset_ids':
+                      v5InputIds(v['material_asset_ids'] ?? '')
                 }
               },
           parse: api.validateRecord,
@@ -367,115 +595,187 @@ class _NoticesSubmissionState extends State<NoticesSubmission> {
             }
           },
           extra: (v, set, enabled) => [
-            tradeSection('本次参考材料（可选）', [
-              const Text('最多6份，只提交本次选取且有权使用的材料，不开放完整私有素材库。',
-                  style: TextStyle(color: AccountTheme.muted, height: 1.6)),
-              const SizedBox(height: 12),
-              SupplyFiles(
-                  api: SupplyApi(widget.session),
-                  purpose: 'AVATAR_MATERIAL',
-                  maxFiles: 6,
-                  ids: v5InputIds(v['material_asset_ids'] ?? ''),
-                  enabled: enabled,
-                  onChanged: (ids) => set('material_asset_ids', ids.join(', '))),
-            ]),
-            tradeSection('提交后的联系与处理', [
-              const Text('对方可表示感兴趣或婉拒。双方确认且获准后，可在客服工单内沟通。',
-                  style: TextStyle(fontSize: 15, height: 1.6)),
-              const Divider(height: 24),
-              const Text('提交意向不等于授权、签约或开放双向聊天。',
-                  style: TextStyle(color: AccountTheme.muted, height: 1.6)),
-            ]),
-            appNotice('当前仅保护本页未提交内容，离开时会提示确认；尚无邀约草稿保存接口，不会把提交审核冒充保存个人草稿。'),
-          ],
+                tradeSection('本次参考材料（可选）', [
+                  const Text('最多6份，只提交本次选取且有权使用的材料，不开放完整私有素材库。',
+                      style: TextStyle(color: AccountTheme.muted, height: 1.6)),
+                  const SizedBox(height: 12),
+                  SupplyFiles(
+                      api: SupplyApi(widget.session),
+                      purpose: 'AVATAR_MATERIAL',
+                      maxFiles: 6,
+                      ids: v5InputIds(v['material_asset_ids'] ?? ''),
+                      enabled: enabled,
+                      onChanged: (ids) =>
+                          set('material_asset_ids', ids.join(', '))),
+                ]),
+                tradeSection('提交后的联系与处理', [
+                  const Text('对方可表示感兴趣或婉拒。双方确认且获准后，可在客服工单内沟通。',
+                      style: TextStyle(fontSize: 15, height: 1.6)),
+                  const Divider(height: 24),
+                  const Text('提交意向不等于授权、签约或开放双向聊天。',
+                      style: TextStyle(color: AccountTheme.muted, height: 1.6)),
+                ]),
+                appNotice('当前仅保护本页未提交内容，离开时会提示确认；尚无邀约草稿保存接口，不会把提交审核冒充保存个人草稿。'),
+              ],
           onSuccess: (r) => Navigator.pushReplacementNamed(
               context, '/notices/record?recordId=${r['id']}'))
     ]);
   }
 
-  Widget _submissionForm(ArtistDetail d) => V5Form(
-      actionInFooter: true,
-      canSubmit: !busy,
-      key: submissionFormKey,
-      api: api,
-      title: '本次具体投稿',
-      action: '提交本次单向投稿审核',
-      suffix: '/submissions',
-      restore: (b) => {
-            ...v5Map(b['submission']),
-            'rule_id': b['rule_id'],
-            'material_asset_ids':
-                (b['submission']['material_asset_ids'] as List).join(', ')
-          },
-      initial: notice == null ? {} : {'rule_id': notice!.raw['rule_id']},
-      fields: [
-        if (notice == null)
-          V5Field('rule_id', '本次已生效投稿规则',
-              choices: {for (final r in rules) r.id: r.rule['version']}),
-        if (delegated)
-          V5Field('consent_id', '选择本人已提供的本次接收方授权', wrapChoices: true, choices: {
-            for (final c in delegatedRefs.entries)
-              c.key:
-                  '${d.avatars.where((a) => a.id == c.value['avatar_id']).map((a) => a.name).firstOrNull ?? '原数字人'} · 本人已审合作授权（提交时重核）'
-          })
-        else
-          V5Field('consent_id', '选择本人对明确接收方的已审授权', wrapChoices: true, choices: {
-            for (final c in consents)
-              c.id:
-                  '${d.avatars.where((a) => a.id == c.avatarId).map((a) => a.name).firstOrNull ?? '原数字人'} · ${c.data['terms']}\n用途：合作投稿\n有效期：${artistWhen(c.data['valid_from'])} 至 ${artistWhen(c.data['valid_until'])}\n接收通告：${notice?.notice['title'] ?? '以本次已审授权为准'}'
-          }),
-        const V5Field('purpose', '本次投稿用途'),
-        const V5Field('content', '给接收方的投稿内容', type: 'multiline'),
-        if (widget.kind == 'ROLE') const V5Field('role', '想演的明确角色'),
-      ],
-      buildBody: (v) {
-        final consent = delegated
-            ? null
-            : consents.where((c) => c.id == v['consent_id']).firstOrNull;
-        if (!delegated && consent == null) {
-          throw const AccountError(400, 'NOTICE_SUBMISSION_CONSENT_REQUIRED');
-        }
-        final target =
-            notice?.raw['owner_party_id'] ?? consent?.data['grantee_party_id'];
-        api.key('$target');
-        return {
-          'rule_id': notice?.raw['rule_id'] ?? api.key('${v['rule_id']}'),
-          'submission': {
-            'kind': widget.kind,
-            'target_party_id': target,
-            'notice_id': notice?.id,
-            'person_id': d.person.id,
-            'avatar_id': delegated
-                ? delegatedRefs[v['consent_id']]!['avatar_id']
-                : consent!.avatarId,
-            'consent_id': api.key('${v['consent_id']}'),
-            'purpose': v['purpose'],
-            'content': v['content'],
-            'role': widget.kind == 'ROLE' ? v['role'] : null,
-            'material_asset_ids': v5InputIds(v['material_asset_ids'] ?? '')
+  Widget _submissionForm(ArtistDetail d, Map<String, String> options) {
+    final automatic = notice != null && options.length == 1;
+    final initialConsent = automatic
+        ? options.keys.single
+        : (options.containsKey(retainedConsentId) ? retainedConsentId : null);
+    return V5Form(
+        actionInFooter: true,
+        canSubmit: !busy,
+        key: submissionFormKey,
+        api: api,
+        title: '投稿资料',
+        action: '提交审核',
+        disableUntilRequired: true,
+        suffix: '/submissions',
+        restore: (b) => {
+              ...v5Map(b['submission']),
+              'rule_id': b['rule_id'],
+              'material_asset_ids':
+                  (b['submission']['material_asset_ids'] as List).join(', ')
+            },
+        initial: {
+          if (notice != null) 'rule_id': notice!.raw['rule_id'],
+          if (initialConsent != null) 'consent_id': initialConsent,
+        },
+        beforeField: (field, values, set, enabled) => [
+              if (automatic &&
+                  (pendingConsentMatches(values, initialConsent)) &&
+                  field.keyName == 'purpose')
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: const Text('已授权 · 查看详情'),
+                  subtitle: Text([
+                    recipientNames[notice!.raw['owner_party_id']] ??
+                        '《${notice!.notice['title']}》发布方',
+                    if (delegated && delegatedRefs[initialConsent] != null)
+                      '有效至 ${v5LocalDate(delegatedRefs[initialConsent]!['valid_until'])}',
+                    if (!delegated)
+                      for (final c
+                          in consents.where((r) => r.id == initialConsent))
+                        '有效至 ${v5LocalDate(c.data['valid_until'])}',
+                  ].join('\n')),
+                  children: [SelectableText(options[initialConsent]!)],
+                ),
+              if (field.keyName == 'purpose')
+                const Padding(
+                    padding: EdgeInsets.only(top: 8, bottom: 12),
+                    child: Text('投稿资料',
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w700))),
+            ],
+        facts: [
+          tradeFact('投稿数字人',
+              d.avatars.where((a) => a.id == avatarId).firstOrNull?.name),
+          if (automatic) tradeFact('本次授权', options[initialConsent]),
+        ],
+        fields: [
+          if (notice == null)
+            V5Field('rule_id', '本次已生效投稿规则',
+                choices: {for (final r in rules) r.id: r.rule['version']}),
+          if (!automatic)
+            V5Field('consent_id', '选择本次接收方授权',
+                wrapChoices: true, choices: options),
+          const V5Field('purpose', '投稿用途', maxLength: 200),
+          if (kind == 'ROLE') const V5Field('role', '想演角色', maxLength: 160),
+          const V5Field('content', '投稿内容', type: 'multiline', maxLength: 4000),
+        ],
+        buildBody: (v) {
+          if (widget.noticeId != null && notice == null ||
+              !consentChoices(d).containsKey(v['consent_id'])) {
+            throw const AccountError(400, 'NOTICE_SUBMISSION_CONSENT_REQUIRED');
           }
-        };
-      },
-      parse: api.validateRecord,
-      onSuccess: (r) => Navigator.pushReplacementNamed(
-          context, '/notices/record?recordId=${r['id']}'),
-      extra: (v, set, enabled) => [
-            tradeSection('本次私有模卡或材料', [
-              const Text('仅递交本次明确选择的材料，不授予训练、商用或后续参演权。'),
-              const SizedBox(height: 12),
-              SupplyFiles(
-                  api: SupplyApi(widget.session),
-                  purpose: 'AVATAR_MATERIAL',
-                  ids: v5InputIds(v['material_asset_ids'] ?? ''),
-                  enabled: enabled,
-                  onChanged: (ids) => set('material_asset_ids', ids.join(', ')))
-            ]),
-            tradeSection('单向投稿说明', [
-              const Text('材料经独立审核后单向递交。接收方表示感兴趣后可查看客服工单，双方确认且获准后才能在工单内沟通。',
-                  style: TextStyle(fontSize: 14, height: 1.6)),
-              const Divider(height: 24),
-              const Text('不会自动付款、签约、授权或授角。未提交的内容仅保留在本页，无法保存为草稿。',
-                  style: TextStyle(color: AccountTheme.muted, height: 1.6)),
-            ]),
-          ]);
+          final consent = delegated
+              ? null
+              : consents.where((c) => c.id == v['consent_id']).firstOrNull;
+          if (!delegated && consent == null) {
+            throw const AccountError(400, 'NOTICE_SUBMISSION_CONSENT_REQUIRED');
+          }
+          final target = notice?.raw['owner_party_id'] ??
+              consent?.data['grantee_party_id'];
+          api.key('$target');
+          return {
+            'rule_id': notice?.raw['rule_id'] ?? api.key('${v['rule_id']}'),
+            'submission': {
+              'kind': kind,
+              'target_party_id': target,
+              'notice_id': notice?.id,
+              'person_id': d.person.id,
+              'avatar_id': delegated
+                  ? delegatedRefs[v['consent_id']]!['avatar_id']
+                  : consent!.avatarId,
+              'consent_id': api.key('${v['consent_id']}'),
+              'purpose': v['purpose'],
+              'content': v['content'],
+              'role': kind == 'ROLE' ? v['role'] : null,
+              'material_asset_ids': v5InputIds(v['material_asset_ids'] ?? '')
+            }
+          };
+        },
+        beforeSubmit: (body) async {
+          final submission = v5Map(body['submission']);
+          if ('${submission['purpose']}'.trim().length > 200 ||
+              '${submission['content']}'.trim().length > 4000 ||
+              (submission['material_asset_ids'] as List).length > 6) {
+            throw const AccountError(400, 'NOTICE_SUBMISSION_INVALID');
+          }
+          final fresh = await artists.person(d.person.id);
+          final actions = await artists.actions(fresh);
+          if ((fresh.person.owner != api.owner()) != delegated ||
+              !actions.contains('SUBMIT_COOPERATION') ||
+              !fresh.avatars.any((a) => a.id == submission['avatar_id'])) {
+            throw const AccountError(403, 'NOTICE_TARGET_MISMATCH');
+          }
+          final matching = delegated
+              ? (await api.submissionOptions(d.person.id, notice!.id)).any(
+                  (c) =>
+                      validDelegated(c, fresh) &&
+                      c['consent_id'] == submission['consent_id'] &&
+                      c['avatar_id'] == submission['avatar_id'] &&
+                      c['target_party_id'] == submission['target_party_id'])
+              : (await artists.allRecords(d.person.id, 'CONSENT')).any((c) =>
+                  validConsent(c, fresh) &&
+                  c.id == submission['consent_id'] &&
+                  c.avatarId == submission['avatar_id'] &&
+                  c.data['grantee_party_id'] == submission['target_party_id']);
+          if (!matching) {
+            throw const AccountError(400, 'NOTICE_SUBMISSION_CONSENT_REQUIRED');
+          }
+        },
+        parse: api.validateRecord,
+        onSuccess: (r) => Navigator.pushReplacementNamed(
+            context, '/notices/record?recordId=${r['id']}'),
+        extra: (v, set, enabled) => [
+              tradeSection('投稿材料（可选）', [
+                const Text('仅递交本次明确选择的材料，不授予训练、商用或后续参演权。'),
+                const SizedBox(height: 12),
+                SupplyFiles(
+                    api: SupplyApi(widget.session),
+                    purpose: 'AVATAR_MATERIAL',
+                    maxFiles: 6,
+                    ids: v5InputIds(v['material_asset_ids'] ?? ''),
+                    enabled: enabled,
+                    onChanged: (ids) =>
+                        set('material_asset_ids', ids.join(', ')))
+              ]),
+              tradeSection('单向投稿说明', [
+                const Text('材料经独立审核后单向递交。接收方表示感兴趣后可查看客服工单，双方确认且获准后才能在工单内沟通。',
+                    style: TextStyle(fontSize: 14, height: 1.6)),
+                const Divider(height: 24),
+                const Text('不会自动付款、签约、授权或授角。未提交的内容仅保留在本页，无法保存为草稿。',
+                    style: TextStyle(color: AccountTheme.muted, height: 1.6)),
+              ]),
+            ]);
+  }
+
+  bool pendingConsentMatches(Map<String, dynamic> values, String? id) =>
+      values['consent_id'] == id;
 }

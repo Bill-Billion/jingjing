@@ -986,6 +986,26 @@ class _CocreationState extends CommunityPageState<_Cocreation> {
         cocreationSection('本人形象 ${i + 1}', [
           c.chooser(session,
               enabled: enabled && canEdit,
+              fixedPersonId: i == 0 ? null : casts.first.person.text,
+              beforePersonChange: i != 0
+                  ? null
+                  : (next) async {
+                      if (casts.length <= 1) return true;
+                      final epoch = session.epoch, party = session.partyId;
+                      final accepted = await tradeConfirm(context, '更换本人档案？',
+                          [const Text('更换后将清空其他形象的选择，需重新核对本人素材与授权。')],
+                          backLabel: '保留当前档案', confirmLabel: '继续更换');
+                      if (!mounted ||
+                          !accepted ||
+                          epoch != session.epoch ||
+                          party != session.partyId) return false;
+                      setState(() {
+                        casts.removeRange(1, casts.length);
+                        materials = [];
+                        agreed = false;
+                      });
+                      return true;
+                    },
               changed: () => setState(() {
                     if (participationCastSignature() != castBefore) agreed = false;
                     final id = casts.first.person.text;
@@ -1010,11 +1030,12 @@ class _CocreationState extends CommunityPageState<_Cocreation> {
       if (casts.length < 4)
         tradeButton(
             '增加本人另一形象',
-            enabled && canEdit
+            enabled && canEdit && materialReady
                 ? () => setState(() {
-                    casts.add(CocreationCastInput(field));
-                    agreed = false;
-                  })
+                      casts.add(CocreationCastInput(field,
+                          initial: {'person_id': casts.first.person.text}));
+                      agreed = false;
+                    })
                 : null,
             outline: true),
       Padding(

@@ -839,6 +839,27 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
             title: '真实预约用途',
             action: '提交本次预约安全核查',
             suffix: '/bookings',
+            disableUntilRequired: true,
+            resetOnChange: const {
+              'slot': ['starts_at', 'ends_at']
+            },
+            dateBounds: (field, values) {
+              final index =
+                  int.tryParse('${values['slot']}'.replaceFirst('slot_', ''));
+              if (index == null || index < 0 || index >= o.slots.length)
+                return null;
+              final slot = o.slots[index];
+              final start = DateTime.parse(slot['starts_at']);
+              final end = DateTime.parse(slot['ends_at']);
+              if (field.keyName == 'ends_at') {
+                final chosen = DateTime.tryParse('${values['starts_at']}');
+                if (chosen == null ||
+                    chosen.isBefore(start) ||
+                    !chosen.isBefore(end)) return null;
+                return (chosen, end);
+              }
+              return (start, end);
+            },
             initial: {'city': o.raw['city']},
             fields: [
               V5Field('slot', '选择真实可约时段', choices: {

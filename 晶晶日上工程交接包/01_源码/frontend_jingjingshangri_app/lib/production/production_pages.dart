@@ -241,43 +241,44 @@ class _ProjectListState extends State<_ProjectList> {
                     ]),
               ])
             else
-            tradeSection('制作项目 ${shortSupplyId(r.id)}', [
-              tradeFact('当前状态', productionStatuses[r.status]),
-              tradeFact('当前版本确认', '已确认 ${productionConfirmedStages(r)}/4 个阶段'),
-              if (!widget.works) ...[
-                tradeFact('原订单', shortSupplyId(r.orderId)),
-                tradeFact('服务档位', r.data['specification']['service_tier']),
-                tradeFact('修改次数',
-                    '${r.data['change_requests']} / ${r.data['specification']['revision_limit']}'),
-                for (final stage in productionStages.keys)
+              tradeSection('制作项目 ${shortSupplyId(r.id)}', [
+                tradeFact('当前状态', productionStatuses[r.status]),
+                tradeFact(
+                    '当前版本确认', '已确认 ${productionConfirmedStages(r)}/4 个阶段'),
+                if (!widget.works) ...[
+                  tradeFact('原订单', shortSupplyId(r.orderId)),
+                  tradeFact('服务档位', r.data['specification']['service_tier']),
+                  tradeFact('修改次数',
+                      '${r.data['change_requests']} / ${r.data['specification']['revision_limit']}'),
+                  for (final stage in productionStages.keys)
+                    tradeFact(
+                        productionStages[stage]!,
+                        r.data['current'][stage] == null
+                            ? '未开始'
+                            : r.data['current'][stage] ==
+                                    r.data['accepted'][stage]
+                                ? '当前版本已确认'
+                                : '当前版本待审阅')
+                ] else ...[
+                  tradeFact('阶段', '当前最终成片'),
                   tradeFact(
-                      productionStages[stage]!,
-                      r.data['current'][stage] == null
-                          ? '未开始'
-                          : r.data['current'][stage] ==
-                                  r.data['accepted'][stage]
-                              ? '当前版本已确认'
-                              : '当前版本待审阅')
-              ] else ...[
-                tradeFact('阶段', '当前最终成片'),
-                tradeFact(
-                    '验收',
-                    r.data['current']['FINAL'] == r.data['accepted']['FINAL']
-                        ? '最终版本已验收'
-                        : '当前最终版本尚未验收'),
-                tradeFact(
-                    '付款',
-                    orders[r.orderId]?.externalMilestonesComplete == true
-                        ? '外部合同各付款节点已核验'
-                        : orders[r.orderId]?.status == 'PAID'
-                        ? '约定款项已付清'
-                        : orders.containsKey(r.orderId)
-                            ? '尚未付清或财务状态不满足交付'
-                            : '请由买方负责人核对订单款项')
-              ],
-              tradeButton(
-                  widget.works ? '查看成片' : '查看项目', busy ? null : () => open(r))
-            ]),
+                      '验收',
+                      r.data['current']['FINAL'] == r.data['accepted']['FINAL']
+                          ? '最终版本已验收'
+                          : '当前最终版本尚未验收'),
+                  tradeFact(
+                      '付款',
+                      orders[r.orderId]?.externalMilestonesComplete == true
+                          ? '外部合同各付款节点已核验'
+                          : orders[r.orderId]?.status == 'PAID'
+                              ? '约定款项已付清'
+                              : orders.containsKey(r.orderId)
+                                  ? '尚未付清或财务状态不满足交付'
+                                  : '请由买方负责人核对订单款项')
+                ],
+                tradeButton(
+                    widget.works ? '查看成片' : '查看项目', busy ? null : () => open(r))
+              ]),
           if (cursor != null)
             tradeButton('加载更多', busy ? null : () => load(more: true),
                 outline: true),
@@ -1214,7 +1215,9 @@ class _VersionReviewState extends State<_VersionReview> {
                   v.stage == 'SCRIPT' ? '我已完整阅读本版剧本。' : productionChecks[name]!,
                   style: const TextStyle(fontSize: 16)),
               value: checks[name] == true,
-              onChanged: locked || !canDecide
+              onChanged: locked ||
+                      !canDecide ||
+                      (v.stage == 'SCRIPT' && !opened)
                   ? null
                   : (value) => setState(() => checks[name] = value == true)),
         if (!opened)
@@ -1452,34 +1455,44 @@ class _VersionReviewState extends State<_VersionReview> {
                     ]),
                     if (recordPanel == 'FEEDBACK')
                       tradeSection('本版记录', [
-                      Wrap(spacing: 8, children: [
-                        ChoiceChip(label: const Text('本版全部反馈'),
-                            selected: !changesOnly,
-                            onSelected: locked ? null : (_) => setState(() => changesOnly = false)),
-                        ChoiceChip(label: const Text('本版修改请求'),
-                            selected: changesOnly,
-                            onSelected: locked ? null : (_) => setState(() => changesOnly = true)),
+                        Wrap(spacing: 8, children: [
+                          ChoiceChip(
+                              label: const Text('本版全部反馈'),
+                              selected: !changesOnly,
+                              onSelected: locked
+                                  ? null
+                                  : (_) => setState(() => changesOnly = false)),
+                          ChoiceChip(
+                              label: const Text('本版修改请求'),
+                              selected: changesOnly,
+                              onSelected: locked
+                                  ? null
+                                  : (_) => setState(() => changesOnly = true)),
+                        ]),
+                        const SizedBox(height: 12),
+                        supplyNote('仅筛选已读取且绑定本版本的反馈；其他版本请进入项目版本历史。'),
+                        if (!history.any((f) =>
+                            f.data['version_id'] == v.id &&
+                            (!changesOnly ||
+                                f.data['decision'] == 'REQUEST_CHANGES')))
+                          supplyNote(
+                              changesOnly ? '本版暂无已读取的修改请求。' : '本版暂无已读取的买方反馈。'),
+                        for (final f in history.where((f) =>
+                            f.data['version_id'] == v.id &&
+                            (!changesOnly ||
+                                f.data['decision'] == 'REQUEST_CHANGES'))) ...[
+                          tradeFact(
+                              f.data['acceptance_method'] == 'AGREED_TIMEOUT'
+                                  ? '按原约定期限处理'
+                                  : f.data['decision'] == 'ACCEPT'
+                                      ? '确认本版'
+                                      : '请求修改',
+                              f.data['acceptance_method'] == 'AGREED_TIMEOUT'
+                                  ? '服务器按收讫后的原约定期限处理，不是本人点击确认。'
+                                  : f.data['note']),
+                          const Divider()
+                        ]
                       ]),
-                      const SizedBox(height: 12),
-                      supplyNote('仅筛选已读取且绑定本版本的反馈；其他版本请进入项目版本历史。'),
-                      if (!history.any((f) => f.data['version_id'] == v.id &&
-                          (!changesOnly || f.data['decision'] == 'REQUEST_CHANGES')))
-                        supplyNote(changesOnly ? '本版暂无已读取的修改请求。' : '本版暂无已读取的买方反馈。'),
-                      for (final f in history
-                          .where((f) => f.data['version_id'] == v.id &&
-                              (!changesOnly || f.data['decision'] == 'REQUEST_CHANGES'))) ...[
-                        tradeFact(
-                            f.data['acceptance_method'] == 'AGREED_TIMEOUT'
-                                ? '按原约定期限处理'
-                                : f.data['decision'] == 'ACCEPT'
-                                    ? '确认本版'
-                                    : '请求修改',
-                            f.data['acceptance_method'] == 'AGREED_TIMEOUT'
-                                ? '服务器按收讫后的原约定期限处理，不是本人点击确认。'
-                                : f.data['note']),
-                        const Divider()
-                      ]
-                    ]),
                   ],
                   const SizedBox(height: 16),
                   Container(

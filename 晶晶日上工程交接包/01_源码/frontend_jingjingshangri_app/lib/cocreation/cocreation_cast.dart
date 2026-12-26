@@ -6,6 +6,7 @@ import '../account/account_api.dart';
 import '../artists/artists_api.dart';
 import '../artists/artists_models.dart';
 import '../account/app_visual.dart';
+import '../trade/trade_widgets.dart';
 
 Map<String, dynamic> cocreationSupplyConsent(Object? raw, String party) {
   final r = communityMap(raw),
@@ -136,13 +137,18 @@ class CocreationCastInput {
   Widget chooser(AccountSession session,
           {required bool enabled,
           required VoidCallback changed,
-          bool personAndAvatarOnly = false}) =>
+          bool personAndAvatarOnly = false,
+          String? fixedPersonId,
+          Future<bool> Function(String?)? beforePersonChange}) =>
       CocreationCastChooser(
+          key: ValueKey(this),
           session: session,
           input: this,
           enabled: enabled,
           onChanged: changed,
-          personAndAvatarOnly: personAndAvatarOnly);
+          personAndAvatarOnly: personAndAvatarOnly,
+          fixedPersonId: fixedPersonId,
+          beforePersonChange: beforePersonChange);
 }
 
 class CocreationCastChooser extends StatefulWidget {
@@ -152,11 +158,15 @@ class CocreationCastChooser extends StatefulWidget {
       required this.input,
       required this.enabled,
       required this.onChanged,
-      this.personAndAvatarOnly = false});
+      this.personAndAvatarOnly = false,
+      this.fixedPersonId,
+      this.beforePersonChange});
   final AccountSession session;
   final CocreationCastInput input;
   final bool enabled;
   final bool personAndAvatarOnly;
+  final String? fixedPersonId;
+  final Future<bool> Function(String?)? beforePersonChange;
   final VoidCallback onChanged;
   @override
   State<CocreationCastChooser> createState() => _CocreationCastChooserState();
@@ -169,7 +179,7 @@ class _CocreationCastChooserState extends State<CocreationCastChooser> {
   List<Map<String, dynamic>> supply = [];
   bool busy = false;
   String? error;
-  int ticket = 0;
+  int ticket = 0, personChoiceRevision = 0, avatarChoiceRevision = 0;
   CocreationCastInput get input => widget.input;
   @override
   void initState() {
@@ -202,7 +212,7 @@ class _CocreationCastChooserState extends State<CocreationCastChooser> {
         cursor = page.cursor;
         if (cursor != null) communityRequire(seen.add(cursor));
       } while (cursor != null);
-      final selected = personId ?? input.person.text;
+      final selected = widget.fixedPersonId ?? personId ?? input.person.text;
       ArtistDetail? d;
       final rs = <ArtistRecord>[];
       List<Map<String, dynamic>> ss = [];
@@ -227,6 +237,9 @@ class _CocreationCastChooserState extends State<CocreationCastChooser> {
         records = rs;
         supply = ss;
       });
+      if (d != null && widget.fixedPersonId != null) {
+        input.person.text = d.person.id;
+      }
       input.selectedPerson = d?.person;
       input.personAvatarVerified =
           d != null && d.avatars.any((a) => a.id == input.avatar.text);
@@ -293,8 +306,9 @@ class _CocreationCastChooserState extends State<CocreationCastChooser> {
                 avatar)
         .toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('01 · 本人与数字人', style: TextStyle(
-          color: AccountTheme.accent, fontWeight: FontWeight.w600)),
+      const Text('本人与数字人',
+          style: TextStyle(
+              color: AccountTheme.accent, fontWeight: FontWeight.w600)),
       const SizedBox(height: 12),
       if (busy) const LinearProgressIndicator(),
       if (error != null) appNotice(error!),
@@ -308,41 +322,86 @@ class _CocreationCastChooserState extends State<CocreationCastChooser> {
               if (mounted) await load();
             } : null),
       ],
-      communitySelect(
-          '本人艺人',
-          input.person.text,
-          [for (final p in people) (p.id, '${p.name} · 版本${p.version}')],
-          enabled
-              ? (v) {
-                  input.person.text = v ?? '';
-                  input.selectedPerson = null;
-                  input.avatar.clear();
-                  input.personAvatarVerified = false;
-                  input.look.clear();
-                  input.voice.clear();
-                  input.supplyConsent.clear();
-                  input.consents.clear();
-                  widget.onChanged();
-                  load(personId: v);
-                }
-              : null),
-      communitySelect(
-          '本人数字人',
-          avatar,
-          [for (final a in person?.avatars ?? <ArtistAvatar>[]) (a.id, a.name)],
-          enabled
-              ? (v) {
-                  input.look.clear();
-                  input.voice.clear();
-                  input.supplyConsent.clear();
-                  input.consents.clear();
-                  choose(input.avatar, v);
-                }
-              : null),
+      if (widget.fixedPersonId != null)
+        communityFact('本人艺人', person?.person.name ?? '正在核对本人档案')
+      else
+        KeyedSubtree(
+            key: ValueKey('person:$personChoiceRevision'),
+            child: communitySelect(
+                '本人艺人',
+                input.person.text,
+                [for (final p in people) (p.id, '${p.name} · 版本${p.version}')],
+                enabled
+                    ? (v) async {
+                        if (v == input.person.text) return;
+                        final epoch = widget.session.epoch,
+                            party = widget.session.partyId;
+                        if (!(await widget.beforePersonChange?.call(v) ??
+                            true)) {
+                          if (mounted) setState(() => personChoiceRevision++);
+                          return;
+                        }
+                        if (!mounted ||
+                            !widget.enabled ||
+                            busy ||
+                            epoch != widget.session.epoch ||
+                            party != widget.session.partyId) return;
+                        input.person.text = v ?? '';
+                        input.selectedPerson = null;
+                        input.avatar.clear();
+                        input.personAvatarVerified = false;
+                        input.look.clear();
+                        input.voice.clear();
+                        input.supplyConsent.clear();
+                        input.consents.clear();
+                        widget.onChanged();
+                        await load(personId: v);
+                      }
+                    : null)),
+      KeyedSubtree(
+          key: ValueKey('avatar:$avatarChoiceRevision'),
+          child: communitySelect(
+              '本人数字人',
+              avatar,
+              [
+                for (final a in person?.avatars ?? <ArtistAvatar>[])
+                  (a.id, a.name)
+              ],
+              enabled
+                  ? (v) async {
+                      if (v == input.avatar.text) return;
+                      final epoch = widget.session.epoch,
+                          party = widget.session.partyId;
+                      final hasReferences = [
+                        input.look,
+                        input.voice,
+                        input.supplyConsent,
+                        input.consents
+                      ].any((c) => c.text.isNotEmpty);
+                      if (hasReferences &&
+                          !await tradeConfirm(context, '更换数字人？',
+                              [const Text('更换后需重新选择造型、声音和本次授权。')],
+                              backLabel: '保留当前形象', confirmLabel: '继续更换')) {
+                        if (mounted) setState(() => avatarChoiceRevision++);
+                        return;
+                      }
+                      if (!mounted ||
+                          !widget.enabled ||
+                          busy ||
+                          epoch != widget.session.epoch ||
+                          party != widget.session.partyId) return;
+                      input.look.clear();
+                      input.voice.clear();
+                      input.supplyConsent.clear();
+                      input.consents.clear();
+                      choose(input.avatar, v);
+                    }
+                  : null)),
       if (!widget.personAndAvatarOnly) ...[
         const SizedBox(height: 16),
-        const Text('02 · 形象版本与本次授权', style: TextStyle(
-            color: AccountTheme.accent, fontWeight: FontWeight.w600)),
+        const Text('形象版本与本次授权',
+            style: TextStyle(
+                color: AccountTheme.accent, fontWeight: FontWeight.w600)),
         const SizedBox(height: 12),
         for (final kind in ['LOOK', 'VOICE'])
           communitySelect(

@@ -100,25 +100,35 @@ String v5DateZone(dynamic value) {
   return '本机本地时间（UTC${offset.isNegative ? '-' : '+'}$hours:$remainder），提交时转为UTC。';
 }
 
-Future<String?> v5PickDateTime(BuildContext context, dynamic current) async {
-  final initial =
+Future<String?> v5PickDateTime(BuildContext context, dynamic current,
+    {DateTime? earliest, DateTime? latest}) async {
+  var initial =
       DateTime.tryParse('${current ?? ''}')?.toLocal() ?? DateTime.now();
-  final date = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: DateTime(initial.year < 1900 ? initial.year : 1900),
-      lastDate: DateTime(initial.year > 2200 ? initial.year + 1 : 2200, 12, 31),
-      helpText: '选择本地日期',
-      cancelText: '返回',
-      confirmText: '下一步',
-      builder: (context, child) => Localizations.override(
+  final first = earliest?.toLocal(), last = latest?.toLocal();
+  if (first != null && initial.isBefore(first)) initial = first;
+  if (last != null && initial.isAfter(last)) initial = last;
+  final sameDay =
+      first != null && last != null && DateUtils.isSameDay(first, last);
+  final date = sameDay
+      ? first
+      : await showDatePicker(
           context: context,
-          locale: const Locale('zh', 'CN'),
-          delegates: const [
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate
-          ],
-          child: AccountTheme(child: child!)));
+          initialDate: initial,
+          firstDate:
+              first ?? DateTime(initial.year < 1900 ? initial.year : 1900),
+          lastDate: last ??
+              DateTime(initial.year > 2200 ? initial.year + 1 : 2200, 12, 31),
+          helpText: '选择本地日期',
+          cancelText: '返回',
+          confirmText: '下一步',
+          builder: (context, child) => Localizations.override(
+              context: context,
+              locale: const Locale('zh', 'CN'),
+              delegates: const [
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate
+              ],
+              child: AccountTheme(child: child!)));
   if (date == null || !context.mounted) return null;
   final time = await showTimePicker(
       context: context,
@@ -150,6 +160,12 @@ Future<String?> v5PickDateTime(BuildContext context, dynamic current) async {
         const SnackBar(content: Text('该本地时间受时区切换影响，请重新选择有效日期和时间。')));
     return null;
   }
+  if (first != null && selected.isBefore(first) ||
+      last != null && selected.isAfter(last)) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('请选择原可约时段内的时间。')));
+    return null;
+  }
   return v5LocalDate(selected.toIso8601String());
 }
 
@@ -160,7 +176,8 @@ Widget v5DateField(BuildContext context,
         TextEditingController? controller,
         bool enabled = true,
         bool required = true,
-        String? hint}) =>
+        String? hint,
+        (DateTime, DateTime)? dateRange}) =>
     TextFormField(
         key: controller == null ? ValueKey('$label:$value') : null,
         controller: controller,
@@ -169,10 +186,12 @@ Widget v5DateField(BuildContext context,
         readOnly: true,
         decoration: InputDecoration(
             labelText: label,
-            hintText: '选择日期与时间',
-            helper: Text(
-                [v5DateZone(controller?.text ?? value), if (hint != null) hint]
-                    .join('\n'),
+            hintText: dateRange != null &&
+                    DateUtils.isSameDay(
+                        dateRange.$1.toLocal(), dateRange.$2.toLocal())
+                ? '选择时间'
+                : '选择日期与时间',
+            helper: Text([v5DateZone(controller?.text ?? value), if (hint != null) hint].join('\n'),
                 style: const TextStyle(
                     fontSize: 12, height: 1.5, color: AccountTheme.muted)),
             errorMaxLines: 6,
@@ -185,15 +204,15 @@ Widget v5DateField(BuildContext context,
                 : null),
         onTap: enabled
             ? () async {
-                final selected =
-                    await v5PickDateTime(context, controller?.text ?? value);
+                final selected = await v5PickDateTime(
+                    context, controller?.text ?? value,
+                    earliest: dateRange?.$1, latest: dateRange?.$2);
                 if (selected != null && context.mounted) onChanged(selected);
               }
             : null,
-        validator: (v) =>
-            required && (v == null || DateTime.tryParse(v) == null)
-                ? '请选择$label'
-                : null);
+        validator: (v) => required && (v == null || DateTime.tryParse(v) == null)
+            ? '请选择$label'
+            : null);
 
 List<Map<String, dynamic>> v5InputSlots(dynamic raw) {
   if (raw is! List || raw.isEmpty || raw.length > 60) {
@@ -606,7 +625,8 @@ String v5Error(AccountError e, {bool writing = false}) {
   }
   if (e.status == 412) return '记录已有新版本。输入已保留，请读取最新状态并重新确认。';
   if (e.code == 'NOTICE_NOT_OPEN' &&
-      e.details.any((detail) => detail['field'] == 'notice' && detail['reason'] == 'WITHDRAWN')) {
+      e.details.any((detail) =>
+          detail['field'] == 'notice' && detail['reason'] == 'WITHDRAWN')) {
     return '该通告已撤回，暂不可查看或投稿';
   }
   if (const ['MCN_EMPLOYEE_SCOPE_REQUIRED', 'ARTIST_DELEGATION_REQUIRED']
@@ -703,11 +723,13 @@ class V5Field {
       this.required = true,
       this.choices,
       this.hint,
+      this.maxLength,
       this.wrapChoices = false});
   final String keyName, label, type;
   final bool required, wrapChoices;
   final Map<String, String>? choices;
   final String? hint;
+  final int? maxLength;
 }
 
 Future<bool> v5Confirm(
@@ -761,18 +783,24 @@ class V5Form extends StatefulWidget {
       this.reload,
       this.onSuccess,
       this.canSubmit = true,
+      this.disableUntilRequired = false,
       this.actionInFooter = false,
       this.beforeSubmit,
       this.facts = const [],
       this.factsBuilder,
       this.beforeField,
+      this.dateBounds,
+      this.resetOnChange = const {},
       this.extra});
   final V5Api api;
-  final bool canSubmit, actionInFooter;
+  final bool canSubmit, actionInFooter, disableUntilRequired;
   final Future<void> Function(Map<String, dynamic>)? beforeSubmit;
   final String title, action, suffix;
   final List<V5Field> fields;
   final Map<String, dynamic> initial;
+  final (DateTime, DateTime)? Function(V5Field, Map<String, dynamic>)?
+      dateBounds;
+  final Map<String, List<String>> resetOnChange;
   final Map<String, dynamic> Function(Map<String, dynamic>) buildBody;
   final Map<String, dynamic> Function(Map<String, dynamic>)? restore;
   final void Function(Map<String, dynamic>) parse;
@@ -960,8 +988,15 @@ class V5FormState extends State<V5Form>
 
   void change(String key, dynamic value) {
     setState(() {
+      final previous = values[key];
       values[key] = value;
       controllers[key]?.text = value is List ? value.join(', ') : '$value';
+      if (previous != value) {
+        for (final dependent in widget.resetOnChange[key] ?? const <String>[]) {
+          values.remove(dependent);
+          controllers[dependent]?.clear();
+        }
+      }
     });
     _frame?.formChanged();
   }
@@ -1159,13 +1194,26 @@ class V5FormState extends State<V5Form>
     ]);
   }
 
+  bool get _requiredReady =>
+      !widget.disableUntilRequired ||
+      widget.fields.where((f) => f.required).every((f) {
+        final value = controllers[f.keyName]?.text ?? values[f.keyName];
+        if (f.choices != null) return f.choices!.containsKey(value);
+        if (f.type == 'bool') return value == true;
+        if (f.type == 'slots') return value is List && value.isNotEmpty;
+        return value is String && value.trim().isNotEmpty;
+      });
+
   Widget _action() {
     final op = pending;
     return tradeButton(
         op != null ? '恢复原请求核对' : widget.action,
         busy ||
                 completed ||
-                op == null && (!widget.canSubmit || conflict && !reviewed)
+                op == null &&
+                    (!widget.canSubmit ||
+                        !_requiredReady ||
+                        conflict && !reviewed)
             ? null
             : submit);
   }
@@ -1197,89 +1245,95 @@ class V5FormState extends State<V5Form>
             Navigator.pushReplacementNamed(context, '/my');
           }
         },
-        child:
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (busy) const LinearProgressIndicator(),
-          if (error != null) appNotice(error!, icon: Icons.error_outline),
-          if (notice != null) appNotice(notice!),
-          if (op != null) appNotice('本次结果待核对，保留原内容、原版本及同一次操作标识。'),
-          Form(
-              key: form,
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final f in widget.fields) ...[
-                      ...?widget.beforeField?.call(f, values, change, enabled),
-                      Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: f.type == 'bool'
-                              ? CheckboxListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(f.label),
-                                  value: values[f.keyName] == true,
-                                  onChanged: enabled
-                                      ? (v) => change(f.keyName, v == true)
-                                      : null)
-                              : f.type == 'slots'
-                                  ? v5SlotsField(context,
-                                      value: values[f.keyName],
-                                      enabled: enabled,
-                                      onChanged: (v) => change(f.keyName, v))
-                                  : f.type == 'datetime'
-                                      ? v5DateField(context,
-                                          label: f.label,
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (busy) const LinearProgressIndicator(),
+              if (error != null) appNotice(error!, icon: Icons.error_outline),
+              if (notice != null) appNotice(notice!),
+              if (op != null) appNotice('本次结果待核对，保留原内容、原版本及同一次操作标识。'),
+              Form(
+                  key: form,
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final f in widget.fields) ...[
+                          ...?widget.beforeField
+                              ?.call(f, values, change, enabled),
+                          Padding(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              child: f.type == 'bool'
+                                  ? CheckboxListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      title: Text(f.label),
+                                      value: values[f.keyName] == true,
+                                      onChanged: enabled
+                                          ? (v) => change(f.keyName, v == true)
+                                          : null)
+                                  : f.type == 'slots'
+                                      ? v5SlotsField(context,
                                           value: values[f.keyName],
-                                          controller: controllers[f.keyName],
                                           enabled: enabled,
-                                          required: f.required,
                                           onChanged: (v) =>
                                               change(f.keyName, v))
-                                      : f.choices != null
-                                          ? choiceField(f, enabled)
-                                          : TextFormField(
+                                      : f.type == 'datetime'
+                                          ? v5DateField(context,
+                                              label: f.label,
+                                              value: values[f.keyName],
                                               controller:
                                                   controllers[f.keyName],
-                                              enabled: enabled,
-                                              minLines:
-                                                  f.type == 'multiline' ? 3 : 1,
-                                              maxLines:
-                                                  f.type == 'multiline' ? 8 : 1,
-                                              maxLength: f.type == 'multiline'
-                                                  ? 8000
-                                                  : 500,
-                                              keyboardType: ['money', 'int']
-                                                      .contains(f.type)
-                                                  ? const TextInputType
-                                                      .numberWithOptions(
-                                                      decimal: true)
-                                                  : TextInputType.text,
-                                              decoration: InputDecoration(
-                                                  labelText: f.label,
-                                                  helperText: f.hint),
-                                              validator: (v) => f.required &&
-                                                      (v == null ||
-                                                          v.trim().isEmpty)
-                                                  ? '请填写${f.label}'
-                                                  : null)),
-                    ],
-                    ...?widget.extra?.call(values, change, enabled),
-                  ])),
-          if (conflict && widget.reload != null) ...[
-            tradeButton('读取最新状态并保留输入', busy ? null : latest, outline: true),
-            if (fresh)
-              CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('我已核对最新记录，确认沿用本页输入办理'),
-                  value: reviewed,
-                  onChanged: busy
-                      ? null
-                      : (v) {
-                          setState(() => reviewed = v == true);
-                          _frame?.formChanged();
-                        }),
-          ],
-          if (footerOwner != this) _action(),
-        ]));
+                                              enabled: enabled &&
+                                                  (widget.dateBounds == null ||
+                                                      widget.dateBounds!(f, values) !=
+                                                          null),
+                                              dateRange: widget.dateBounds
+                                                  ?.call(f, values),
+                                              required: f.required,
+                                              onChanged: (v) =>
+                                                  change(f.keyName, v))
+                                          : f.choices != null
+                                              ? choiceField(f, enabled)
+                                              : TextFormField(
+                                                  controller:
+                                                      controllers[f.keyName],
+                                                  enabled: enabled,
+                                                  minLines: f.type == 'multiline'
+                                                      ? 3
+                                                      : 1,
+                                                  maxLines:
+                                                      f.type == 'multiline'
+                                                          ? 8
+                                                          : 1,
+                                                  maxLength: f.maxLength ??
+                                                      (f.type == 'multiline'
+                                                          ? 8000
+                                                          : 500),
+                                                  keyboardType: ['money', 'int']
+                                                          .contains(f.type)
+                                                      ? const TextInputType.numberWithOptions(
+                                                          decimal: true)
+                                                      : TextInputType.text,
+                                                  decoration: InputDecoration(labelText: f.label, helperText: f.hint),
+                                                  validator: (v) => f.required && (v == null || v.trim().isEmpty) ? '请填写${f.label}' : null)),
+                        ],
+                        ...?widget.extra?.call(values, change, enabled),
+                      ])),
+              if (conflict && widget.reload != null) ...[
+                tradeButton('读取最新状态并保留输入', busy ? null : latest, outline: true),
+                if (fresh)
+                  CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('我已核对最新记录，确认沿用本页输入办理'),
+                      value: reviewed,
+                      onChanged: busy
+                          ? null
+                          : (v) {
+                              setState(() => reviewed = v == true);
+                              _frame?.formChanged();
+                            }),
+              ],
+              if (footerOwner != this) _action(),
+            ]));
   }
 }
 

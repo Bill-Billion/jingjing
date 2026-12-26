@@ -196,8 +196,14 @@ void main() {
     expect(find.byType(V5Form), findsOneWidget);
     final form = t.widget<V5Form>(find.byType(V5Form));
     expect(form.canSubmit, isTrue);
-    expect(form.fields.first.keyName, 'publication_id');
-    expect(form.fields.first.choices!.values.single, contains('测试影片'));
+    expect(form.fields.first.keyName, 'participant_0');
+    expect(
+        form.fields
+            .firstWhere((f) => f.keyName == 'publication_id')
+            .choices!
+            .values
+            .single,
+        contains('测试影片'));
     expect(
         form.fields
             .firstWhere((f) => f.keyName == 'participant_0')

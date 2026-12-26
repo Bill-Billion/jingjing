@@ -236,6 +236,22 @@ class _StockListingFormState extends State<StockListingForm> {
         throw AccountError(
             409, (status.data['blocking_reasons'] as List).first as String);
       }
+      final selected = (body['participants'] as List)
+          .where((p) => p['person_id'] == id)
+          .toList();
+      if (selected.isNotEmpty) {
+        final fresh = await api.participantOptions(id);
+        api.check(captured, party);
+        for (final p in selected) {
+          if (!fresh.any((c) =>
+              c['person_id'] == p['person_id'] &&
+              c['avatar_id'] == p['avatar_id'] &&
+              c['consent_id'] == p['consent_id'] &&
+              c['seller_party_id'] == party)) {
+            throw const AccountError(409, 'STOCK_SALE_CONSENT_REQUIRED');
+          }
+        }
+      }
     }
   }
 
@@ -305,7 +321,7 @@ class _StockListingFormState extends State<StockListingForm> {
   Widget build(BuildContext context) {
     final d = person;
     return V5Frame(api: api, title: '编辑视频商品', children: [
-      tradeHeading('编辑视频商品', eyebrow: '正式文件 / 独立预览 / 本版明确许可', fontSize: 28),
+      tradeHeading('编辑视频商品', fontSize: 28),
       V5RecoveryPanel(
           api: api,
           label: api.recoveryLabel,
@@ -317,7 +333,6 @@ class _StockListingFormState extends State<StockListingForm> {
                   : r['order_id'] != null
                       ? '/stock/purchase?orderId=${r['order_id']}'
                       : '/stock/listing?listingId=${r['id']}')),
-      appNotice('先选商品与本版销售说明，再逐人选择当前身份获准使用的形象。提交时重新核对价格、资格与授权。'),
       if (previous != null) appNotice('本次另存新版本并重新双审；原订单的许可和已购文件保留。'),
       if (busy) const LinearProgressIndicator(),
       if (error != null) appNotice(error!),
@@ -338,6 +353,17 @@ class _StockListingFormState extends State<StockListingForm> {
           onChanged:
               busy || api.pending(suffix) != null ? null : (v) => choose(v!)),
       if (d != null) ...[
+        DropdownButtonFormField<int>(
+            key: countSelector,
+            initialValue: count,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: '本作品可识别出镜人数'),
+            items: [
+              for (var i = 0; i <= 20; i++)
+                DropdownMenuItem(
+                    value: i, child: Text(i == 0 ? '无可识别人物' : '$i 位（逐人选择已审授权）'))
+            ],
+            onChanged: api.pending(suffix) != null ? null : chooseCount),
         appNotice('卖方和每位出镜人分别需要有效实名、L1及主角光环人工审核。缴费、待审或补件不等于通过；内容及授权另行审核。'),
         _listingPanel('画面与声音 · 逐人核对', [
           for (final p in people) ...[
@@ -356,22 +382,12 @@ class _StockListingFormState extends State<StockListingForm> {
           const Text('身份与上架资格不等于已获全部画面、声音许可。下方逐人选择仍按真实授权选项办理。',
               style: TextStyle(fontSize: 12, color: AccountTheme.muted, height: 1.6)),
         ]),
-        DropdownButtonFormField<int>(
-            key: countSelector,
-            initialValue: count,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: '本作品可识别出镜人数'),
-            items: [
-              for (var i = 0; i <= 20; i++)
-                DropdownMenuItem(
-                    value: i, child: Text(i == 0 ? '无可识别人物' : '$i 位（逐人选择已审授权）'))
-            ],
-            onChanged: api.pending(suffix) != null ? null : chooseCount),
         if (rules.isEmpty) appNotice('尚无已发布的商品与销售说明，请平台先完成规格绑定和独立审核，再返回刷新。'),
         if (count != null)
           V5Form(
               key: formKey,
               api: api,
+              disableUntilRequired: true,
               title: '本版商品与授权材料',
               action: '提交内容与权利双审核',
               suffix: suffix,
@@ -391,12 +407,12 @@ class _StockListingFormState extends State<StockListingForm> {
                   (count == 0 || participants.isNotEmpty),
               restore: restore,
               fields: [
+                for (var i = 0; i < count!; i++)
+                  V5Field('participant_$i', '第 ${i + 1} 位出镜人的已审授权',
+                      choices: participantNames, wrapChoices: true),
                 V5Field('publication_id', '商品价格与已审核销售说明', choices: rules),
                 const V5Field('city', '城市'),
                 const V5Field('description', '作品内容与范围', type: 'multiline'),
-                for (var i = 0; i < count!; i++)
-                  V5Field('participant_$i', '第 ${i + 1} 位出镜人的已审授权',
-                      choices: participantNames),
                 const V5Field('payment_window_minutes', '原约定付款窗口（分钟）',
                     type: 'int'),
                 const V5Field('apple_product_id', '已审 Apple 产品编号',
