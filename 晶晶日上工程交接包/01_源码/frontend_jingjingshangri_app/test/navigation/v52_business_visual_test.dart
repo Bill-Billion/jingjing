@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'package:dio/dio.dart' show ResponseBody;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderImage;
 import 'package:flutter/services.dart';
 import 'package:jingjingshangri_app/trade/trade_widgets.dart'
     show tradeReference;
@@ -615,6 +616,15 @@ void main() {
       organization: false
     ),
     (
+      // PAYMENT has no FAILED enum in the current contract; never display
+      // an unsupported response as confirmed non-settlement.
+      name: 'payment_invalid_failed',
+      route: '/trade/record?recordId=${trade.paymentId}',
+      marker: '交易记录格式无法识别，请重新读取',
+      adapter: () => _tradeState(paymentStatus: 'FAILED'),
+      organization: false
+    ),
+    (
       name: 'refund_requested',
       route: '/trade/record?recordId=${trade.refundId}',
       marker: '按原约定申请退回',
@@ -776,6 +786,13 @@ void main() {
       name: 'public_artist',
       route: '/artists/public?listingId=${artists.listingKey}',
       marker: '林知夏',
+      adapter: _publicDetails,
+      organization: false
+    ),
+    (
+      name: 'artist_authorized_image',
+      route: '/artists/public?listingId=${artists.listingKey}',
+      marker: '读取图片预览 1',
       adapter: _publicDetails,
       organization: false
     ),
@@ -996,6 +1013,64 @@ void main() {
               .widget<DropdownButtonFormField<String>>(field)
               .onChanged!(artists.personKey);
           await frames(t);
+        }
+        if (scenario.name == 'artist_authorized_image') {
+          final read = find.text('读取图片预览 1');
+          await reveal(t, read);
+          await t.tap(read.hitTestable());
+          final loaded = find.byWidgetPredicate(
+              (w) => w is Image && w.semanticLabel == '获准公开图片 1');
+          for (var n = 0; n < 30 && loaded.evaluate().isEmpty; n++) {
+            await t.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 20)));
+            await t.pump(const Duration(milliseconds: 100));
+          }
+          expect(loaded, findsOneWidget);
+          await reveal(t, loaded);
+          final raw =
+              find.descendant(of: loaded, matching: find.byType(RawImage));
+          for (var n = 0; n < 40; n++) {
+            if (raw.evaluate().isNotEmpty &&
+                t.renderObject<RenderImage>(raw).image != null) {
+              break;
+            }
+            await t.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 25)));
+            await t.pump(const Duration(milliseconds: 100));
+          }
+          expect(t.renderObject<RenderImage>(raw).image, isNotNull);
+          await t.pump(const Duration(milliseconds: 400));
+          await saveCurrent(t, boundary,
+              '${variant.width.toInt()}_artist_authorized_image_read', size);
+          expect(
+              adapter.requests.where((r) =>
+                  r.path.endsWith('/assets/${artists.assetKey}/content')),
+              isNotEmpty);
+        }
+        if (scenario.name == 'scout_recharge_recovery') {
+          expect(find.text('会员特权当前未生效'), findsOneWidget);
+          final recharge = find.text('核对原充值记录');
+          await reveal(t, recharge);
+          await t.tap(recharge.hitTestable());
+          await frames(t);
+          final record = find.byKey(ValueKey('wallet-record-$v52RechargeId'));
+          await reveal(t, record);
+          await t.tap(record.hitTestable());
+          await frames(t);
+          expect(find.textContaining('渠道事实已核实'), findsWidgets);
+          expect(find.textContaining('300.00'), findsWidgets);
+          await saveCurrent(t, boundary,
+              '${variant.width.toInt()}_scout_recharge_original', size);
+          Navigator.of(t.element(record)).pop();
+          await frames(t);
+          final refresh = find.text('重新核对本页');
+          await reveal(t, refresh);
+          await t.tap(refresh.hitTestable());
+          await frames(t);
+          Scrollable.of(t.element(refresh)).position.jumpTo(0);
+          await frames(t);
+          expect(find.textContaining('不表示本次充值刚恢复'), findsWidgets);
+          expect(find.text('会员特权当前未生效'), findsNothing);
         }
         final target = scenario.name == 'invoice_enterprise' ||
                 scenario.name == 'help'

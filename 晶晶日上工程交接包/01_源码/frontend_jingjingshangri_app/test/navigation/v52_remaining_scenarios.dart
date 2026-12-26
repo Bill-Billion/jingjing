@@ -3,6 +3,9 @@
 import 'package:jingjingshangri_app/engagement/community_support.dart'
     show communityDigest;
 import '../account/fake_account_api.dart';
+import '../account/personal_business_fixtures.dart';
+import '../artists/artist_contract_test.dart' show freeRecord;
+import '../licensing/license_fixtures.dart';
 import '../discovery/public_discovery_test.dart' show cities;
 import '../navigation/discovery_entries_test.dart' as discovery;
 import '../plaza/plaza_data_test.dart' show plazaArtist, plazaNotice;
@@ -277,12 +280,12 @@ FakeAccountAdapter _conversation(String state) =>
       }
       return FakeAccountAdapter().defaultReply(r);
     });
-Map<String, dynamic> _listing() => {
+Map<String, dynamic> _listing({String status = 'REJECTED'}) => {
       'id': stock.stockId,
       'seller_party_id': personId,
       'content_sha256': 'a' * 64,
       'object_version': 2,
-      'current_status': 'REJECTED',
+      'current_status': status,
       'data': {
         'title': '本人待补授权作品',
         'city': '长沙',
@@ -298,15 +301,16 @@ Map<String, dynamic> _listing() => {
         },
       }
     };
-FakeAccountAdapter _stockListings() => FakeAccountAdapter(handler: (r) {
+FakeAccountAdapter _stockListings({String status = 'REJECTED'}) =>
+    FakeAccountAdapter(handler: (r) {
       if (r.path.endsWith('/stock/listings')) {
         return envelope({
-          'items': [_listing()],
+          'items': [_listing(status: status)],
           'next_cursor': null
         });
       }
       if (r.path.endsWith('/stock/listings/${stock.stockId}')) {
-        return envelope(_listing());
+        return envelope(_listing(status: status));
       }
       return FakeAccountAdapter().defaultReply(r);
     });
@@ -319,7 +323,7 @@ FakeAccountAdapter _mcn() => FakeAccountAdapter(handler: (r) {
       }
       return FakeAccountAdapter().defaultReply(r);
     });
-FakeAccountAdapter _wallet({bool active = false}) =>
+FakeAccountAdapter _wallet({bool active = false, bool expired = false}) =>
     FakeAccountAdapter(handler: (r) {
       if (r.path.endsWith('/wallet/summary')) {
         final summary = walletSummary();
@@ -330,6 +334,16 @@ FakeAccountAdapter _wallet({bool active = false}) =>
             'level': 1,
             'valid_until': _ready,
             'reason': null
+          };
+        }
+        if (expired) {
+          summary['membership'] = {
+            ...summary['membership'] as Map<String, dynamic>,
+            'active': false,
+            'level': 0,
+            'attained_level': 1,
+            'valid_until': _early,
+            'reason': 'MEMBERSHIP_EXPIRED',
           };
         }
         return envelope(summary);
@@ -478,6 +492,106 @@ FakeAccountAdapter _readDenied(int status) => FakeAccountAdapter(handler: (r) {
       }
       return FakeAccountAdapter().defaultReply(r);
     });
+FakeAccountAdapter _personalDirectory() => FakeAccountAdapter(handler: (r) {
+      if (r.path.startsWith('/api/v1/me/business/')) {
+        final category = r.path.split('/').last;
+        return envelope(businessResponse(category, personId,
+            source: r.queryParameters['source'],
+            sections: {
+              'CONTRACT_SNAPSHOTS': businessSection('CONTRACT_SNAPSHOTS',
+                  items: [
+                    businessRow('CONTRACT_SNAPSHOTS',
+                        title: '本人原合同留存', status: 'SEALED')
+                  ]),
+              'FINANCE': businessSection('FINANCE', items: [
+                businessRow('FINANCE',
+                    title: '本人原收入记录', income: incomeFixture())
+              ]),
+            }));
+      }
+      if (r.path.endsWith('/licensing/records')) {
+        return envelope({
+          'items': [licenseData('RESERVATION')],
+          'next_cursor': null
+        });
+      }
+      return FakeAccountAdapter().defaultReply(r);
+    });
+FakeAccountAdapter _pendingContract() => FakeAccountAdapter(handler: (r) {
+      if (r.path.endsWith('/trade/records/${trade.orderId}')) {
+        return envelope(gigs.commercialTrade('ORDER'));
+      }
+      return FakeAccountAdapter().defaultReply(r);
+    });
+FakeAccountAdapter _creationFailed() => artists.artistAdapter(override: (r) {
+      if (r.path.endsWith('/records/${artists.recordKey}') ||
+          r.path.endsWith('/services/${artists.recordKey}')) {
+        final record = freeRecord('AVATAR_CREATION')
+          ..['current_status'] = 'FAILED';
+        return envelope(record);
+      }
+      return null;
+    });
+FakeAccountAdapter _conversationAwaitingPayment() =>
+    FakeAccountAdapter(handler: (r) {
+      if (r.path.endsWith('/conversation/messages')) {
+        return envelope({'code': 'COMMERCIAL_CONVERSATION_AWAITING_PAYMENT'},
+            status: 409, error: true);
+      }
+      return FakeAccountAdapter().defaultReply(r);
+    });
+// Two separate server reads: an original recharge is confirmed, and only
+// a later summary reports an effective membership. No client inference or
+// new recharge, no claims about a real gateway.
+const v52RechargeId = 'd1000000-0000-4000-8000-000000000004';
+FakeAccountAdapter _rechargeRecovery() {
+  bool confirmedRead = false;
+  return FakeAccountAdapter(handler: (r) {
+    if (r.path.endsWith('/wallet/summary')) {
+      final summary = walletSummary();
+      summary['membership'] = {
+        ...summary['membership'] as Map<String, dynamic>,
+        'active': confirmedRead,
+        'level': confirmedRead ? 1 : 0,
+        'attained_level': 1,
+        'valid_until': confirmedRead ? _ready : _early,
+        'reason': confirmedRead ? null : 'MEMBERSHIP_EXPIRED',
+      };
+      return envelope(summary);
+    }
+    if (r.path.endsWith('/wallet/rules')) {
+      return envelope({
+        'items': [walletRule()],
+        'next_cursor': null
+      });
+    }
+    if (r.path.endsWith('/wallet/records') &&
+        r.queryParameters['kind'] == 'RECHARGE') {
+      confirmedRead = true;
+      return envelope({
+        'items': [
+          {
+            'id': v52RechargeId,
+            'kind': 'RECHARGE',
+            'owner_party_id': personId,
+            'object_version': 2,
+            'content_sha256': 'a' * 64,
+            'current_status': 'SUCCEEDED',
+            'data': {
+              'amount_minor': 30000,
+              'currency': 'CNY',
+              'refunded_minor': 0,
+              'occurred_at': _early
+            },
+          }
+        ],
+        'next_cursor': null
+      });
+    }
+    return FakeAccountAdapter().defaultReply(r);
+  });
+}
+
 final v52RemainingScenarios = <({
   String name,
   String route,
@@ -804,6 +918,77 @@ final v52RemainingScenarios = <({
     route: '/auditions/booking?bookingId=${audition.auditionId}',
     marker: '本次核实退款金额',
     adapter: () => _audition(status: 'REFUNDED'),
+    organization: false
+  ),
+  (
+    name: 'finance_directory',
+    route: '/finance',
+    marker: '查看本人结算',
+    adapter: () => finance.financeAdapter(),
+    organization: false
+  ),
+  (
+    name: 'income_directory',
+    route: '/library?section=income',
+    marker: '本人原收入记录',
+    adapter: _personalDirectory,
+    organization: false
+  ),
+  (
+    name: 'contract_directory',
+    route: '/library?section=contracts',
+    marker: '本人原合同留存',
+    adapter: _personalDirectory,
+    organization: false
+  ),
+  (
+    name: 'license_directory',
+    route: '/licensing?kind=RESERVATION',
+    marker: '合同与许可',
+    adapter: _personalDirectory,
+    organization: false
+  ),
+  (
+    name: 'commercial_pending_signature',
+    route: '/trade/record?recordId=${trade.orderId}&section=contract',
+    marker: '非标商单 · 先核对签署前置',
+    adapter: _pendingContract,
+    organization: false
+  ),
+  (
+    name: 'artist_creation_failed',
+    route:
+        '/artists/service?personId=${artists.personKey}&recordId=${artists.recordKey}',
+    marker: '免费服务未交付，无付款退款',
+    adapter: _creationFailed,
+    organization: false
+  ),
+  (
+    name: 'scout_expired',
+    route: '/wallet/scout',
+    marker: '原会员年已到期，续年资格尚未生效',
+    adapter: () => _wallet(expired: true),
+    organization: false
+  ),
+  (
+    name: 'conversation_awaiting_payment',
+    route: '/gigs/conversation?orderId=${trade.orderId}',
+    marker: '原商业订单尚无核实收款，会话未开放',
+    adapter: _conversationAwaitingPayment,
+    organization: false
+  ),
+  (
+    name: 'stock_unlisted',
+    route: '/stock/listing?listingId=${stock.stockId}',
+    marker: '普通下架停止新销售',
+    adapter: () => _stockListings(status: 'UNLISTED'),
+    organization: false
+  ),
+  (
+    name: 'scout_recharge_recovery',
+    route: '/wallet/scout',
+    marker: '本期会员已生效',
+    adapter: _rechargeRecovery,
     organization: false
   ),
 ];

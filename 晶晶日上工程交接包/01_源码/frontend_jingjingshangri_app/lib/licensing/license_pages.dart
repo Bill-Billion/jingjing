@@ -123,20 +123,19 @@ class _LicenseListState extends State<_LicenseList> {
       padding: const EdgeInsets.symmetric(vertical: 18),
       decoration: const BoxDecoration(
           border: Border(bottom: BorderSide(color: AccountTheme.border))),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(width: 60, height: 80,
+      child: LayoutBuilder(builder: (context, constraints) {
+        final illustration = Container(width: 60, height: 80,
             decoration: BoxDecoration(color: AccountTheme.surface,
                 borderRadius: BorderRadius.circular(8)),
             child: const Icon(Icons.description_outlined,
-                color: AccountTheme.muted)),
-        const SizedBox(width: 12),
-        Expanded(child: Column(
+                color: AccountTheme.muted));
+        final body = Column(
             crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(r.title, style: const TextStyle(
               fontSize: 16, fontWeight: FontWeight.w700, height: 1.4)),
           const SizedBox(height: 6),
           Text('${licenseKinds[r.kind]} · ${shortSupplyId(r.id)}',
-              style: const TextStyle(fontSize: 12, color: Color(0xFF387344))),
+              style: const TextStyle(fontSize: 12, color: AccountTheme.accent)),
           if (r.terms != null)
             Text(r.terms!.summary, style: const TextStyle(
                 fontSize: 12, color: AccountTheme.muted, height: 1.5)),
@@ -158,13 +157,21 @@ class _LicenseListState extends State<_LicenseList> {
           const SizedBox(height: 6),
           Text(r.statusText, style: const TextStyle(
               fontSize: 12, color: AccountTheme.accent)),
-        ])),
-        const SizedBox(width: 8),
-        SizedBox(width: 72, child: TextButton(
+        ]);
+        final action = TextButton(
             onPressed: _busy ? null : () => _open(r),
             child: Text(r.kind == 'GRANT' ? '查看许可凭证' : '查看原记录',
-                textAlign: TextAlign.center))),
-      ]));
+                textAlign: TextAlign.center));
+        final compact = constraints.maxWidth < 300 ||
+            MediaQuery.textScalerOf(context).scale(14) > 20;
+        return compact
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [body, const SizedBox(height: 12), action])
+            : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                illustration, const SizedBox(width: 12), Expanded(child: body),
+                const SizedBox(width: 8), SizedBox(width: 72, child: action)
+              ]);
+      }));
 
   Widget _recordCard(LicenseRecord r) => !widget.catalog
       ? _privateRecordRow(r)

@@ -1,6 +1,6 @@
 # 当前 · V5.2 App UI 复刻候选（2026-12-26）
 
-- [V5.2 Figma 复刻与前端交接](../reviews/pm04/V52_FIGMA_FRONTEND_HANDOFF_20261226.md)：设计 103 项首轮原型实点，五栏及 104 个实际业务/状态场景（第三批候选）使用隔离 fixture 在 390 宽、320 宽两倍字号验证。完整 Flutter 1542 通过、1 原有跳过；Dart 分析无 error / warning。原 103 页 [实际渲染对应表](../reviews/pm04/V52_REAL_RENDER_SCOPE_20261226.csv) 93 直接代表、10 关联、0 完全无图证；其余具体画面单独计，不与原 151 项正式验收或真实支付、真机混同。
+- [V5.2 Figma 复刻与前端交接](../reviews/pm04/V52_FIGMA_FRONTEND_HANDOFF_20261226.md)：设计 103 项首轮原型实点，五栏及 116 个实际业务/状态场景使用隔离 fixture 在 390 宽、320 宽两倍字号验证。完整 Flutter 1566 通过、1 原有跳过；Dart 分析 0 error / warning。原 103 页 [实际渲染对应表](../reviews/pm04/V52_REAL_RENDER_SCOPE_20261226.csv) 为 102 直接代表、1 原契约限制已核验（S05 PAYMENT 无 FAILED）、0 待补代表页面。独立前端 UI 收口；远端 CI 与真实服务、实际设备、原 151 项正式验收分开。
 - 前端独立 UI 差量 [草稿 PR59](https://github.com/Bill-Billion/jingjing/pull/59) 分支 `ux/v52-figma-replica-20261226` 基于 PR57 `e1c6379d`；不改后端、运维、支付接口与原业务规则，不合并、不部署。
 
 ---

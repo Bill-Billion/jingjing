@@ -202,20 +202,19 @@ class _BusinessLibraryState extends State<_BusinessLibrary> {
       padding: const EdgeInsets.symmetric(vertical: 18),
       decoration: const BoxDecoration(border: Border(
           bottom: BorderSide(color: AccountTheme.border))),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(width: 60, height: 80,
+      child: LayoutBuilder(builder: (context, constraints) {
+        final illustration = Container(width: 60, height: 80,
             decoration: BoxDecoration(color: AccountTheme.surface,
                 borderRadius: BorderRadius.circular(8)),
             child: const Icon(Icons.description_outlined,
-                color: AccountTheme.muted)),
-        const SizedBox(width: 12),
-        Expanded(child: Column(
+                color: AccountTheme.muted));
+        final body = Column(
             crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(item['title'], style: const TextStyle(
               fontSize: 16, fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
           Text(businessSources[source]!.label, style: const TextStyle(
-              fontSize: 12, color: Color(0xFF387344))),
+              fontSize: 12, color: AccountTheme.accent)),
           const SizedBox(height: 6),
           Text('记录版本 ${item['object_version']} · ${communityDate(item['created_at'])}',
               style: const TextStyle(fontSize: 12, color: AccountTheme.muted)),
@@ -225,12 +224,20 @@ class _BusinessLibraryState extends State<_BusinessLibrary> {
           const SizedBox(height: 6),
           Text(item['notice'], style: const TextStyle(
               fontSize: 12, color: AccountTheme.muted, height: 1.5)),
-        ])),
-        const SizedBox(width: 8),
-        SizedBox(width: 72, child: TextButton(
+        ]);
+        final action = TextButton(
             onPressed: () => open(source, personalBusinessRoute(item, source: source)),
-            child: const Text('查看原约定', textAlign: TextAlign.center))),
-      ]));
+            child: const Text('查看原约定', textAlign: TextAlign.center));
+        final compact = constraints.maxWidth < 300 ||
+            MediaQuery.textScalerOf(context).scale(14) > 20;
+        return compact
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [body, const SizedBox(height: 12), action])
+            : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                illustration, const SizedBox(width: 12), Expanded(child: body),
+                const SizedBox(width: 8), SizedBox(width: 72, child: action)
+              ]);
+      }));
 
   // Keep values selectable while exposing each fact as a complete spoken label.
   // Flutter Web may otherwise expose SelectableText as an empty disabled field.

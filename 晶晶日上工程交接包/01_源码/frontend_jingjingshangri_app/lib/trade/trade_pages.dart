@@ -1003,7 +1003,7 @@ class _TradeDetailState extends State<_TradeDetail> {
         marketplaceFacts(r.quote['marketplace_finance']),
       if (r.quote['commercial'] != null)
         tradeSection('关联商业约定', [
-          tradeFact('接单约定编号', r.quote['commercial']['offer_id']),
+          tradeReference('接单约定编号', r.quote['commercial']['offer_id']),
           gigCommissionFacts(gigMap(r.quote['commercial']['commission']),
               marketplace: r.quote['commercial']['marketplace_terms']),
           tradeButton(
@@ -1409,7 +1409,7 @@ class _TradeDetailState extends State<_TradeDetail> {
       if (r.quote['commercial'] != null)
         tradeSection('本版本商业条件与分成', [
           tradeFact('原订单版本', r.version),
-          tradeFact('接单约定编号', r.quote['commercial']['offer_id']),
+          tradeReference('接单约定编号', r.quote['commercial']['offer_id']),
           gigScopeFacts(gigMap(r.quote['commercial']['scope'])),
           gigCommissionFacts(gigMap(r.quote['commercial']['commission']),
               marketplace: r.quote['commercial']['marketplace_terms']),
