@@ -396,12 +396,10 @@ class _CocreationState extends CommunityPageState<_Cocreation> {
               if (kind == 'snippets') ...[
                 communityFact('片段说明', communityMap(r['data'])['note']),
                 communityFact('本份记录版本', r['object_version']),
-                communityFact('绑定成片版本',
-                    communityMap(r['data'])['final_version_id']),
-                communityFact('片段所属真人',
-                    communityMap(r['data'])['person_id']),
-                communityFact('原参与记录',
-                    communityMap(r['data'])['member_id']),
+                for (final reference in [('绑定成片版本', 'final_version_id'), ('片段所属真人', 'person_id'), ('原参与记录', 'member_id')])
+                  if (communityMap(r['data'])[reference.$2] is String)
+                    tradeReference(reference.$1, communityMap(r['data'])[reference.$2] as String)
+                  else communityFact(reference.$1, null),
                 communityFact('本份已记录的分享选择',
                     communityMap(r['data'])['sharing_allowed'] == true
                         ? '原参与时同意分享'
@@ -784,7 +782,7 @@ class _CocreationState extends CommunityPageState<_Cocreation> {
       if (ownMembers.any((m) => m['parent_id'] == r['id']))
         cocreationSection('本人的参加记录', [
           for (final m in ownMembers.where((m) => m['parent_id'] == r['id']))
-            tradeButton('查看我的参加资料 · ${m['id']}',
+            tradeButton('查看我的参加资料 · ${communityShort(m['id'])}',
                 enabled ? () => open('member', m['id']) : null, outline: true),
         ]),
       if (actions.contains('INVITE'))

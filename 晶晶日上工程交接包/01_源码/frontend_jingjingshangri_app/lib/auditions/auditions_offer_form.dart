@@ -127,7 +127,7 @@ class _AuditionOfferFormState extends State<AuditionOfferForm> {
       tradeHeading('试镜设置', eyebrow: '试镜由你决定是否公开', fontSize: 28),
       auditionGuide('人物与授权 → 服务约定 → 独立审核',
           '先选择有权办理的真人及形象，再填写价格、服务范围和可约时间。提交后等待审核，不会直接公开。', label: '发布试镜方案'),
-      tradeSection('一次邀约，一个总价', [
+      tradeSection('试镜价格与费用', [
         const Text('交通计入一口价，不另列站外加费。费用分配按所选有效规则和本单约定核对，不采用设计示例比例。'),
         const SizedBox(height: 12),
         const Text('关闭公开预约不等于撤回其他公开展示授权；展示与定向邀约仍各自受授权及资格限制。调价不自动改写旧单，已有订单按原约定或双方明确确认的正式变更办理。'),

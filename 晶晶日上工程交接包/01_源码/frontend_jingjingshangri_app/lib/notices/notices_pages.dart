@@ -819,7 +819,7 @@ class _NoticeScreenState extends State<_NoticeScreen> {
                       ])
           ],
           if (widget.mode == 'records') ...[
-            _stageCard('我的办理记录', '查看结果，接续下一步',
+            _stageCard('我的办理记录', '办理进度',
                 '按记录类型分页读取当前身份发出或收到的通告与意向。状态显示以每条真实记录为准，不将当前页当作全部记录。',
                 icon: Icons.inbox_outlined),
             DropdownButtonFormField<String>(

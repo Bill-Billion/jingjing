@@ -364,11 +364,12 @@ class _RecordsState extends State<_Records> {
         if (!busy && data.isEmpty && error == null) appNotice('当前身份没有这类记录。'),
         for (final r in data)
           _gigRecordPanel(r, [
-            tradeFact('记录编号', r.id),
+            tradeReference('记录编号', r.id),
             tradeFact('当前状态', gigStatuses[r.status]),
             if (r.kind == 'RELATION') ...[
-              tradeFact('MCN 主体', r.owner),
-              tradeFact('合作本人', r.counterparty),
+              if (r.owner != null) tradeReference('MCN 主体编号', r.owner!)
+              else tradeFact('MCN 主体编号', null),
+              if (r.counterparty != null) tradeReference('合作本人编号', r.counterparty!),
               tradeFact('合作开始', tradeDate(r.data['valid_from'])),
               tradeFact('合作截止', tradeDate(r.data['valid_until'])),
               gigCommissionFacts(gigMap(r.data['commission']),
@@ -648,8 +649,9 @@ class _RecordState extends State<_Record> {
             tradeFact(
                 '合作本人显示名称', relationNames[r.counterparty] ?? '名称暂未提供，请结合编号核对'),
             supplyNote('显示名称可能变更，不代表已核实的法定名称；请结合编号核对。'),
-            tradeFact('MCN 主体编号', r.owner),
-            tradeFact('合作本人主体编号', r.counterparty)
+            if (r.owner != null) tradeReference('MCN 主体编号', r.owner!)
+              else tradeFact('MCN 主体编号', null),
+            if (r.counterparty != null) tradeReference('合作本人主体编号', r.counterparty!)
           ]),
           tradeSection('合作范围与期间', [
             tradeFact('范围', '商业用途'),
@@ -773,7 +775,7 @@ class _RecordState extends State<_Record> {
                   title: const Text('原合作约定'),
                   content: SingleChildScrollView(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      tradeFact('记录编号', r.id),
+                      tradeReference('记录编号', r.id),
                       tradeFact('记录版本', r.version),
                       gigParagraph(r.data['terms']),
                       gigCommissionFacts(gigMap(r.data['commission']),

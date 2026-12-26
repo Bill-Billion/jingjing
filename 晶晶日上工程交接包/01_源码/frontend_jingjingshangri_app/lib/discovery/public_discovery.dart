@@ -154,8 +154,11 @@ class _ArtistEntryState extends State<_ArtistEntry> {
 
   @override
   Widget build(BuildContext context) => tradeScaffold(context, '艺人公开资料', [
-        if (error == null) const LinearProgressIndicator() else Text(error!),
-        if (error != null) tradeButton('重新读取公开资料', open),
+        if (error == null) const LinearProgressIndicator() else ...[
+          tradeHeading('公开资料暂不可用'),
+          tradeSection('当前状态', [Text(error!)]),
+          tradeButton('重新读取公开资料', open),
+        ],
       ]);
 }
 
@@ -475,7 +478,7 @@ class _PublicSearchState extends State<_PublicSearch> {
                 hintText: '如：悬疑女主、雨巷年轻记者'),
             onChanged: (_) => setState(clearResults),
             onSubmitted: (_) => load()),
-        const Text('按公开名称、介绍等字段作字面查找，不自动理解剧情或拆解需求',
+        const Text('按公开名称、介绍等字段查找',
             style: TextStyle(color: AccountTheme.muted, height: 1.5)),
         const SizedBox(height: 8),
         TextField(

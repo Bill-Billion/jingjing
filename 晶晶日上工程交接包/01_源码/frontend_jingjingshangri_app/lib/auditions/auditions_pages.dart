@@ -828,7 +828,7 @@ class _AuditionsScreenState extends State<_AuditionsScreen>
                     style: const TextStyle(fontSize: 12, color: AccountTheme.muted)),
               ])),
             ])),
-        auditionGuide('先说明用途，再确认约定',
+        auditionGuide('预约条件',
             '填写真实场地、时间与用途，提交安全核查。通过后等待艺人确认。双方按合同直接办理费用。', label: '预约准备'),
         if (!widget.session.isOwner)
           appNotice('当前机构成员可办理获授权的试镜预约，发起新的买方预约须由有效负责人确认。'),

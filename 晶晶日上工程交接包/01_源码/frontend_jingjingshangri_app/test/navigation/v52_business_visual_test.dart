@@ -1,5 +1,7 @@
 // Actual application routes, isolated API fixtures; never a live money or
 // personal-data request. Opt-in PNGs complement the existing behaviour tests.
+import 'dart:async';
+import 'package:dio/dio.dart' show ResponseBody;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:jingjingshangri_app/trade/trade_widgets.dart'
@@ -36,6 +38,7 @@ import '../trade/trade_api_test.dart' show buyerSession;
 import '../wallet/wallet_fixtures.dart';
 import '../stock/v5_test_host.dart' show reveal;
 import 'app_navigation_test.dart' show frames;
+import 'v52_remaining_scenarios.dart';
 import 'v52_current_shell_visual_test.dart'
     show capture, loadVisualFonts, saveCurrent, visualAdapter;
 
@@ -860,6 +863,7 @@ void main() {
       adapter: () => projects.projectsAdapter(),
       organization: false
     ),
+    ...v52RemainingScenarios,
   ];
   for (final variant in [
     (width: 390.0, scale: 1.0),
@@ -869,7 +873,15 @@ void main() {
       testWidgets(
           'V5.2 业务 ${scenario.name} ${variant.width.toInt()}/${variant.scale}',
           (t) async {
-        final adapter = scenario.adapter();
+        final loading = scenario.name == 'loading_notice'
+            ? Completer<ResponseBody>()
+            : null;
+        final adapter = loading == null
+            ? scenario.adapter()
+            : FakeAccountAdapter(handler: (r) {
+                if (r.path == '/api/v1/notices/catalog') return loading.future;
+                return FakeAccountAdapter().defaultReply(r);
+              });
         final s = scenario.name == 'login'
             ? AccountSession(api: adapter.createApi())
             : (await t.runAsync(() => scenario.organization
@@ -938,18 +950,79 @@ void main() {
             await frames(t);
           }
         }
-        final target = scenario.name == 'story_draft'
-            ? find.byKey(const ValueKey('story-field-story'))
-            : scenario.name == 'notice_publish'
-                ? find.widgetWithText(TextFormField, scenario.marker)
-                : scenario.name == 'guardian'
-                    ? find.widgetWithText(
-                        DropdownButtonFormField<String>, scenario.marker)
-                    : find.textContaining(scenario.marker);
-        if (target.evaluate().isEmpty) {
-          await t.scrollUntilVisible(target, 250,
-              scrollable: find.byType(Scrollable).first);
+        if (scenario.name == 'invoice_enterprise') {
+          final enterprise = find.widgetWithText(ListTile, '企业/单位');
+          await reveal(t, enterprise);
+          await t.tap(enterprise.hitTestable());
+          await frames(t);
         }
+        if (scenario.name == 'plaza_video_channel') {
+          final channel = find.text('视频');
+          await reveal(t, channel);
+          await t.tap(channel.hitTestable().first);
+          await frames(t);
+        }
+        if (scenario.name == 'notification_system') {
+          final channel =
+              find.byKey(const ValueKey('notification-channel:SYSTEM'));
+          await reveal(t, channel);
+          await t.tap(channel.hitTestable());
+          await frames(t);
+        }
+        if (scenario.name == 'buyers_city') {
+          final city = find.byType(TextField);
+          await reveal(t, city);
+          await t.enterText(city.first, '上海');
+          FocusManager.instance.primaryFocus?.unfocus();
+          await frames(t);
+          final read = find.text('读取同城名单');
+          await reveal(t, read);
+          await t.tap(read.hitTestable());
+          await frames(t);
+        }
+        if (scenario.name == 'review_form') {
+          final field =
+              find.widgetWithText(DropdownButtonFormField<String>, '本人已付款原订单');
+          await reveal(t, field);
+          final dropdown = t.widget<DropdownButtonFormField<String>>(field);
+          dropdown.onChanged!(trade.orderId);
+          await frames(t);
+        }
+        if (scenario.name == 'audition_offer_new') {
+          final field =
+              find.widgetWithText(DropdownButtonFormField<String>, '选择具体真人');
+          await reveal(t, field);
+          t
+              .widget<DropdownButtonFormField<String>>(field)
+              .onChanged!(artists.personKey);
+          await frames(t);
+        }
+        final target = scenario.name == 'invoice_enterprise' ||
+                scenario.name == 'help'
+            ? find.widgetWithText(TextField, scenario.marker)
+            : scenario.name == 'stock_new'
+                ? find.widgetWithText(
+                    DropdownButtonFormField<String>, scenario.marker)
+                : scenario.name == 'story_draft'
+                    ? find.byKey(const ValueKey('story-field-story'))
+                    : scenario.name == 'notice_publish'
+                        ? find.widgetWithText(TextFormField, scenario.marker)
+                        : scenario.name == 'guardian'
+                            ? find.widgetWithText(
+                                DropdownButtonFormField<String>,
+                                scenario.marker)
+                            : find.textContaining(scenario.marker);
+        for (var n = 0; target.evaluate().isEmpty && n < 35; n++) {
+          final scrollers = find.byType(Scrollable);
+          expect(scrollers, findsWidgets,
+              reason: '找不到业务控件 ${scenario.name}: ${scenario.marker}');
+          // A lazy list may build two occurrences in the final viewport. Avoid
+          // asking scrollUntilVisible to resolve a non-unique finder.
+          await t.drag(scrollers.first, const Offset(0, -250));
+          await t.pump();
+        }
+        expect(target, findsWidgets,
+            reason: '业务控件 ${scenario.name}: ${scenario.marker}');
         await reveal(t, target.first);
         expect(target.hitTestable(), findsWidgets, reason: scenario.marker);
         await saveCurrent(t, boundary,
@@ -986,6 +1059,14 @@ void main() {
           expect(adapter.requests.where((r) => r.path.endsWith('/content')),
               isEmpty);
         }
+        if (scenario.name == 'conversation_archived') {
+          expect(
+              t
+                  .widget<FilledButton>(
+                      find.widgetWithText(FilledButton, '发送本单商业消息'))
+                  .onPressed,
+              isNull);
+        }
         if (scenario.name == 'cashier') {
           expect(cashierAction(t).onPressed, isNull, reason: '未明确核对金额不可办理');
         }
@@ -1016,6 +1097,12 @@ void main() {
                   '/api/v1/me/collections/'
                 ].any(r.path.startsWith)),
             isEmpty);
+        if (loading != null) {
+          expect(find.text('当前筛选没有仍有效的已审公开通告。'), findsNothing);
+          loading.complete(envelope({'items': [], 'next_cursor': null}));
+          await frames(t);
+          expect(find.text('当前筛选没有仍有效的已审公开通告。'), findsOneWidget);
+        }
         await t.pumpWidget(const SizedBox.shrink());
         await frames(t);
       });

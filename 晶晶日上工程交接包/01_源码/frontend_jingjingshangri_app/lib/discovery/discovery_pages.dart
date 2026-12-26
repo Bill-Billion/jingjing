@@ -217,7 +217,7 @@ class _PublicProducerState extends State<_PublicProducer> {
           const Text('本接口未提供公开姓名、肖像或封面。这里只呈现已经公开的业务事实。',
               style: TextStyle(fontSize: 13, color: AccountTheme.muted, height: 1.6)),
         ]),
-        tradeFact('公开主体编号', current['party_id']),
+        tradeReference('公开主体编号', current['party_id'] as String),
         tradeSection('已核实的业务记录', [
           tradeFact(
               '完成订单',

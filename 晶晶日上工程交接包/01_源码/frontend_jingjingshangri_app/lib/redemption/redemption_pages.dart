@@ -1334,7 +1334,7 @@ class _RedemptionState extends CommunityPageState<_Redemption> {
           value: communityState(r['current_status']),
           icon: Icons.card_giftcard_outlined,
           description:
-              lotteryAvailability(r) ?? '先核对概率、条款和本次扣用晶钻；提交时服务器仍会检查资格及库存。'),
+              lotteryAvailability(r) ?? '新增抽奖已暂停；仍可查看已公示规则、原开奖记录和奖品办理。'),
       if (r['publication_notice'] != null) ...[
         communityFact(
             '本版实际公示时间',
