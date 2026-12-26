@@ -412,7 +412,7 @@ class _RecordsState extends State<_Records> {
       context,
       financeKinds[widget.kind] ?? '结算记录',
       [
-        tradeHeading(financeKinds[widget.kind] ?? '结算记录', eyebrow: '每一笔实付都有依据'),
+        tradeHeading(financeKinds[widget.kind] ?? '结算记录'),
         if (busy) const LinearProgressIndicator(),
         if (error != null) appNotice(error!),
         for (final r in rows)

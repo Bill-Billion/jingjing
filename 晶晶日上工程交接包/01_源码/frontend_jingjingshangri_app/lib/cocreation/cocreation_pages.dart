@@ -703,8 +703,7 @@ class _CocreationState extends CommunityPageState<_Cocreation> {
         eligible = count['eligible_count'],
         benefitRemaining = count['benefit_remaining'];
     return [
-      tradeHeading('一起完成这部戏',
-          eyebrow: '共创计划 / 每人独立确认', fontSize: 28),
+      tradeHeading('共创计划', fontSize: 28),
       Container(
           padding: const EdgeInsets.all(20),
           margin: const EdgeInsets.only(bottom: 20),

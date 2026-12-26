@@ -209,7 +209,7 @@ class _ProjectsListState extends State<_ProjectsList> {
       context,
       '我参与的故事',
       [
-        tradeHeading('我参与的故事', eyebrow: '从念头到自己的片尾', fontSize: 28),
+        tradeHeading('我的参与项目', fontSize: 28),
         SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(children: [

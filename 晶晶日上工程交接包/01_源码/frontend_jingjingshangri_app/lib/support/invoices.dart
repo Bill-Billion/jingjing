@@ -773,10 +773,10 @@ class _InvoicesState extends State<_Invoices> {
           [
             tradeHeading(
                 create
-                    ? '按原订单申请'
+                    ? '开票申请'
                     : widget.invoiceId == null
                         ? '我的开票申请'
-                        : '申请与票据进度',
+                        : '开票详情',
                 eyebrow: '本人办理 / 当前购买身份', fontSize: 28),
             tradeFact('办事身份', s.party?['display_name']),
             const Text('申请获批不等于票据已开具。获准票据需由开票方录入并独立复核，真实开票服务未开放时不会显示完成。'),

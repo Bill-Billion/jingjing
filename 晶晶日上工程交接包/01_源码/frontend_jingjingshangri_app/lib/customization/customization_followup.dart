@@ -150,7 +150,7 @@ class _FollowupListState extends State<_FollowupList> {
   @override
   Widget build(BuildContext context) =>
       tradeScaffold(context, widget.history ? '正式提交历史' : '需求报价与订单', [
-        tradeHeading(widget.history ? '每一次正式提交' : '这份故事的报价',
+        tradeHeading(widget.history ? '提交记录' : '制作报价',
             eyebrow: widget.history ? '故事档案 / 正式版本' : '平台报价 / 待你核对'),
         appNotice(widget.history
             ? '这里只保留正式提交的故事、当时补充要求和回复；尚未送交的私有草稿不在历史中。'

@@ -393,7 +393,7 @@ void main() {
     for (final route in ['/wallet', '/my-humans', '/my-works', '/chat']) {
       nav.pushNamed(route);
       await frames(tester);
-      expect(find.text(route == '/my-humans' ? '从你的本人档案开始' : '先确认办事身份'),
+      expect(find.text(route == '/my-humans' ? '我的艺人档案' : '先确认办事身份'),
           findsOneWidget,
           reason: route);
       expect(find.text('页面不存在'), findsNothing, reason: route);

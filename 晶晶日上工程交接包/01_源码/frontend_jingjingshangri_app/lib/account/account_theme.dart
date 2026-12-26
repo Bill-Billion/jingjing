@@ -25,6 +25,9 @@ class AccountTheme extends StatelessWidget {
     'Microsoft YaHei',
     'sans-serif'
   ];
+  static const actionText = TextStyle(
+      fontFamily: sans, fontFamilyFallback: sansFallback,
+      fontSize: 14, fontWeight: FontWeight.w600);
   static const _shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.all(Radius.circular(14)));
   static ThemeData get data => ThemeData(
@@ -147,6 +150,7 @@ class AccountTheme extends StatelessWidget {
                 foregroundColor: onAccent,
                 minimumSize: const Size(44, 52),
                 shape: _shape,
+                textStyle: actionText,
                 elevation: 0)),
         elevatedButtonTheme: ElevatedButtonThemeData(
             style: ElevatedButton.styleFrom(
@@ -154,17 +158,20 @@ class AccountTheme extends StatelessWidget {
                 foregroundColor: onAccent,
                 minimumSize: const Size(44, 52),
                 shape: _shape,
+                textStyle: actionText,
                 elevation: 0)),
         outlinedButtonTheme: OutlinedButtonThemeData(
             style: OutlinedButton.styleFrom(
                 foregroundColor: text,
                 minimumSize: const Size(44, 52),
-                side: const BorderSide(color: text),
+                side: const BorderSide(color: border),
+                textStyle: actionText,
                 shape: _shape)),
         textButtonTheme: TextButtonThemeData(
             style: TextButton.styleFrom(
                 foregroundColor: text,
                 minimumSize: const Size(44, 44),
+                textStyle: actionText,
                 shape: _shape)),
         chipTheme: const ChipThemeData(
             backgroundColor: canvas,
@@ -237,12 +244,13 @@ class AccountTheme extends StatelessWidget {
         textTheme: base.textTheme.copyWith(
             titleMedium: const TextStyle(
                 fontFamily: sans,
+                fontFamilyFallback: sansFallback,
                 fontSize: 14,
                 fontWeight: FontWeight.w400,
                 height: 1.5,
                 color: text),
             bodyLarge: const TextStyle(
-                fontFamily: sans, fontSize: 14, height: 21 / 14, color: text)),
+                fontFamily: sans, fontFamilyFallback: sansFallback, fontSize: 14, height: 21 / 14, color: text)),
         inputDecorationTheme: base.inputDecorationTheme.copyWith(
             fillColor: canvas,
             filled: true,
@@ -263,25 +271,24 @@ class AccountTheme extends StatelessWidget {
                 foregroundColor: onAccent,
                 minimumSize: const Size(44, 44),
                 shape: _shape,
-                textStyle:
-                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                textStyle: actionText,
                 elevation: 0)),
         outlinedButtonTheme: OutlinedButtonThemeData(
             style: OutlinedButton.styleFrom(
                 foregroundColor: text,
                 minimumSize: const Size(44, 44),
                 side: const BorderSide(color: border),
-                textStyle:
-                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                textStyle: actionText,
                 shape: _shape)),
         dialogTheme: base.dialogTheme.copyWith(
             titleTextStyle: const TextStyle(
                 fontFamily: serif,
+                fontFamilyFallback: sansFallback,
                 fontSize: 26,
                 fontWeight: FontWeight.w700,
                 color: text),
             contentTextStyle: const TextStyle(
-                fontFamily: sans, fontSize: 14, height: 21 / 14, color: text)));
+                fontFamily: sans, fontFamilyFallback: sansFallback, fontSize: 14, height: 21 / 14, color: text)));
   }
 
   @override

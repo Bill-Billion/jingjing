@@ -196,8 +196,7 @@ class _NoticesSubmissionState extends State<NoticesSubmission> {
         api: api,
         title: submissionKinds[widget.kind] ?? '单向投稿',
         children: [
-          tradeHeading(invitation ? '说说这次邀约' : '递上你的角色',
-              fontSize: 28, eyebrow: '本人授权 / 单向递交 / 平台客服跟进'),
+          tradeHeading(invitation ? '发起邀约' : '提交意向', fontSize: 28),
           V5RecoveryPanel(
               api: api,
               label: api.recoveryLabel,

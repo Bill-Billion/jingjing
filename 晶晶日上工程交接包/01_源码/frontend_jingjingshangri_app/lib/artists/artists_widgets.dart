@@ -45,7 +45,7 @@ class ArtistsGate extends StatelessWidget {
           });
     }
     return tradeScaffold(context, '艺人与数字人', [
-      tradeHeading(s.artistsAccessDenied ? '先核对查看权限' : '从你的本人档案开始',
+      tradeHeading(s.artistsAccessDenied ? '查看权限' : '我的艺人档案',
           eyebrow: '艺人档案 / 本人所有'),
       appNotice(s.artistsAccessDenied
           ? '当前账号无法查看这份资料，私有内容已清空。请核对账号、当前身份和有效委托。'

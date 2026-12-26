@@ -1081,7 +1081,7 @@ class _PrivacyState extends CommunityPageState<_Privacy> {
         result = communityMaybeMap(r['result']);
     return [
       communityHeading(
-          privacyTypes[q['type']] ?? '本人申请', '明确这一份申请涉及的资料、答复和剩余事项。'),
+          privacyTypes[q['type']] ?? '本人申请', '申请范围、答复与办理进度'),
       if (closureReferenceUnavailable)
         appNotice('本机申请编号无法安全保存或读取，暂不能提交注销；请联系工作人员。'),
       for (final ref in closureReferences
@@ -1093,11 +1093,8 @@ class _PrivacyState extends CommunityPageState<_Privacy> {
       const SizedBox(height: 20),
       communitySection('本次申请状态', [
         communityFact('进展', privacyStatus(r['current_status'])),
-        const Text('申请识别号 · 可复制并保留以供后续核对',
-            style: TextStyle(fontSize: 12, color: AccountTheme.muted)),
+        tradeReference('申请编号', '${r['id']}'),
         const SizedBox(height: 8),
-        SelectableText('${r['id']}', style: const TextStyle(fontSize: 12)),
-        const SizedBox(height: 12),
         const Text('审核答复与实际执行分别记录。请继续查看下方处理方案、期限及执行结果。',
             style: TextStyle(
                 fontSize: 13, color: AccountTheme.muted, height: 1.6)),

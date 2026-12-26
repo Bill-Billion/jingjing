@@ -424,7 +424,7 @@ class _CollectionsState extends State<_Collections> {
 
   @override
   Widget build(BuildContext context) => tradeScaffold(context, '我的收藏与浏览记录', [
-        tradeHeading('留住喜欢的', eyebrow: '留给下次相遇', fontSize: 28),
+        tradeHeading('收藏与足迹', fontSize: 28),
         Row(children: [
           for (final tab in const [(false, '我的收藏'), (true, '浏览足迹')])
             Expanded(child: DecoratedBox(

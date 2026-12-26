@@ -43,8 +43,8 @@ void main() {
     expect(initial.single.queryParameters['unread_only'], 'false');
     expect(initial.single.headers['X-Acting-Party'], personId);
     expect(find.text('有新的对象留言'), findsOneWidget);
-    await reveal(t, find.widgetWithText(SwitchListTile, '只看未读'));
-    await t.tap(find.widgetWithText(SwitchListTile, '只看未读').hitTestable());
+    await reveal(t, find.widgetWithText(ChoiceChip, '未读'));
+    await t.tap(find.widgetWithText(ChoiceChip, '未读').hitTestable());
     await nav.frames(t);
     expect(
         a.requests
@@ -59,7 +59,7 @@ void main() {
     expect(writes.single.path, '/api/v1/operations/notifications/7/read');
     expect(writes.single.headers['X-Acting-Party'], personId);
     expect(find.text('有新的对象留言'), findsNothing);
-    await t.tap(find.widgetWithText(SwitchListTile, '只看未读').hitTestable());
+    await t.tap(find.widgetWithText(ChoiceChip, '记录').hitTestable());
     await nav.frames(t);
     expect(find.text('有新的对象留言'), findsOneWidget);
     expect(find.text('标记已读'), findsNothing);

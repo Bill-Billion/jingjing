@@ -471,7 +471,7 @@ class _AccountPageState extends State<AccountPage> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(20, 40, 20, 32),
               children: [
-                tradeHeading('资料与设置', eyebrow: '你的资料与使用偏好', fontSize: 28),
+                tradeHeading('资料与设置', fontSize: 28),
                 if (session.account?['id'] is String)
                   ClosureReferenceNotice(
                       key: ValueKey(session.account!['id']),

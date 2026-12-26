@@ -946,8 +946,7 @@ class _SixState extends CommunityPageState<_Six> with WidgetsBindingObserver {
     if (widget.kind == 'guardians') {
       final d = communityMap(r['data']);
       return [
-        communityFact('关系或申请状态', sixState(r['current_status'])),
-        communityFact('记录编号', r['id']),
+        tradeReference('记录编号', '${r['id']}'),
         if (r['parent_id'] != null)
           tradeButton('打开本申请监护关系',
               enabled ? () => open(r['parent_id'] as String) : null,
@@ -1079,14 +1078,22 @@ class _SixState extends CommunityPageState<_Six> with WidgetsBindingObserver {
           },
       locked: busy || checking || recovery != null,
       child: tradeScaffold(context, _titles[widget.kind]!, [
-        communityHeading(
-            _titles[widget.kind]!,
-            widget.operations
+        tradeHeading(widget.kind == 'guardians' ? '监护管理' : _titles[widget.kind]!,
+            eyebrow: widget.operations
                 ? '按账号核验独立权限，切换机构不授予运营权限。'
-                : widget.kind == 'guardians'
-                    ? '查看监护关系和申请进度，选择要管理的事项。'
-                    : '选择要查看或继续处理的记录。'),
+                : null),
         ...feedback,
+        sixSection(record == null ? '办理说明' : '当前状态', [
+          if (record != null) ...[
+            Text(sixState(record![widget.kind == 'closure' ? 'status'
+                : widget.kind == 'handover' ? 'period_status' : 'current_status']),
+                style: const TextStyle(color: AccountTheme.accent,
+                    fontSize: 22, fontWeight: FontWeight.w700, height: 1.4)),
+            const SizedBox(height: 8),
+          ],
+          Text(sixGuide(widget.kind), style: const TextStyle(
+              color: AccountTheme.muted, height: 1.5)),
+        ]),
         if (widget.kind == 'guardians' && !widget.operations)
           tradeButton('监护充值退款进度（与订单退款分开）',
               !enabled || checking ? null : () async {
@@ -1094,20 +1101,6 @@ class _SixState extends CommunityPageState<_Six> with WidgetsBindingObserver {
                   await Navigator.pushNamed(context, '/wallet/guardian-refunds');
                 }
               }, outline: true),
-        sixSection('办理前先确认', [
-          Text(sixGuide(widget.kind), style: const TextStyle(
-              color: AccountTheme.muted, height: 1.6)),
-          if (record != null) ...[
-            const SizedBox(height: 12),
-            Text(sixState(record![widget.kind == 'closure' ? 'status'
-                : widget.kind == 'handover' ? 'period_status' : 'current_status']),
-                style: const TextStyle(color: AccountTheme.accent,
-                    fontSize: 22, fontWeight: FontWeight.w700, height: 1.4)),
-            const SizedBox(height: 8),
-            const Text('当前状态来自本次读取；可办理事项仍按本人权限及原记录核验。',
-                style: TextStyle(color: AccountTheme.muted, height: 1.5)),
-          ],
-        ]),
         tradeButton('刷新当前记录', busy || checking ? null : load, outline: true),
         if (id != null)
           tradeButton('返回获准记录列表', enabled ? () => open(null) : null,
@@ -1183,7 +1176,7 @@ class _SixState extends CommunityPageState<_Six> with WidgetsBindingObserver {
                   : null,
               outline: true),
         if (actions.isNotEmpty)
-          sixSection('明确本次办理', [
+          sixSection('办理事项', [
             communitySelect(
                 '本次办理事项',
                 action,
@@ -1316,11 +1309,11 @@ List<Widget> sixFacts(Object? value, [String? title]) {
 }
 
 Widget sixSection(String title, List<Widget> children) => Container(
-    margin: const EdgeInsets.only(bottom: 18),
-    padding: const EdgeInsets.all(18),
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
         color: AccountTheme.surface,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(15),
         border: Border.all(color: AccountTheme.border)),
     child: Material(type: MaterialType.transparency, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(title, style: const TextStyle(fontFamily: AccountTheme.sans,
@@ -1330,7 +1323,7 @@ Widget sixSection(String title, List<Widget> children) => Container(
     ])));
 
 String sixGuide(String kind) => switch (kind) {
-  'guardians' => '确认监护关系后，可按权限管理使用限制、信息处理和退款申请。暂不处理真实儿童资料或收费。退款须经审核，提交申请不代表已到账。',
+  'guardians' => '监护关系有效后可管理使用限制、信息处理和退款。本环境不处理真实儿童资料或收费；退款以审核及到账结果为准。',
   'infringement' => '核对通知材料 → 按需补件及送达 → 反通知与独立复核。冻结和恢复以案件实际结果为准，提交材料不代表已裁定。',
   'handover' => '解除后不再开展新业务。逐笔核对旧单与双方交接确认；到期停止权限，补记不恢复权限，历史账目保留。',
   'closure' => '答复期限与执行期限分别核对。核验通过后才计算执行期限，延期和逾期保留记录；实际执行并复核后才能结案。',

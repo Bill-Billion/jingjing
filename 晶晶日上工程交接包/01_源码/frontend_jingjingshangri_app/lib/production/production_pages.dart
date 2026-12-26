@@ -173,7 +173,7 @@ class _ProjectListState extends State<_ProjectList> {
         context,
         widget.works ? '我的交付作品' : '参与制作项目',
         [
-          tradeHeading(widget.works ? '我的作品库' : '我参与的故事',
+          tradeHeading(widget.works ? '作品库' : '制作项目',
               eyebrow: '制作与交付 / 私人记录'),
           tradeBanner(
               widget.works ? '私人访问' : '按具体版本制作与验收',
@@ -1396,8 +1396,7 @@ class _VersionReviewState extends State<_VersionReview> {
                                     fontWeight: FontWeight.w900)),
                           ])),
                 ] else
-                  tradeHeading(widget.feedbackOnly ? '写下本版意见' : '确认这一版',
-                      eyebrow: '正式版本 / 先查看，再确认', fontSize: 28),
+                  tradeHeading(widget.feedbackOnly ? '本版意见' : '版本验收', fontSize: 28),
                 if (busy) const LinearProgressIndicator(),
                 if (error != null) appNotice(error!, icon: Icons.error_outline),
                 if (pending != null)

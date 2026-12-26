@@ -68,7 +68,7 @@ void main() {
               r.path == '$artistRoot/people/$personKey' &&
               r.headers['X-Acting-Party'] == orgId),
           isTrue);
-      expect(find.text('从你的本人档案开始'), findsNothing);
+      expect(find.text('我的艺人档案'), findsNothing);
       expect(find.text('建立一个数字人档案'), findsNothing);
       expect(find.text('本人确认机构代办范围'), findsNothing);
       final variant = find.text('保存本人的测试数字人的造型或声音版本');

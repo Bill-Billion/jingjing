@@ -147,7 +147,7 @@ class _TradeListState extends State<_TradeList> {
       context,
       '订单与报价',
       [
-        tradeHeading('订单目录', eyebrow: '每一笔约定，都有进度', fontSize: 28),
+        tradeHeading('订单目录', fontSize: 28),
         Text(
             '当前身份：${widget.session.party?['display_name'] ?? shortSupplyId(api.owner())}',
             style: const TextStyle(fontSize: 16, color: AccountTheme.muted)),
@@ -956,12 +956,7 @@ class _TradeDetailState extends State<_TradeDetail> {
                     color: AccountTheme.text)),
             const SizedBox(height: 16),
             const Divider(color: AccountTheme.border),
-            const Text('原订单编号',
-                style: TextStyle(fontSize: 12, color: AccountTheme.muted)),
-            const SizedBox(height: 6),
-            SelectableText(r.id,
-                style: const TextStyle(fontSize: 12, height: 1.5,
-                    color: AccountTheme.muted)),
+            tradeReference('原订单编号', r.id),
           ])),
       _tradeSubjectCard(r.title, '原单版本 ${r.version} · ${tradeMoney(r.amount)}'),
       if (r.isBuyer(api.owner()) &&
@@ -1274,20 +1269,22 @@ class _TradeDetailState extends State<_TradeDetail> {
       tradeHeading('确认付款', eyebrow: '${order.title} / 原订单付款节点', fontSize: 28),
       Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(24),
-          margin: const EdgeInsets.only(bottom: 20),
+          padding: const EdgeInsets.all(16),
+          margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
               color: AccountTheme.surface,
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(15),
               border: Border.all(color: AccountTheme.border)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('本次节点金额',
                 style: TextStyle(fontSize: 14, color: AccountTheme.muted)),
             const SizedBox(height: 12),
-            Text(tradeMoney(installmentAmount(installment)),
-                key: const Key('trade-cashier-amount'),
-                style: const TextStyle(fontSize: 32,
-                    color: AccountTheme.accent, fontWeight: FontWeight.w700)),
+            // Money must remain one readable number, even at 320dp/2x text.
+            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+                child: Text(tradeMoney(installmentAmount(installment)),
+                    key: const Key('trade-cashier-amount'), maxLines: 1,
+                    style: const TextStyle(fontSize: 32,
+                        color: AccountTheme.accent, fontWeight: FontWeight.w700))),
             const SizedBox(height: 12),
             Text(installmentLabel(order, installment),
                 style: const TextStyle(fontSize: 14, color: AccountTheme.muted)),
@@ -1517,18 +1514,15 @@ class _TradeDetailState extends State<_TradeDetail> {
                     : '请先核对这笔付款，不要重复支付。客户端不能发起实际支付。',
             icon: Icons.receipt_long_outlined),
         _tradeReadPanel(r.status == 'SUCCEEDED' ? '本次已核实金额' : '本次原付款申请金额', [
-          Text(tradeMoney(r.amount),
-              style: const TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w700,
-                  color: AccountTheme.text)),
+          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+              child: Text(tradeMoney(r.amount), maxLines: 1,
+                  style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700,
+                      color: AccountTheme.text))),
           const Divider(),
-          tradeFact('原订单', r.orderId),
+          if (r.orderId != null) tradeReference('原订单', r.orderId!)
+          else tradeFact('原订单', null),
           tradeFact('付款节点', paymentStage ?? '原合同节点待核对'),
-          tradeFact('节点标识', r.data['installment_key']),
-          const Text('付款编号 · 保留原记录用于核对',
-              style: TextStyle(fontSize: 12, color: AccountTheme.muted)),
-          SelectableText(r.id, style: const TextStyle(fontSize: 12))
+          tradeReference('付款编号', r.id),
         ]),
         _tradeReadPanel('原付款渠道与环境', [
           tradeFact('渠道', tradeChannel(r.data['provider'])),
@@ -1536,10 +1530,11 @@ class _TradeDetailState extends State<_TradeDetail> {
         ]),
         _tradeSubjectCard(r.title, '对应原付款记录 · ${shortSupplyId(r.id)}'),
         _tradeReadPanel('原付款凭据', [
-          tradeFact('原付款编号', r.id),
+          tradeReference('原付款编号', r.id),
+          tradeFact('节点标识', r.data['installment_key']),
           if (r.data['transaction_id'] is String &&
               (r.data['transaction_id'] as String).trim().isNotEmpty)
-            tradeFact('渠道交易编号', r.data['transaction_id']),
+            tradeReference('渠道交易编号', r.data['transaction_id'] as String),
           const Text('此处为原记录字段，不是已开具的发票或可下载凭证。成功状态、渠道环境与许可条件仍分别核对。',
               style: TextStyle(fontSize: 12, color: AccountTheme.muted, height: 1.6)),
         ]),
@@ -1609,8 +1604,8 @@ class _TradeDetailState extends State<_TradeDetail> {
           appNotice('此笔为测试渠道记录，成功状态不代表真实资金到账。'),
         if (matched) ...[
           appNotice('服务器已核对渠道成功回执；摘要与当前退款编号、原付款及金额一致。'),
-          tradeFact('回执对应退款编号', r.id),
-          tradeFact('回执对应原付款编号', r.data['payment_id']),
+          tradeReference('回执对应退款编号', r.id),
+          tradeReference('回执对应原付款编号', r.data['payment_id'] as String),
           tradeFact('回执退款金额', tradeMoney(r.amount)),
           tradeFact('回执币种', r.data['currency']),
         ] else if (proof != null)
@@ -1632,8 +1627,8 @@ class _TradeDetailState extends State<_TradeDetail> {
                     : '申请、批准和执行均不代表已实际退款，最终以服务器核对为准。',
             icon: Icons.receipt_long_outlined),
         tradeSection('退款申请', [
-          tradeFact('退款编号', r.id),
-          tradeFact('原付款', r.data['payment_id']),
+          tradeReference('退款编号', r.id),
+          tradeReference('原付款', r.data['payment_id'] as String),
           tradeFact('金额', tradeMoney(r.amount), accent: true),
           for (final a in tradeRows(r.data['allocations']))
             tradeFact('明细 ${tradePaymentLineLabels[a['line_id']] ?? a['line_id']}',

@@ -306,13 +306,7 @@ class _LicenseListState extends State<_LicenseList> {
   Widget build(BuildContext context) {
     final children = <Widget>[
       if (widget.catalog) ...[
-        supplyNote('从一个故事开始'),
-        _licenseHero(title: '发现好剧本', subtitle: '每一个好故事，\n都有被看见的可能。'),
-        const SizedBox(height: 24),
-        const Text('已上架的剧本',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        supplyNote('选择感兴趣的剧本，了解许可范围并申请使用。'),
+        tradeHeading('已上架剧本', eyebrow: '查看许可范围及费用'),
       ] else ...[
         supplyNote(_kind == 'PROJECT'
             ? '登记明确的用途，绑定许可后才能按范围使用。这里不代表制作项目已开工。'

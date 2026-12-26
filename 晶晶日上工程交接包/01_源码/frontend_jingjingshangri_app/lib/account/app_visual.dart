@@ -66,22 +66,22 @@ class ManuscriptHero extends StatelessWidget {
 Widget appField(String label, Widget field) =>
     Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(label,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 21 / 14)),
       const SizedBox(height: 8),
       Semantics(label: label, child: field),
     ]);
 
 Widget appNotice(String text, {IconData icon = Icons.info_outline}) =>
     Container(
-        margin: const EdgeInsets.only(bottom: 16),
-        padding: const EdgeInsets.all(16),
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
             color: AccountTheme.surface,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(15),
             border: Border.all(color: AccountTheme.border)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, color: AccountTheme.accent, size: 24),
-          const SizedBox(width: 12),
+          Icon(icon, color: AccountTheme.accent, size: 20),
+          const SizedBox(width: 8),
           Expanded(
               child: Text(text,
                   style: const TextStyle(fontSize: 14, height: 1.5))),

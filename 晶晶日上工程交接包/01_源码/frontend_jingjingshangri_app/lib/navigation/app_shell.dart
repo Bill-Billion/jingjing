@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../account/account_session.dart';
 import '../account/account_theme.dart';
+import '../trade/trade_widgets.dart';
 import '../wallet/wallet_api.dart';
 import '../wallet/wallet_models.dart';
 import '../stock/v5_support.dart';
@@ -370,6 +371,8 @@ class _AppShellState extends State<AppShell> {
             decoration: const BoxDecoration(
                 border: Border(bottom: BorderSide(color: _mineBorder))),
             child: ExpansionTile(
+                // Keep the original wallet read on entering My, while the summary is visually collapsed.
+                maintainState: g.$1 == '钱包与权益',
                 tilePadding: EdgeInsets.zero,
                 childrenPadding: const EdgeInsets.only(left: 12),
                 shape: const Border(),
@@ -648,12 +651,7 @@ class AppHelpPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       _ChildPage(title: '个人资料与账号设置', children: [
-        const Text('你的资料与使用偏好',
-            style: TextStyle(color: AccountTheme.accent, fontSize: 12)),
-        const SizedBox(height: 16),
-        const Text('资料与设置',
-            style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 12),
+        tradeHeading('资料与设置'),
         _entry(context, '个人资料与账号', '查看本人资料、绑定手机号与账号安全。', '/account',
             action: '编辑'),
         _entry(context, '推荐、通知与休息偏好', '读取并保存本人偏好；系统推送是否可设以实际支持为准，必要站内业务通知保留。',

@@ -90,7 +90,7 @@ class _HelpFeedbackPageState extends State<HelpFeedbackPage> {
     final topics = helpTopics.where((t) =>
         '${t.title} ${t.summary} ${t.answer}'.toLowerCase().contains(keyword));
     return tradeScaffold(context, '帮助与反馈', [
-      tradeHeading('我们来帮你', eyebrow: '平台帮助 / 有事在这里说', fontSize: 28),
+      tradeHeading('帮助与反馈', fontSize: 28),
       TextField(
           controller: query,
           maxLength: 80,

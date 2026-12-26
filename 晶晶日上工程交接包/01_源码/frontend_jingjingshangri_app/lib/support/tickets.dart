@@ -471,10 +471,10 @@ class _SupportState extends State<_Support> {
           [
             tradeHeading(
                 widget.create
-                    ? '我们来帮你'
+                    ? '提交反馈'
                     : widget.ticketId == null
                         ? '我的反馈'
-                        : '查看处理进度',
+                        : '反馈详情',
                 eyebrow: '本人反馈 / 当前办事身份', fontSize: 28),
             tradeFact('办事身份', widget.session.party?['display_name']),
             if (busy) const LinearProgressIndicator(),
